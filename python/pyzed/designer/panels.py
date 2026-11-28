@@ -780,6 +780,14 @@ def multi_properties(d: "Designer", t: Theme) -> List[Any]:
     return rows
 
 
+#: The form's writing directions as the Direction row shows them.
+DIRECTIONS = {"auto": "Auto (language)", "ltr": "Left to right", "rtl": "Right to left"}
+
+
+def _direction_of(label: str) -> str:
+    return next((key for key, text in DIRECTIONS.items() if text == label or tr(text) == label), "auto")
+
+
 def form_properties(d: "Designer", t: Theme) -> List[Any]:
     """Returns the property grid rows of the form itself: window, look (theme, accent, background, style...)
     and designer settings."""
@@ -804,6 +812,10 @@ def form_properties(d: "Designer", t: Theme) -> List[Any]:
                  t),
         prop_row("Resizable", _core.container(ui.switch(form.resizable, setter("resizable"), theme=t), width="fill",
                                               align_x="end"), t),
+        prop_row("Direction", ui.select([tr(v) for v in DIRECTIONS.values()],
+                                        tr(DIRECTIONS.get(form.direction, DIRECTIONS["auto"])),
+                                        lambda label: d.set_form("direction", _direction_of(label)), width="fill",
+                                        size="sm", theme=t), t),
         Group("Look"),
         prop_row("Theme", ui.select(themes.names(), form.theme, setter("theme"), width="fill", size="sm", theme=t), t),
         prop_row("Accent", accent_row, t),

@@ -844,8 +844,10 @@ def _group_box(c: Control, ctx: RenderContext) -> Any:
                             padding=(0, 6), bg=t.background)
     frame = _core.container(None, width="fill", height="fill", border_color=t.border, border_width=1,
                             radius=t.radius_sm)
+    # the title sits on the start side of the frame: the left, or the right in a right-to-left form
     return _core.stack([_core.container(frame, width="fill", height="fill", padding=(9, 0, 0, 0)),
-                        _core.pin(title, x=10, y=0)] if p["title"] else [frame], width="fill", height="fill")
+                        _core.container(title, width="fill", align_x="left", padding=(0, 0, 0, 10))]
+                       if p["title"] else [frame], width="fill", height="fill")
 
 
 def _card(c: Control, ctx: RenderContext) -> Any:

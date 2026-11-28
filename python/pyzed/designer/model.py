@@ -169,6 +169,9 @@ class Form:
     radius: Optional[float] = None
     font_size: float = 14.0
     resizable: bool = True
+    #: ``"rtl"`` lays the form out from the right (controls placed from the right edge, text and
+    #: components mirrored), ``"ltr"`` from the left, ``"auto"`` follows the app (its language).
+    direction: str = "auto"
     grid: int = 8
     style: Dict[str, Any] = field(default_factory=dict)
     controls: List[Control] = field(default_factory=list)
@@ -348,6 +351,8 @@ class Form:
         for key in ("style", "animations", "autoplay", "tab_order"):
             if not data[key]:
                 del data[key]
+        if data.get("direction") == "auto":
+            del data["direction"]
         return {
             "format": FORMAT,
             "form": data,

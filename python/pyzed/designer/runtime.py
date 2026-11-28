@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, Optional, Tuple, Union
 
 from .. import _core, hot_reload, ui
+from .. import bidi as _bidi
 from .. import animation as _animation
 from .. import services as _services
 from ..app import App, Window
@@ -646,7 +647,7 @@ class FormRuntime:
         bubbles: list = []  # validation messages, over every control
         # the form's tab order: each listed control (and the fields inside it) takes its place for Tab
         self._tab_index = {name: i for i, name in enumerate(form.tab_order, start=1)}
-        layers.extend(self._draw(None, rects, bubbles))
+        layers.extend(self._draw(None, rects, bubbles, size[0] if _bidi.is_rtl() else None))
         layers.extend(bubbles)
         if self.error:
             layers.append(_core.container(
@@ -656,9 +657,11 @@ class FormRuntime:
         return styling.apply_global(_core.stack(layers, width="fill", height="fill"), form.style, t, background=False)
 
     def _draw(self, parent: Optional[Control], rects: Dict[str, Tuple[float, float, float, float]],
-              bubbles: list) -> list:
+              bubbles: list, mirror: Optional[float] = None) -> list:
         """The pinned widgets of every visible control inside ``parent`` (the form when ``None``) at ``rects``.
-        A dock draws what is inside it itself (see ``_dock``)."""
+        A dock draws what is inside it itself (see ``_dock``). With ``mirror`` (the width of the area, in a
+        right-to-left window) every control is placed from the right edge: what was designed on the left
+        is on the right, like Windows Forms' ``RightToLeftLayout``."""
         t = self.theme
         form = self.form
         layers = []
@@ -677,10 +680,13 @@ class FormRuntime:
             if control.bind:
                 self._apply_binding(control)
             x, y, w, h = rects[control.name]
+            if mirror is not None:
+                x = mirror - x - w
             placed = Control(**{**control.__dict__, "x": x, "y": y, "width": w, "height": h})
             if spec.container == "dock":
                 docks.add(control.name)
-                widget = self._wrap_mouse(control, _components.styled(self._dock(placed), control, self.ctx))
+                widget = self._wrap_mouse(control, _components.styled(self._dock(placed, mirror is not None), control,
+                                                                      self.ctx))
             else:
                 widget = self._wrap_mouse(control, _components.render(placed, self.ctx))
             played = timeline.targets(self.player, form, control.name)
@@ -702,7 +708,7 @@ class FormRuntime:
                 ), x=x, y=y + h + 4))
         return layers
 
-    def _dock(self, control: Control) -> Any:
+    def _dock(self, control: Control, rtl: bool = False) -> Any:
         """A live ``pz.Dock`` for a Dock control: each Dock panel becomes a tab on its side (or the center) with
         what is inside it, laid out by its anchors at the size the dock gives it."""
         from ..dock import Dock, DockPanel
@@ -718,7 +724,8 @@ class FormRuntime:
                 body = _components.render(Control(**{**panel.__dict__, "x": 0, "y": 0, "width": width,
                                                      "height": height}), self.ctx)
                 return _core.stack([_core.pin(self._wrap_mouse(panel, body), x=0, y=0),
-                                    *self._draw(panel, rects, bubbles), *bubbles], width="fill", height="fill")
+                                    *self._draw(panel, rects, bubbles, width if rtl else None), *bubbles],
+                                   width="fill", height="fill")
 
             return _core.responsive(draw)
 
@@ -788,6 +795,8 @@ class _FormHost:
                                    theme=theme, language=language)
         self.size = (form.width, form.height)
         self.resizable = form.resizable
+        # "auto" leaves it to the app (its language or pz.set_direction)
+        self.direction = form.direction if form.direction in ("ltr", "rtl") else None
         self.theme = self.runtime.theme
 
     @property

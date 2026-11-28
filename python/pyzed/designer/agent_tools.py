@@ -370,18 +370,19 @@ def designer_tools(d: "Designer") -> List[Tool]:
     @tool(ui=True, title="Changing the form")
     def set_form(title: Optional[str] = None, width: Optional[float] = None, height: Optional[float] = None,
                  theme: Optional[str] = None, resizable: Optional[bool] = None,
-                 style: Optional[Dict[str, Any]] = None) -> Any:
-        """Changes the form's title, size, theme (a built-in theme name), resizability or global style."""
+                 style: Optional[Dict[str, Any]] = None, direction: Optional[str] = None) -> Any:
+        """Changes the form's title, size, theme (a built-in theme name), resizability, global style or writing
+        direction ("auto", "ltr" or "rtl": a right-to-left form places its controls from the right edge)."""
         doc = _doc(d)
         for key, value in (("title", title), ("width", width), ("height", height), ("theme", theme),
-                           ("resizable", resizable)):
+                           ("resizable", resizable), ("direction", direction)):
             if value is not None:
                 doc.set_form(key, float(value) if key in ("width", "height") else value)
         if style:
             for key, value in style.items():
                 doc.set_style(None, key, value)
         f = doc.form
-        return {"title": f.title, "width": f.width, "height": f.height, "theme": f.theme}
+        return {"title": f.title, "width": f.width, "height": f.height, "theme": f.theme, "direction": f.direction}
 
     @tool(ui=True, title="Selecting controls")
     def select_controls(names: List[str]) -> Any:
