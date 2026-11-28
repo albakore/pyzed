@@ -66,7 +66,7 @@ to new agents on start**.
 
 The docs are hosted on GitHub Pages, which, like any web server, sees your IP address (see
 [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)).
-The pages load their fonts from Google Fonts. The site uses no cookies, no analytics and no ads.
+The pages load their fonts from Google Fonts, and the [People](/pyzed/contributing/people/) page loads the contributors' pictures from GitHub. The site uses no cookies, no analytics and no ads.
 
 ## Code signing
 

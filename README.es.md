@@ -324,6 +324,23 @@ Ver [CONTRIBUTING.md](CONTRIBUTING.md). Pyzed sigue [versionado semántico](http
 1.0; la política y las limitaciones conocidas están en
 [Estabilidad](https://albakore.github.io/pyzed/es/guides/stability/).
 
+## Personas
+
+Pyzed crece con las personas que lo usan. ¡Gracias!
+
+<!-- people:start -->
+
+**Mantenedor**
+
+<table><tr><td align="center"><a href="https://github.com/albakore"><img src="https://github.com/albakore.png?size=128" width="64" height="64" alt="albakore"><br><sub><b>Kevin Kener</b></sub></a></td></tr></table>
+
+**Colaboradores**: gracias a todas las personas que reportan errores, proponen funciones y envían código.
+
+<table><tr><td align="center"><a href="https://github.com/nimakor"><img src="https://github.com/nimakor.png?size=128" width="64" height="64" alt="nimakor"><br><sub><b>nimakor</b></sub></a></td></tr></table>
+
+En [Personas](https://albakore.github.io/pyzed/es/contributing/people/) está lo que aportó cada una.
+<!-- people:end -->
+
 ## Licencia
 
 MIT. Las fuentes incluidas son IBM Plex (SIL Open Font License) y Lucide (ISC); sus licencias están en

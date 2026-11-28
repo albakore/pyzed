@@ -11,7 +11,7 @@ cómo está organizado, cómo [añadir un componente al editor visual](/pyzed/es
 cómo [documentarlo](/pyzed/es/contributing/documenting-components/) y cómo
 [editar esta web](/pyzed/es/contributing/docs/). La versión corta también está en
 [`CONTRIBUTING.md`](https://github.com/albakore/pyzed/blob/main/CONTRIBUTING.md), en la raíz del
-repositorio.
+repositorio. Todas las personas que ayudan aparecen en [Personas](/pyzed/es/contributing/people/).
 
 ## Entorno de desarrollo
 

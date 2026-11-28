@@ -171,6 +171,12 @@ on PyPI, writes the version's section in [CHANGELOG.md](CHANGELOG.md) from the
 gitmoji titles and creates the GitHub Release. The full checklist is in
 [RELEASING.md](RELEASING.md).
 
+## People
+
+Everyone who reports a bug, proposes a feature or sends code is thanked in the People section of the
+READMEs and on the [People](https://albakore.github.io/pyzed/contributing/people/) page. Maintainers add the person
+to `docs/src/data/people.json` and run `python scripts/people.py`.
+
 ## License
 
 By contributing you agree that your contributions are licensed under the

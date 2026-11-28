@@ -67,7 +67,7 @@ Pyzed en tus agentes → Añadirlo a los agentes nuevos al iniciar**.
 
 La documentación está alojada en GitHub Pages, que, como cualquier servidor web, ve tu dirección IP (ver la
 [declaración de privacidad de GitHub](https://docs.github.com/es/site-policy/privacy-policies/github-general-privacy-statement)).
-Las páginas cargan sus fuentes desde Google Fonts. La web no usa cookies, ni analítica, ni anuncios.
+Las páginas cargan sus fuentes desde Google Fonts, y la página [Personas](/pyzed/es/contributing/people/) carga las fotos de quienes colaboran desde GitHub. La web no usa cookies, ni analítica, ni anuncios.
 
 ## Firma de código
 
