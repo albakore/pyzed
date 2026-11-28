@@ -222,3 +222,106 @@ def test_ui_components_render_right_to_left():
 
     rows = _pixels(view, size=(320, 220), direction="rtl")
     assert _columns(rows, _ink)
+
+
+
+# -- Drop-downs, tables, text areas and forms ----------------------------------------------------
+
+
+def _last_frame(app, steps, size):
+    """The RGB rows of the last frame of ``app`` driven by ``steps`` (no Pillow needed)."""
+    from pyzed import recording as rec
+
+    take = rec.record(app, [*steps(rec), rec.wait(300)], size=size, scale=1, fps=10)
+    (w, h), rgba = take.pixels, take.frames[-1].rgba
+    return [[tuple(rgba[(y * w + x) * 4:(y * w + x) * 4 + 3]) for x in range(w)] for y in range(h)]
+
+
+def test_a_drop_down_list_opens_under_its_field():
+    # the list used to open on the other side of the window
+    class Pick(pz.App):
+        direction = "rtl"
+
+        def view(self):
+            return pz.column([ui.select(["واحد", "اثنان"], None, lambda v: None, placeholder="اختر", width=150)],
+                             width="fill", padding=10)
+
+    rows = _last_frame(Pick(), lambda rec: [rec.press((300, 24))], (360, 140))
+    menu = [r[10:] for r in rows[45:100]]  # under the field
+    ink = [x + 10 for x in _columns(menu, _ink)]
+    assert ink and min(ink) > 190  # under the field on the right, not on the left
+
+
+def test_table_rows_follow_the_header():
+    def view():
+        return ui.table([ui.Column("a", "a", render=lambda v: pz.container(pz.space(width=20, height=12), bg=RED)),
+                         ui.Column("b", "b", render=lambda v: pz.container(pz.space(width=20, height=12), bg=BLUE))],
+                        [{"a": 1, "b": 2}], height=80)
+
+    ltr, rtl = _pixels(view, size=(300, 90)), _pixels(view, size=(300, 90), direction="rtl")
+    assert max(_columns(ltr, _red)) < min(_columns(ltr, _blue))
+    # rows are built outside the layout tree (only the visible ones): they mirror like the header
+    assert max(_columns(rtl, _blue)) < min(_columns(rtl, _red))
+    assert max(_columns(rtl, _red)) > 250
+
+
+def test_a_text_area_starts_on_the_right():
+    def view():
+        return ui.editor("notes", "", language="txt", placeholder="اكتب شيئًا", gutter=False, active_line=False,
+                         height=60)
+
+    ink = _columns(_pixels(view, size=(300, 60), direction="rtl"), _ink)
+    assert ink and min(ink) > 150
+
+
+def test_a_selection_in_a_text_area_covers_its_letters():
+    class Notes(pz.App):
+        direction = "rtl"
+        text = "שלום עולם"
+
+        def view(self):
+            return pz.column([ui.editor("notes", self.text, language="txt", gutter=False, active_line=False,
+                                        height=60)], width="fill", padding=10)
+
+    def frame(selecting):
+        return _last_frame(Notes(), lambda rec: [rec.press((340, 22)), rec.key("home"),
+                                                 *([rec.key("left", "shift")] * selecting), rec.leave()], (360, 80))
+
+    before, after = frame(0), frame(2)
+    changed = [x for x in range(360) if any(before[y][x] != after[y][x] for y in range(80))]
+    # the first two letters, on the right: the highlight used to be drawn on the left
+    assert changed and min(changed) > 250
+
+
+def test_a_right_to_left_form_places_its_controls_from_the_right():
+    from pyzed.designer.model import Control, Form
+    from pyzed.designer.runtime import FormApp
+
+    def shot(direction):
+        form = Form(width=300, height=80, direction=direction)
+        form.add(Control(type="panel", name="box", x=10, y=10, width=40, height=40,
+                         props={"background": RED, "border": False}))
+        app = FormApp(form)
+        w, h, rgba, _, _ = _core.screenshot_rgba(app, size=(300, 80), scale=1.0, wait=0.0)
+        return [[tuple(rgba[(y * w + x) * 4:(y * w + x) * 4 + 3]) for x in range(w)] for y in range(h)]
+
+    assert min(_columns(shot("ltr"), _red)) == 10
+    assert max(_columns(shot("rtl"), _red)) == 300 - 10 - 1
+    assert Form(direction="rtl").to_dict()["form"]["direction"] == "rtl"
+    assert "direction" not in Form().to_dict()["form"]
+    assert Form.from_dict(Form(direction="rtl").to_dict()).direction == "rtl"
+
+
+def test_a_date_picker_in_a_form_keeps_what_is_typed():
+    # the form reused the date picker's last drawing, so it never saw the typed text: Enter read the old date with
+    # the last keys spread over it
+    from pyzed import recording as rec
+    from pyzed.designer.model import Control, Form
+    from pyzed.designer.runtime import FormApp
+
+    form = Form(width=300, height=200)
+    form.add(Control(type="date_picker", name="day", x=10, y=10, width=200, height=30, props={"value": "2026-11-28"}))
+    app = FormApp(form)
+    rec.record(app, [rec.press("input:0"), rec.key("a", "ctrl"), rec.type_text("2025-03-14", cps=100), rec.key("enter")],
+               size=(300, 200), scale=1, fps=10)
+    assert app.runtime.form["day"].props["value"] == "2025-03-14"

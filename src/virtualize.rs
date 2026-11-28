@@ -32,6 +32,8 @@ pub struct VirtualColumn<'a, Message, Theme, Renderer> {
     items: BTreeMap<usize, Item<'a, Message, Theme, Renderer>>,
     /// The width rows were laid out with.
     row_width: f32,
+    /// Rows are laid out here, outside the widget tree, so a right-to-left part mirrors them here.
+    rtl: bool,
 }
 
 struct Item<'a, Message, Theme, Renderer> {
@@ -66,7 +68,14 @@ where
             builder: Box::new(builder),
             items: BTreeMap::new(),
             row_width: 0.0,
+            rtl: false,
         }
+    }
+
+    /// Mirrors every row, in a right-to-left part.
+    pub fn rtl(mut self, rtl: bool) -> Self {
+        self.rtl = rtl;
+        self
     }
 
     fn stride(&self) -> f32 {
@@ -115,7 +124,10 @@ where
                 }
                 None => state.trees.entry(i).or_insert_with(|| Tree::new(&element)),
             };
-            let node = element.as_widget_mut().layout(tree, renderer, &limits);
+            let mut node = element.as_widget_mut().layout(tree, renderer, &limits);
+            if self.rtl {
+                crate::direction::mirror(&mut node);
+            }
             self.items.insert(i, Item { element, node });
         }
         let keep = range.len().max(self.overscan);

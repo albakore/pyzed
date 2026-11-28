@@ -159,6 +159,25 @@ impl<'a> From<Mirror<'a>> for Element<'a, Message> {
     }
 }
 
+/// Mirrors the content of an overlay, never the overlay itself: its owner places it beside a box
+/// that is already mirrored. A node as big as the window holds several overlays (iced's
+/// `overlay::Group`, or a layer that positions its content itself), so each of its children is
+/// one of them: mirroring the window-sized node moved a drop-down's list to the other side.
+fn mirror_overlay(node: &mut layout::Node, viewport: Size) {
+    let bounds = node.bounds();
+    let fills = bounds.x.abs() < 0.5
+        && bounds.y.abs() < 0.5
+        && (bounds.width - viewport.width).abs() < 0.5
+        && (bounds.height - viewport.height).abs() < 0.5;
+    if fills && !node.children().is_empty() {
+        for child in node.children_mut() {
+            mirror_overlay(child, viewport);
+        }
+    } else {
+        mirror(node);
+    }
+}
+
 /// The menus, tooltips and pop-ups of a mirrored part: placed by their owner (beside a box
 /// that is already mirrored), with their own content mirrored inside.
 struct MirrorOverlay<'a> {
@@ -168,7 +187,7 @@ struct MirrorOverlay<'a> {
 impl overlay::Overlay<Message, iced::Theme, iced::Renderer> for MirrorOverlay<'_> {
     fn layout(&mut self, renderer: &iced::Renderer, bounds: Size) -> layout::Node {
         let mut node = self.inner.as_overlay_mut().layout(renderer, bounds);
-        mirror(&mut node);
+        mirror_overlay(&mut node, bounds);
         node
     }
 

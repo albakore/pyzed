@@ -53,6 +53,8 @@ pub struct Select<'a> {
     style: StyleFn<'a>,
     menu_style: menu::StyleFn<'a, Theme>,
     last_status: Option<Status>,
+    /// Right to left: the label on the right, the arrow on the left, the options from the right.
+    rtl: bool,
 }
 
 impl<'a> Select<'a> {
@@ -66,6 +68,7 @@ impl<'a> Select<'a> {
             placeholder: None,
             width: Length::Shrink,
             padding: Padding::from([5, 10]),
+            rtl: false,
             text_size: None,
             font: None,
             handle: None,
@@ -90,6 +93,11 @@ impl<'a> Select<'a> {
 
     pub fn placeholder(mut self, placeholder: Option<String>) -> Self {
         self.placeholder = placeholder;
+        self
+    }
+
+    pub fn rtl(mut self, rtl: bool) -> Self {
+        self.rtl = rtl;
         self
     }
 
@@ -555,14 +563,22 @@ impl Widget<Message, Theme, Renderer> for Select<'_> {
                     line_height,
                     font,
                     bounds: Size::new(bounds.width, f32::from(line_height.to_absolute(size))),
-                    align_x: text::Alignment::Right,
+                    align_x: if self.rtl {
+                        text::Alignment::Left
+                    } else {
+                        text::Alignment::Right
+                    },
                     align_y: alignment::Vertical::Center,
                     shaping: text::Shaping::Basic,
                     wrapping: text::Wrapping::default(),
                     letter_spacing: iced::Em::ZERO,
                 },
                 Point::new(
-                    bounds.x + bounds.width - self.padding.right,
+                    if self.rtl {
+                        bounds.x + self.padding.left
+                    } else {
+                        bounds.x + bounds.width - self.padding.right
+                    },
                     bounds.center_y(),
                 ),
                 style.handle_color,
@@ -583,14 +599,22 @@ impl Widget<Message, Theme, Renderer> for Select<'_> {
                     line_height,
                     font,
                     bounds: Size::new(bounds.width - self.padding.x(), height),
-                    align_x: text::Alignment::Default,
+                    align_x: if self.rtl {
+                        text::Alignment::Right
+                    } else {
+                        text::Alignment::Default
+                    },
                     align_y: alignment::Vertical::Top,
                     shaping: text::Shaping::default(),
                     wrapping: text::Wrapping::default(),
                     letter_spacing: iced::Em::ZERO,
                 },
                 Point::new(
-                    bounds.x + self.padding.left,
+                    if self.rtl {
+                        bounds.x + bounds.width - self.padding.right
+                    } else {
+                        bounds.x + self.padding.left
+                    },
                     bounds.center_y() - height / 2.0,
                 ),
                 if selected.is_some() {
@@ -634,6 +658,7 @@ impl Widget<Message, Theme, Renderer> for Select<'_> {
             &self.menu_style,
         )
         .width(bounds.width)
+        .rtl(self.rtl)
         .padding(self.padding)
         .font(font)
         .text_shaping(text::Shaping::default());

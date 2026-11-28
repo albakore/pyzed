@@ -329,6 +329,23 @@ uv run python examples/gallery.py
 See [CONTRIBUTING.md](CONTRIBUTING.md). Pyzed follows [semantic versioning](https://semver.org/) since 1.0; the
 policy and known limitations are in [Stability](https://albakore.github.io/pyzed/guides/stability/).
 
+## People
+
+Pyzed grows with the people who use it. Thank you!
+
+<!-- people:start -->
+
+**Maintainer**
+
+<table><tr><td align="center"><a href="https://github.com/albakore"><img src="https://github.com/albakore.png?size=128" width="64" height="64" alt="albakore"><br><sub><b>Kevin Kener</b></sub></a></td></tr></table>
+
+**Contributors**: thanks to everyone who reports bugs, proposes features and sends code.
+
+<table><tr><td align="center"><a href="https://github.com/nimakor"><img src="https://github.com/nimakor.png?size=128" width="64" height="64" alt="nimakor"><br><sub><b>nimakor</b></sub></a></td></tr></table>
+
+See [People](https://albakore.github.io/pyzed/contributing/people/) for what each person did.
+<!-- people:end -->
+
 ## License
 
 MIT. The bundled fonts are IBM Plex (SIL Open Font License) and Lucide (ISC); their licenses are in

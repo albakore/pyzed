@@ -427,6 +427,12 @@
    "path": "docs/src/content/docs/contributing/index.md"
   },
   {
+   "slug": "contributing/people",
+   "title": "People",
+   "description": "The people who build Pyzed: its maintainer and the contributors who report bugs, propose features and send code. How to join the list.",
+   "path": "docs/src/content/docs/contributing/people.mdx"
+  },
+  {
    "slug": "contributing/seo",
    "title": "SEO and llms.txt",
    "description": "How the Pyzed docs are optimized for search engines and AI answer engines: meta tags, social cards, JSON-LD, hreflang, sitemap, robots.txt and llms.txt.",

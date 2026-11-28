@@ -1,0 +1,17 @@
+{
+	"maintainers": [
+		{
+			"login": "albakore",
+			"name": "Kevin Kener"
+		}
+	],
+	"contributors": [
+		{
+			"login": "nimakor",
+			"contributions": [
+				{ "kind": "issue", "number": 243, "title": "Native Right-to-Left (RTL) Support" },
+				{ "kind": "issue", "number": 249, "title": "RTL/LTR Issues in the Latest Version of PyZed" }
+			]
+		}
+	]
+}

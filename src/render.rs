@@ -1334,9 +1334,14 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             .into()
         }
         Kind::Editor(props) => {
-            // Code reads left to right in any direction.
+            // Code reads left to right in any direction; plain text (a text area) follows the
+            // part, and each paragraph lines up by its own first letter.
             let view = editor::view(ctx.caches.editor(&props.id, &props.text), props);
-            if ctx.rtl {
+            let plain = matches!(
+                props.language.as_str(),
+                "" | "txt" | "text" | "plain" | "plaintext"
+            );
+            if ctx.rtl && !plain {
                 crate::direction::Mirror::new(view).into()
             } else {
                 view
@@ -1412,7 +1417,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             }
         }
         Kind::Shader(props) => crate::shader::render(props),
-        Kind::PickList(props) => extra::render_pick_list(props),
+        Kind::PickList(props) => extra::render_pick_list(props, ctx.rtl),
         Kind::Radio(props) => extra::render_radio(props),
         Kind::Split(props) => {
             let on_resize = props.on_resize.clone().map(|cb| {
@@ -1631,6 +1636,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             width,
         } => {
             let item = item.clone();
+            let rtl = ctx.rtl;
             crate::virtualize::VirtualColumn::new(
                 *count,
                 *item_height,
@@ -1656,6 +1662,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
                     })
                 },
             )
+            .rtl(rtl)
             .into()
         }
     }

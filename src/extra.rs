@@ -1822,7 +1822,7 @@ pub fn pick_list(
     )
 }
 
-pub fn render_pick_list<'a>(props: &PickListProps) -> Element<'a, Message> {
+pub fn render_pick_list<'a>(props: &PickListProps, rtl: bool) -> Element<'a, Message> {
     let mut p = crate::select::Select::new(
         props.options.clone(),
         props.selected.clone(),
@@ -1832,6 +1832,7 @@ pub fn render_pick_list<'a>(props: &PickListProps) -> Element<'a, Message> {
     .on_open(props.on_open.clone())
     .on_close(props.on_close.clone())
     .id(props.id.clone())
+    .rtl(rtl)
     .focus_border(props.style.focus_border);
     if let Some(w) = props.width {
         p = p.width(w);

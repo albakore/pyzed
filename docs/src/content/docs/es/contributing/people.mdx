@@ -1,0 +1,30 @@
+---
+title: Personas
+description: "Las personas que hacen Pyzed: su mantenedor y quienes reportan errores, proponen funciones y envían código. Cómo sumarte a la lista."
+sidebar:
+  order: 8
+---
+
+import People from '../../../../components/People.astro';
+
+Pyzed lo hacen las personas que lo usan. Cada issue con un buen reporte, cada idea y cada pull request lo mejora
+para todos. ¡Gracias!
+
+## Mantenedor
+
+<People group="maintainers" />
+
+## Colaboradores
+
+Personas que reportaron errores, propusieron funciones o enviaron código, con lo que aportó cada una.
+
+<People group="contributors" />
+
+## Sumarte a la lista
+
+Abre una [issue](https://github.com/albakore/pyzed/issues) con un error o una idea, o envía un pull request
+(mira [Contribuir](/pyzed/es/contributing/)). Quien ayuda aparece aquí y en los README.
+
+Para quien mantiene el proyecto: agrega a la persona en
+[`docs/src/data/people.json`](https://github.com/albakore/pyzed/blob/main/docs/src/data/people.json) y ejecuta
+`python scripts/people.py`, que escribe la sección Personas de `README.md` y `README.es.md` desde el mismo archivo.

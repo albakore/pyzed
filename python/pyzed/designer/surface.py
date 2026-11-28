@@ -222,6 +222,10 @@ def form_surface(d: "Designer", t: Theme) -> Any:
         if c.name in animated:
             placed.props = {**placed.props, **animated[c.name]}
         widget = _components.render(placed, ctx)
+        if form.direction == "rtl":
+            # what is inside each control reads from the right; the controls stay where they are edited, and the
+            # running form places them from the right edge
+            widget = _core.direction(widget, "rtl")
         played = d.timeline.targets(c.name)
         if played:
             widget = widget.animate(*played)

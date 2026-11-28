@@ -1,0 +1,103 @@
+---
+// The people who help Pyzed, from src/data/people.json (the READMEs are written from the same file by
+// scripts/people.py). A card per person: their GitHub picture, name and what they contributed.
+//
+//   <People group="contributors" />
+import people from '../data/people.json';
+
+interface Contribution {
+	kind: 'issue' | 'pr';
+	number: number;
+	title: string;
+}
+interface Person {
+	login: string;
+	name?: string;
+	contributions?: Contribution[];
+}
+interface Props {
+	group: 'maintainers' | 'contributors';
+}
+const { group } = Astro.props;
+const list: Person[] = people[group];
+const KIND = { issue: 'Issue', pr: 'PR' };
+const repo = 'https://github.com/albakore/pyzed';
+const link = (c: Contribution) => `${repo}/${c.kind === 'pr' ? 'pull' : 'issues'}/${c.number}`;
+---
+
+<div class="pz-people not-content">
+	{
+		list.map((person) => (
+			<div class="person">
+				<a class="who" href={`https://github.com/${person.login}`}>
+					<img
+						src={`https://github.com/${person.login}.png?size=128`}
+						width="56"
+						height="56"
+						alt=""
+						loading="lazy"
+					/>
+					<span>
+						<strong>{person.name ?? person.login}</strong>
+						<span class="login">@{person.login}</span>
+					</span>
+				</a>
+				{person.contributions && (
+					<ul>
+						{person.contributions.map((c) => (
+							<li>
+								<a href={link(c)}>
+									{KIND[c.kind]} #{c.number}
+								</a>{' '}
+								{c.title}
+							</li>
+						))}
+					</ul>
+				)}
+			</div>
+		))
+	}
+</div>
+
+<style>
+	.pz-people {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+		gap: 0.9rem;
+		margin-block: 1rem;
+	}
+	.person {
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.6rem;
+		padding: 0.9rem 1rem;
+		background: var(--sl-color-bg-nav);
+	}
+	.who {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		color: var(--sl-color-white);
+		text-decoration: none;
+	}
+	.who img {
+		border-radius: 50%;
+		flex: none;
+	}
+	.who span {
+		display: flex;
+		flex-direction: column;
+	}
+	.login {
+		color: var(--sl-color-gray-3);
+		font-size: var(--sl-text-sm);
+	}
+	ul {
+		margin: 0.7rem 0 0;
+		padding-inline-start: 1.1rem;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-2);
+	}
+	li + li {
+		margin-top: 0.25rem;
+	}
+</style>
