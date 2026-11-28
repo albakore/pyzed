@@ -375,17 +375,19 @@ def _fake_responder(answer):
     sock.bind(("127.0.0.1", 0))
 
     def run():
-        while True:
+        # A reply to a scanner that already closed its socket comes back as an ICMP error, which Linux
+        # raises on this socket's next call (ConnectionRefusedError): keep answering until it is closed.
+        while sock.fileno() != -1:
             try:
                 data, sender = sock.recvfrom(9000)
             except OSError:
-                return
+                continue
             reply = answer(data)
             if reply:
                 try:
                     sock.sendto(reply, sender)
                 except OSError:
-                    return
+                    continue
 
     threading.Thread(target=run, daemon=True).start()
     return sock
