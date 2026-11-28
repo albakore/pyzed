@@ -154,6 +154,8 @@ each child sets `"layout": {"grow": 1}` to fill the main axis and `{"align_self"
 `start`/`center`/`end`) for its own cross-axis alignment. A `panel` with `"background":
 "transparent", "border": false` is an invisible group. Path properties (`image.source`,
 `shader.file`, `file_watcher.path`...) take a path relative to the project.
+In the `"form"` settings, `"direction"` is `"auto"` (follows the language, the default), `"ltr"` or `"rtl"`: a
+right-to-left form places its controls from the right when it runs (`get_guide("rtl")`).
 
 Animations of a control are a list in `"animations"`: `{"preset": "shake", "on": "invalid"}`.
 `on` is `mount` (appears), `hover`, `press`, `focus` (while it lasts), `click`, `double_click`,
