@@ -434,16 +434,34 @@ def modbus_rtu_device(fd: int, memory: Optional[_ModbusMemory] = None, unit: int
     """Answers Modbus RTU requests that arrive on ``fd`` (the device end of ``serial_pair()``) from ``memory``,
     in a thread of its own. Returns the memory to fill."""
     memory = memory or _ModbusMemory()
+    # The thread reads and writes its own copy of ``fd`` and stops once ``fd`` is closed. Using ``fd`` itself
+    # would outlive ``os.close(fd)``: the next file or socket opened gets the same number, and the thread
+    # would read (steal) what arrives there.
+    own = os.dup(fd)
+    origin = os.fstat(own)
+
+    def closed() -> bool:
+        try:
+            now = os.fstat(fd)
+        except OSError:
+            return True
+        return (now.st_dev, now.st_ino) != (origin.st_dev, origin.st_ino)
 
     def run() -> None:
+        try:
+            serve()
+        finally:
+            os.close(own)
+
+    def serve() -> None:
         buffer = b""
-        while True:
+        while not closed():
             # Waits with select, never in a blocking read: on macOS, closing a pseudo-terminal that a
             # thread is reading blocks until that read ends.
             try:
-                if not select.select([fd], [], [], 0.05)[0]:
+                if not select.select([own], [], [], 0.05)[0]:
                     continue
-                chunk = os.read(fd, 256)
+                chunk = os.read(own, 256)
             except (OSError, ValueError):
                 return
             if not chunk:
@@ -458,7 +476,7 @@ def modbus_rtu_device(fd: int, memory: Optional[_ModbusMemory] = None, unit: int
                 if struct.unpack("<H", request[-2:])[0] != crc16(request[:-2]) or request[0] != unit:
                     continue
                 answer = bytes([unit]) + memory.answer(request[1:-2])
-                os.write(fd, answer + struct.pack("<H", crc16(answer)))
+                os.write(own, answer + struct.pack("<H", crc16(answer)))
 
     threading.Thread(target=run, name="pyzed-modbus-rtu", daemon=True).start()
     return memory
