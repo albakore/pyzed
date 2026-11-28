@@ -216,6 +216,7 @@ Click an empty spot of the canvas, or the first row of the outline, to edit the 
 | | **Title** | The window title. |
 | | **Width**, **Height** | The window's size (also the grip under the canvas). |
 | | **Resizable** | Whether the user can resize the running window. |
+| | **Direction** | *Auto (language)*, *Left to right* or *Right to left*: a right-to-left form places its controls from the right edge when it runs ([Right-to-left languages](/pyzed/guides/rtl/)). |
 | **Look** | **Theme** | Any registered theme: One Dark, One Light, Ayu, Gruvbox... or your own. |
 | | **Accent** | Seven preset accent colors and **×** for the theme's own. |
 | | **Custom accent** | Any `#rrggbb` accent. |

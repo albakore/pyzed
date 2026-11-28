@@ -73,6 +73,11 @@ class Editor(pz.Window):
   las teclas <kbd>←</kbd>/<kbd>→</kbd> se mueven en el sentido en que se lee la línea:
   <kbd>←</kbd> avanza en una línea de derecha a izquierda. Un clic pone el cursor en la letra
   donde cae, también en árabe, hebreo y texto con acentos.
+- **Áreas de texto.** Un `ui.editor` de texto plano (`language="txt"`, el Área de texto del
+  diseñador) escribe cada párrafo desde el lado de su primera letra: el árabe y el hebreo a la
+  derecha, el inglés a la izquierda. El placeholder, el cursor y la selección siguen a las letras.
+- **Listas y tablas.** Los desplegables se abren bajo su campo con las opciones a la derecha, y
+  las filas de una tabla ponen la primera columna a la derecha, como la cabecera.
 - **Controles.** Los sliders y las barras de progreso se llenan desde la derecha, las áreas con
   scroll empiezan a la derecha, las vistas divididas y los paneles redimensionables mantienen su
   asa entre las mismas dos partes, y los tooltips y popups colocados en `"left"` o `"right"` se
@@ -87,6 +92,17 @@ class Editor(pz.Window):
 
 ![Una bandeja de entrada en hebreo, de derecha a izquierda](../../../../assets/guides/rtl-hebrew.png)
 
+## Formularios hechos en Pyzed Design
+
+Un formulario tiene una **Dirección** en sus Propiedades (en Ventana): *Automática (idioma)*,
+*De izquierda a derecha* o *De derecha a izquierda*. Un formulario de derecha a izquierda coloca
+cada control desde el borde derecho, así que lo que pones a la izquierda queda a la derecha al
+ejecutarlo, como `RightToLeftLayout` de Windows Forms, y lo que hay dentro de cada control
+(textos, títulos de group box, desplegables, tablas, calendarios) se lee desde la derecha. En el
+lienzo los controles se quedan donde los editas y muestran su contenido en la dirección del
+formulario; pulsa <kbd>F5</kbd> para ver el formulario entero reflejado. *Automática* sigue a la
+app: su idioma o `pz.set_direction`.
+
 ## Fuentes
 
 Pyzed incluye IBM Plex Sans Arabic e IBM Plex Sans Hebrew, las compañeras de la fuente de la
@@ -96,8 +112,8 @@ usan la fuente árabe; otras escrituras usan las fuentes del sistema.
 
 ## Qué se queda igual
 
-- **Los editores de código** (`pz.code_editor`) siempre van de izquierda a derecha, como el
-  código.
+- **Los editores de código** (`pz.code_editor`, y `ui.editor` con un lenguaje de programación)
+  siempre van de izquierda a derecha, como el código.
 - **Los dibujos de canvas, las posiciones de `pz.pin` y las coordenadas del ratón** son
   posiciones reales en pantalla: x sigue creciendo hacia la derecha. Usa `pz.is_rtl()` si un
   dibujo debe girarse.

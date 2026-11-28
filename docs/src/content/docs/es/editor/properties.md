@@ -222,6 +222,7 @@ Haz clic en un hueco del lienzo, o en la primera fila de la estructura, para edi
 | | **Título** | El título de la ventana. |
 | | **Ancho**, **Alto** | El tamaño de la ventana (también con el tirador bajo el lienzo). |
 | | **Redimensionable** | Si el usuario puede cambiar el tamaño de la ventana en ejecución. |
+| | **Dirección** | *Automática (idioma)*, *De izquierda a derecha* o *De derecha a izquierda*: un formulario de derecha a izquierda coloca sus controles desde el borde derecho al ejecutarse ([Idiomas de derecha a izquierda](/pyzed/es/guides/rtl/)). |
 | **Aspecto** | **Tema** | Cualquier tema registrado: One Dark, One Light, Ayu, Gruvbox... o el tuyo. |
 | | **Acento** | Siete colores de acento predefinidos y **×** para el del tema. |
 | | **Acento propio** | Cualquier acento `#rrggbb`. |

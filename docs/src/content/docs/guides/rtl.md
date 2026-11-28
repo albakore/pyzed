@@ -71,6 +71,11 @@ class Editor(pz.Window):
   <kbd>←</kbd>/<kbd>→</kbd> keys move the way the line reads: <kbd>←</kbd> goes forward in a
   right-to-left line. A click puts the cursor on the letter it lands on, also in Arabic,
   Hebrew and accented text.
+- **Text areas.** A plain-text `ui.editor` (`language="txt"`, the designer's Text area) writes
+  each paragraph from the side its first letter reads from: Arabic and Hebrew on the right,
+  English on the left. The placeholder, the caret and the selection follow the letters.
+- **Lists and tables.** Drop-downs open under their field with the options on the right, and
+  table rows put the first column on the right, like the header.
 - **Controls.** Sliders and progress bars fill from the right, scroll areas start on the right,
   split views and resizable panels keep their handle between the same two parts, and tooltips and
   popups placed on the `"left"` or `"right"` open on the other side.
@@ -83,6 +88,16 @@ class Editor(pz.Window):
 
 ![A Hebrew inbox, laid out from right to left](../../../assets/guides/rtl-hebrew.png)
 
+## Forms made in Pyzed Design
+
+A form has a **Direction** in its Properties (under Window): *Auto (language)*, *Left to right*
+or *Right to left*. A right-to-left form places every control from the right edge, so what you
+put on the left is on the right when it runs, like Windows Forms' `RightToLeftLayout`, and
+what is inside each control (texts, group box titles, drop-downs, tables, calendars) reads
+from the right. On the canvas, controls stay where you edit them and show their content in the
+form's direction; press <kbd>F5</kbd> to see the whole form mirrored. *Auto* follows the app:
+its language or `pz.set_direction`.
+
 ## Fonts
 
 Pyzed bundles IBM Plex Sans Arabic and IBM Plex Sans Hebrew, the companions of the interface
@@ -92,7 +107,8 @@ Arabic font; other scripts use the system's fonts.
 
 ## What stays as it is
 
-- **Code editors** (`pz.code_editor`) are always left to right, like code.
+- **Code editors** (`pz.code_editor`, and `ui.editor` with a programming language) are always left
+  to right, like code.
 - **Canvas drawings, `pz.pin` positions and mouse coordinates** are real screen positions: x
   still grows to the right. Use `pz.is_rtl()` if a drawing should flip.
 - **Scrollbars** stay on the right side of a scroll area.
