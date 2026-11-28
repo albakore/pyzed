@@ -370,27 +370,46 @@ def _dns_answer(records):
     return out
 
 
-def _fake_responder(answer):
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.bind(("127.0.0.1", 0))
+class _FakeResponder:
+    """A UDP server on 127.0.0.1 that answers each datagram with ``answer(data)`` from its own thread.
 
-    def run():
-        # A reply to a scanner that already closed its socket comes back as an ICMP error, which Linux
-        # raises on this socket's next call (ConnectionRefusedError): keep answering until it is closed.
-        while sock.fileno() != -1:
-            try:
-                data, sender = sock.recvfrom(9000)
-            except OSError:
-                continue
-            reply = answer(data)
-            if reply:
+    Only that thread touches the socket. Closing it from the test while the thread waits in ``recvfrom``
+    frees its file descriptor, and the next socket the scanner opens can get the same number: the
+    thread then reads the scanner's answers (seen on loaded CI runners). ``silent`` stops the answers
+    and ``close()`` ends the thread, which closes the socket itself.
+    """
+
+    def __init__(self, answer):
+        self.answer, self.silent = answer, False
+        self._stop = threading.Event()
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self._sock.bind(("127.0.0.1", 0))
+        self._sock.settimeout(0.05)
+        self.address = self._sock.getsockname()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        try:
+            while not self._stop.is_set():
                 try:
-                    sock.sendto(reply, sender)
+                    data, sender = self._sock.recvfrom(9000)
                 except OSError:
+                    # A timeout, or the ICMP error of a reply to a scanner that already closed its socket
+                    # (Linux raises it on this socket's next call): keep answering.
                     continue
+                reply = None if self.silent else self.answer(data)
+                if reply:
+                    try:
+                        self._sock.sendto(reply, sender)
+                    except OSError:
+                        continue
+        finally:
+            self._sock.close()
 
-    threading.Thread(target=run, daemon=True).start()
-    return sock
+    def close(self):
+        self._stop.set()
+        self._thread.join(timeout=5)
 
 
 def test_mdns_finds_services_and_ssdp_finds_upnp_devices():
@@ -409,11 +428,11 @@ def test_mdns_finds_services_and_ssdp_finds_upnp_devices():
         return (b"HTTP/1.1 200 OK\r\nLOCATION: http://192.168.1.9:49000/desc.xml\r\nSERVER: Linux UPnP/1.0\r\n"
                 b"ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\nUSN: uuid:abc::urn:x\r\n\r\n")
 
-    mdns_sock, ssdp_sock = _fake_responder(mdns), _fake_responder(ssdp)
+    mdns_server, ssdp_server = _FakeResponder(mdns), _FakeResponder(ssdp)
     found, lost = [], []
     finder = pz.DeviceDiscovery("_http._tcp", describe=False, timeout=1500, on_found=found.append, on_lost=lost.append)
-    finder.mdns_address = mdns_sock.getsockname()
-    finder.ssdp_address = ssdp_sock.getsockname()
+    finder.mdns_address = mdns_server.address
+    finder.ssdp_address = ssdp_server.address
     finder.scan(wait=True)
     by_kind = {d.kind: d for d in found}
     web = by_kind["mdns"]
@@ -424,11 +443,12 @@ def test_mdns_finds_services_and_ssdp_finds_upnp_devices():
     assert (tv.host, tv.port, tv.url) == ("192.168.1.9", 49000, "http://192.168.1.9:49000/desc.xml")
     assert tv.service == "urn:schemas-upnp-org:device:MediaRenderer:1" and tv.properties["server"]
     assert finder.devices == sorted(found, key=lambda d: (d.name.lower(), d.host))
-    ssdp_sock.close()
+    ssdp_server.silent = True
     for _ in range(2):  # the TV stops answering: lost after two scans
         finder.scan(wait=True)
     assert [d.kind for d in lost] == ["ssdp"] and len(finder.devices) == 1
-    mdns_sock.close()
+    mdns_server.close()
+    ssdp_server.close()
 
 
 def test_dns_names_with_compression():
