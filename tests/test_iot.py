@@ -361,6 +361,26 @@ def test_modbus_rtu_over_a_serial_port():
     os.close(device)
 
 
+@posix_only
+def test_a_modbus_rtu_device_stops_when_its_end_is_closed():
+    # Its thread must not read whatever reuses the number of the closed file (here, a UDP socket).
+    device, _ = serial_pair()
+    modbus_rtu_device(device)
+    os.close(device)
+    receiver = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        receiver.bind(("127.0.0.1", 0))
+        for _ in range(3):
+            sender.sendto(b"ping", receiver.getsockname())
+            time.sleep(0.15)  # the device thread polls every 50 ms
+            receiver.setblocking(False)
+            assert receiver.recv(16) == b"ping"
+    finally:
+        receiver.close()
+        sender.close()
+
+
 # -- discovery ------------------------------------------------------------------------------------------------------
 def _dns_answer(records):
     """A DNS response with ``(name, type, rdata)`` records."""
