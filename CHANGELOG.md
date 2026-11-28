@@ -37,6 +37,7 @@ written by hand under `## [Unreleased]
 - 🐛 Right to left: a drop-down's list opens under its field with the options on the right, table rows mirror like the header, plain-text areas put the placeholder, caret and selection on the right, and the group box title sits on the start side. Closes [#249](https://github.com/albakore/pyzed/issues/249), reported by [@nimakor](https://github.com/nimakor). PR [#250](https://github.com/albakore/pyzed/pull/250) by [@albakore](https://github.com/albakore).
 - 🐛 Date pickers, calendars and time pickers in forms keep what the user types (they lost it in every direction). PR [#250](https://github.com/albakore/pyzed/pull/250) by [@albakore](https://github.com/albakore).
 - 🐛 Drag and drop recordings get their own virtual clock and wait for the app's window, so drops always land (the drag tests failed now and then on Windows). PR [#248](https://github.com/albakore/pyzed/pull/248) by [@albakore](https://github.com/albakore).
+- 🐛 `pyzed.iot.testing.modbus_rtu_device` stops when its end of the serial cable is closed, instead of reading a closed file descriptor that a new socket could reuse (this made the IoT discovery test fail now and then). PR [#254](https://github.com/albakore/pyzed/pull/254) by [@albakore](https://github.com/albakore).
 
 ### Upgrades
 
