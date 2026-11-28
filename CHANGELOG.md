@@ -12,6 +12,48 @@ commit messages when a version is released (see
 [CONTRIBUTING.md](CONTRIBUTING.md#commit-messages-and-pr-titles)); notes
 written by hand under `## [Unreleased]
 
+## [1.16.0] - 2026-11-28
+
+### Highlights
+
+- **Routes in folders, like Next.js**: `pyzed.routing` turns a folder tree into pages, with `page.py`, nested `layout.py` that keep their state, `loading.py`, `error.py`, `not_found.py`, `[id]`, `[...slug]` and `(group)` folders, async `load` functions off the UI thread, middleware, `@pz.action`, global state with `pz.Store`, native desktop notifications with `pz.notify` and `pyzed new --router`. A new Routing section in the docs explains it all.
+- **A spreadsheet like Google Sheets and Excel**: `pz.Workbook` (written in Rust: 146 functions, dynamic arrays, formats, conditional formatting, validation, sort and filters, merged cells, frozen panes, undo, `.xlsx`/`.xls`/`.ods`/CSV), the `pz.sheet` grid and the full `ui.Spreadsheet` component, also in Pyzed Design's toolbox.
+- **Right to left, round two**: drop-downs, tables, text areas and forms made in Pyzed Design (new *Direction* property) now follow right-to-left languages.
+
+### Features
+
+- ✨ Folder-based routing like the Next.js App Router (`pyzed.routing`): `page.py`, `layout.py` (keeps its state), `template.py`, `loading.py`, `error.py`, `not_found.py`, `[id]`, `[...slug]`, `[[...slug]]`, `(group)` and `_private` folders; `pz.RouterApp`, `pz.Router`, `pz.link`, `pz.nav_link`, `use_router`, `use_pathname`, `use_params` and `use_search_params`; history with Alt+Left/Right, the mouse's side buttons and Android's back button. Forms made in Pyzed Design work as pages. PR [#246](https://github.com/albakore/pyzed/pull/246) by [@albakore](https://github.com/albakore).
+- ✨ Data off the UI thread: `async def load(params)` (or a plain `def` in a worker thread), cached per page, params and query, with `stale_time`, `refresh()`, `prefetch()` and `invalidate()`. PR [#246](https://github.com/albakore/pyzed/pull/246) by [@albakore](https://github.com/albakore).
+- ✨ Middleware (`middleware.py` per folder or `RouterApp.middleware`) with Next-style `matcher`, `redirect`, `rewrite`, `locals` and async checks; `@pz.action` with `pending`, `result` and `error`; and `pz.Store` for global state that redraws only what read a changed field, with `persist`, `subscribe` and `batch`. PR [#246](https://github.com/albakore/pyzed/pull/246) by [@albakore](https://github.com/albakore).
+- ✨ Native desktop notifications with `pz.notify` on Linux (D-Bus), Windows (toasts) and macOS (Notification Center), with buttons, urgency, sound, tags and clicks that open a page; the designer's Notification component gets buttons, `href` and events. PR [#246](https://github.com/albakore/pyzed/pull/246) by [@albakore](https://github.com/albakore).
+- ✨ `pyzed new NAME --router`, `pyzed route add /path` and `pyzed route list`, and a store example with routes in the welcome gallery. PR [#246](https://github.com/albakore/pyzed/pull/246) by [@albakore](https://github.com/albakore).
+- ✨ Route files import the files next to them or in a folder above by name (`import helpers`, `from _shared.text import label`), like Pyright, ty and Jedi resolve them, with one copy per route; relative imports work too. New router projects write the Pyrefly settings, and `pz.link`, `pz.Store` and `pz.RouterApp` are typed for every language server. PR [#248](https://github.com/albakore/pyzed/pull/248) by [@albakore](https://github.com/albakore).
+- ✨ Spreadsheet engine `pz.Workbook` in Rust: A1 references and ranges across sheets, 146 functions (`XLOOKUP`, `INDEX`/`MATCH`, statistics, text, dates...), dynamic arrays and recalculation, Excel number formats and cell styles, conditional formatting with color scales and data bars, data validation, sort and filters, find and replace, merged cells, frozen panes, undo and redo, autofill, TSV copy and paste compatible with Sheets and Excel, and `.xlsx`, `.xls`, `.ods` and CSV files. It works without a window. PR [#247](https://github.com/albakore/pyzed/pull/247) by [@albakore](https://github.com/albakore).
+- ✨ `pz.sheet(book)`, a grid that draws only the visible cells, with a formula bar, colored references and formula suggestions, and `ui.Spreadsheet` with a toolbar, menus, filter menus, a find bar, side panels, sheet tabs and a status bar; in the designer's toolbox and the welcome gallery. PR [#247](https://github.com/albakore/pyzed/pull/247) by [@albakore](https://github.com/albakore).
+- ✨ Forms made in Pyzed Design have a *Direction* (auto, left to right, right to left): a right-to-left form places its controls from the right edge. PR [#250](https://github.com/albakore/pyzed/pull/250) by [@albakore](https://github.com/albakore).
+
+### Fixes
+
+- 🐛 Right to left: a drop-down's list opens under its field with the options on the right, table rows mirror like the header, plain-text areas put the placeholder, caret and selection on the right, and the group box title sits on the start side. Closes [#249](https://github.com/albakore/pyzed/issues/249), reported by [@nimakor](https://github.com/nimakor). PR [#250](https://github.com/albakore/pyzed/pull/250) by [@albakore](https://github.com/albakore).
+- 🐛 Date pickers, calendars and time pickers in forms keep what the user types (they lost it in every direction). PR [#250](https://github.com/albakore/pyzed/pull/250) by [@albakore](https://github.com/albakore).
+- 🐛 Drag and drop recordings get their own virtual clock and wait for the app's window, so drops always land (the drag tests failed now and then on Windows). PR [#248](https://github.com/albakore/pyzed/pull/248) by [@albakore](https://github.com/albakore).
+
+### Upgrades
+
+- ⬆️ Iced fork at `ef1bd18`: right-to-left selections and caret in `text_editor` and `Menu::rtl` ([albakore/iced#8](https://github.com/albakore/iced/pull/8)). PR [#250](https://github.com/albakore/pyzed/pull/250) by [@albakore](https://github.com/albakore).
+- ⬆️ New dependencies: `calamine`, `rust_xlsxwriter` (spreadsheet files), `tauri-winrt-notification` (Windows) and `mac-notification-sys` (macOS). PRs [#246](https://github.com/albakore/pyzed/pull/246) and [#247](https://github.com/albakore/pyzed/pull/247) by [@albakore](https://github.com/albakore).
+
+### Docs
+
+- 📝 A Routing section (en/es): fundamentals, data, actions, state, rendering, middleware, notifications, routes in code, best practices and a Next.js comparison, with animations; it replaces the old routing guide. PRs [#246](https://github.com/albakore/pyzed/pull/246) and [#248](https://github.com/albakore/pyzed/pull/248) by [@albakore](https://github.com/albakore).
+- 📝 A Spreadsheet section (en/es) with ten pages, animated captures, the function tables, a library entry and the API reference. PR [#247](https://github.com/albakore/pyzed/pull/247) by [@albakore](https://github.com/albakore).
+- 📝 Routing and spreadsheets in the MCP server, the cookbook, `AGENTS.md` and `llms.txt`, and the form direction in the MCP guide for agents. PRs [#246](https://github.com/albakore/pyzed/pull/246), [#247](https://github.com/albakore/pyzed/pull/247) and [#251](https://github.com/albakore/pyzed/pull/251) by [@albakore](https://github.com/albakore).
+- 📝 The right-to-left guide covers forms, text areas, drop-downs and tables, and a new People page and README section thank contributors. PR [#250](https://github.com/albakore/pyzed/pull/250) by [@albakore](https://github.com/albakore).
+
+### Internal
+
+- ✅ The IoT discovery test's fake UDP servers are touched only by their own thread, which stops a rare failure on the Linux ARM job. PRs [#247](https://github.com/albakore/pyzed/pull/247) and [#252](https://github.com/albakore/pyzed/pull/252) by [@albakore](https://github.com/albakore).
+
 ## [1.15.0] - 2026-11-27
 
 ### Highlights
