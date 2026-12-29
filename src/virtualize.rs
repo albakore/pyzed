@@ -15,6 +15,8 @@ use iced::advanced::widget::{self, Tree, Widget, tree};
 use iced::advanced::{Clipboard, Shell, mouse, overlay};
 use iced::{Element, Event, Length, Rectangle, Size, Vector};
 
+use crate::app::Message;
+
 /// Rows built before the first redraw tells us which ones are visible.
 const INITIAL_ROWS: usize = 48;
 
@@ -34,6 +36,8 @@ pub struct VirtualColumn<'a, Message, Theme, Renderer> {
     row_width: f32,
     /// Rows are laid out here, outside the widget tree, so a right-to-left part mirrors them here.
     rtl: bool,
+    /// The row to scroll into view, when it changes.
+    reveal: Option<usize>,
 }
 
 struct Item<'a, Message, Theme, Renderer> {
@@ -45,6 +49,9 @@ struct State {
     trees: HashMap<usize, Tree>,
     /// The rows shown last time; a new view builds these first.
     range: Range<usize>,
+    /// How this column asks to be scrolled (`focus::seek`), and the row it asked for last.
+    id: u64,
+    revealed: Option<usize>,
 }
 
 impl<'a, Message, Theme, Renderer> VirtualColumn<'a, Message, Theme, Renderer>
@@ -69,7 +76,14 @@ where
             items: BTreeMap::new(),
             row_width: 0.0,
             rtl: false,
+            reveal: None,
         }
+    }
+
+    /// The row to scroll into view each time it changes.
+    pub fn reveal(mut self, row: Option<usize>) -> Self {
+        self.reveal = row;
+        self
     }
 
     /// Mirrors every row, in a right-to-left part.
@@ -143,7 +157,7 @@ where
     }
 }
 
-impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
+impl<Theme, Renderer> Widget<Message, Theme, Renderer>
     for VirtualColumn<'_, Message, Theme, Renderer>
 where
     Renderer: iced::advanced::Renderer,
@@ -156,6 +170,8 @@ where
         tree::State::new(State {
             trees: HashMap::new(),
             range: 0..self.count.min(INITIAL_ROWS),
+            id: crate::focus::seek_id(),
+            revealed: None,
         })
     }
 
@@ -196,6 +212,19 @@ where
         let bounds = layout.bounds();
         let stride = self.stride();
         let state = tree.state.downcast_mut::<State>();
+        if let Some(row) = self.reveal.filter(|row| *row < self.count) {
+            let row = Rectangle {
+                y: bounds.y + row as f32 * stride,
+                height: self.item_height,
+                ..bounds
+            };
+            let id = state.id;
+            operation.custom(
+                None,
+                row,
+                &mut crate::focus::Note::Seek { id, focus: false },
+            );
+        }
         for (i, item) in self.items.iter_mut() {
             let Some(tree) = state.trees.get_mut(i) else {
                 continue;
@@ -227,6 +256,17 @@ where
         if range != state.range || range.clone().any(|i| !self.items.contains_key(&i)) {
             self.show(state, renderer, range);
             shell.request_redraw();
+        }
+        if state.revealed != self.reveal
+            && matches!(
+                event,
+                Event::Window(iced::window::Event::RedrawRequested(_))
+            )
+        {
+            state.revealed = self.reveal;
+            if self.reveal.is_some() {
+                shell.publish(Message::Seek(state.id));
+            }
         }
         let stride = self.stride();
         for (i, item) in self.items.iter_mut() {
@@ -324,10 +364,9 @@ where
     }
 }
 
-impl<'a, Message, Theme, Renderer> From<VirtualColumn<'a, Message, Theme, Renderer>>
+impl<'a, Theme, Renderer> From<VirtualColumn<'a, Message, Theme, Renderer>>
     for Element<'a, Message, Theme, Renderer>
 where
-    Message: 'a,
     Theme: 'a,
     Renderer: iced::advanced::Renderer + 'a,
 {

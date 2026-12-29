@@ -2197,9 +2197,10 @@ pub fn responsive(py: Python<'_>, function: &Bound<'_, PyAny>) -> PyResult<Py<Wi
 }
 
 /// A column of `count` rows of the same height that only builds the rows in view:
-/// `item(index)` is called when row `index` scrolls into view. Put it in a `scrollable`.
+/// `item(index)` is called when row `index` scrolls into view. Put it in a `scrollable`, which
+/// moves to show the row `reveal` each time it changes (the selected one).
 #[pyfunction]
-#[pyo3(signature = (count, item, *, item_height, spacing=0.0, overscan=4, width=None))]
+#[pyo3(signature = (count, item, *, item_height, spacing=0.0, overscan=4, width=None, reveal=None))]
 pub fn virtual_column(
     py: Python<'_>,
     count: usize,
@@ -2208,6 +2209,7 @@ pub fn virtual_column(
     spacing: f32,
     overscan: usize,
     width: Any<'_>,
+    reveal: Option<usize>,
 ) -> PyResult<Py<Widget>> {
     if !item.is_callable() {
         return Err(PyTypeError::new_err(
@@ -2228,6 +2230,7 @@ pub fn virtual_column(
             spacing,
             overscan,
             width: style::opt_length(&width)?,
+            reveal,
         },
     )
 }
