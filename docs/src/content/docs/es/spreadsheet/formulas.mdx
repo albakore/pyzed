@@ -112,6 +112,10 @@ book["F1"] = "=UNIQUE(Ventas!B2:B9)"                # cada región una vez
 Los errores se propagan: una fórmula que usa una celda con un error muestra el mismo error.
 `IFERROR` e `IFNA` los capturan: `=IFERROR(B2/C2, 0)`.
 
+Una fórmula también tiene límites, para que una que venga en un archivo ajeno no congele la app: 100 niveles de
+funciones y paréntesis anidados y 4096 operadores (`#ERROR!`), textos de 50 000 caracteres (`#VALUE!`) y resultados de
+4 millones de celdas (`#NUM!`).
+
 ## Fechas y horas
 
 Las fechas son números de días, como en toda hoja de cálculo, así que se pueden restar

@@ -449,3 +449,149 @@ def test_an_android_app_does_not_carry_the_secrets_of_the_project(shop, tmp_path
     assert len(said) == 1 and ".env, certs/client.pem, deploy.key, ui/id_rsa" in said[0]
     app = android.project_app(shop, tmp_path / "app", include=[".env", "certs"], report=said.append) / "project"
     assert (app / ".env").is_file() and (app / "certs" / "client.pem").is_file() and not (app / "deploy.key").exists()
+
+
+# -- spreadsheets -----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("formula, value", [
+    ("=#N/é", "#ERROR!"), ("=LEN()", "#VALUE!"), ("=ISBLANK()", "#VALUE!"), ("=EXACT(1)", "#VALUE!"),
+    ("=TRANSPOSE({1,2;3})", "#ERROR!"), ('=MID("hello",3,1E30)', "llo"), ("=SEQUENCE(1E19,2)", "#VALUE!"),
+    ("=OFFSET(B1,1E30,1)", "#REF!"), ("=OFFSET(B1,-1E30,1)", "#REF!"), ("=NETWORKDAYS(1,1E12)", 714285714285),
+    ("=NETWORKDAYS(45292,45322)", 23), ("=NETWORKDAYS(45322,45292)", -23), ("=NETWORKDAYS(45297,45298)", 0),
+    ("=MODE({3,1,2,1,3,3})", 3), ("=MODE({2,1,1,2})", 2), ("=MODE({1,2})", "#N/A"),
+    ("=" + "(" * 50 + "1" + ")" * 50, 1), ("=" + "(" * 100_000 + "1" + ")" * 100_000, "#ERROR!"),
+    ("=" + "-" * 100_000 + "1", "#ERROR!"), ("=" + "ABS(" * 100_000 + "1" + ")" * 100_000, "#ERROR!"),
+    ("=1" + "+1" * 4000, 4001), ("=1" + "+1" * 1_000_000, "#ERROR!"), ("=1" + "%" * 1_000_000, "#ERROR!"),
+    ('=LEN(REPT("ab",25000))', 50_000), ('=REPT(REPT("a",30000),30000)', "#VALUE!"),
+    ('=SUBSTITUTE(REPT("a",30000),"a",REPT("b",30000))', "#VALUE!"),
+    ('=REPT("a",30000)&REPT("b",30000)', "#VALUE!"), ("=SUM(A2:XFD1048576)", 0),
+    ("=SUM(B1:B1048576*B1:XFD1)", "#NUM!"), ("=COUNTBLANK(B2:XFD1048576)", "#NUM!"),
+])
+def test_a_formula_cannot_close_the_app(formula, value):
+    """Each of these ended the process (a panic, the end of the stack or of the memory) or never returned; a
+    formula also arrives in a file somebody sends."""
+    import pyzed as pz
+
+    book = pz.Workbook()
+    book["A1"] = formula
+    result = book["A1"]
+    if formula == "=COUNTBLANK(B2:XFD1048576)":
+        assert result in (0, "#NUM!")
+    else:
+        assert result == value
+
+
+def test_random_formulas_return_a_value():
+    """Every function, with odd arguments: whatever they are, the cell gets a value or an error."""
+    import random
+
+    import pyzed as pz
+
+    numbers = ["0", "-1", "1E308", "-1E308", "1E19", "0.5", "1E10", "4294967296"]
+    others = ['""', '"é"', '"2024-01-31"', '"0."', "TRUE", "#N/A", "B1:C3", "B1", "B:B", "3:3", "{1,2;3,4}", "", "Z9:A1"]
+    dice = random.Random(7)
+    book = pz.Workbook()
+    for row, values in enumerate([[1, "é"], [-3.5, True], [45000, ""]]):
+        for col, value in enumerate(values):
+            book[f"{'BC'[col]}{row + 1}"] = value
+    for name, _, _ in pz.Workbook.functions():
+        for _ in range(60):
+            args = [dice.choice(numbers if dice.random() < 0.6 else others) for _ in range(dice.randrange(6))]
+            book["A1"] = f"={name}({','.join(args)})"
+            book["A1"]  # it did not raise
+
+
+def _xlsx(path, sheet: str, **more: str):
+    """Writes a small workbook with ``sheet`` as the XML of its only sheet."""
+    import zipfile
+
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    kind = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+    def link(what: str, target: str) -> str:
+        return ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                f'<Relationship Id="r1" Type="{kind}/{what}" Target="{target}"/></Relationships>')
+
+    files = {
+        "[Content_Types].xml": "<Types/>",
+        "_rels/.rels": link("officeDocument", "xl/workbook.xml"),
+        "xl/workbook.xml": f'<workbook {ns} xmlns:r="{kind}"><sheets><sheet name="S" sheetId="1" r:id="r1"/></sheets>'
+                           "</workbook>",
+        "xl/_rels/workbook.xml.rels": link("worksheet", "worksheets/sheet1.xml"),
+        "xl/worksheets/sheet1.xml": f"<worksheet {ns}>{sheet}</worksheet>", **more}
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, text in files.items():
+            archive.writestr(name, text)
+    return path
+
+
+def test_a_workbook_cannot_fill_the_memory(tmp_path):
+    """Two cells a million rows apart asked for 549 GB, and a few kilobytes can unpack into gigabytes."""
+    import pyzed as pz
+
+    far = ('<cols><col min="1" max="4294967295" width="1e300"/><col min="2" max="2" width="NaN"/></cols><sheetData>'
+           '<row r="1" ht="1e300" customHeight="1"><c r="A1"><v>1</v></c></row>'
+           '<row r="1048576"><c r="XFD1048576"><v>2</v></c></row></sheetData>'
+           '<mergeCells count="1"><mergeCell ref="A1:B2"/></mergeCells>')
+    book = pz.Workbook.open(_xlsx(tmp_path / "book.xlsx", far))
+    assert (book["A1"], book["XFD1048576"]) == (1, 2)
+    with pytest.raises(Exception, match="unpacks into much more"):
+        pz.Workbook.open(_xlsx(tmp_path / "book.xlsx", "<sheetData/>", **{"xl/big.xml": " " * (300 << 20)}))
+
+
+def test_a_workbook_keeps_shared_and_array_formulas(tmp_path):
+    import pyzed as pz
+
+    cells = ('<sheetData><row r="1"><c r="A1"><v>2</v></c><c r="B1"><f t="shared" ref="B1:B2" si="0">A1*10</f><v>20</v>'
+             '</c><c r="C1"><f t="array" ref="C1:C2">A1:A2*3</f><v>6</v></c></row>'
+             '<row r="2"><c r="A2"><v>5</v></c><c r="B2"><f t="shared" si="0"/><v>50</v></c></row></sheetData>')
+    book = pz.Workbook.open(_xlsx(tmp_path / "book.xlsx", cells))
+    assert [book[c] for c in ("B1", "B2", "C1", "C2")] == [20, 50, 6, 15]
+    assert book.formula("B2") == "=A2*10"
+
+
+# -- pictures ---------------------------------------------------------------------------------------------
+
+
+def test_an_svg_only_reads_the_pictures_of_its_folder(tmp_path):
+    """An SVG could show any image of the disk, and on Windows a link to ``\\\\server\\share`` sent the user's
+    password hash to that server."""
+    import struct
+    import zlib
+
+    import pyzed as pz
+    from pyzed import _core
+
+    def png(path, color):
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+        path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+                         + chunk(b"IDAT", zlib.compress(b"\0" + bytes(color))) + chunk(b"IEND", b""))
+
+    folder = tmp_path / "art"
+    folder.mkdir()
+    png(folder / "own.png", (0, 255, 0))
+    png(tmp_path / "private.png", (255, 0, 0))
+
+    def middle(href, name):
+        """The color in the middle of an SVG (``name``.svg: they are cached by path) that shows ``href``."""
+        picture = folder / f"{name}.svg"
+        picture.write_text('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" '
+                           f'height="40"><image width="40" height="40" xlink:href="{href}"/></svg>')
+
+        class Show(pz.App):
+            theme = "Pyzed Dark"
+
+            def view(self):
+                return pz.svg(str(picture), width=40, height=40)
+
+        width, height, rgba, *_ = _core.screenshot_rgba(Show(), size=(40, 40), scale=1.0, wait=0.0)
+        at = (height // 2 * width + width // 2) * 4
+        return tuple(rgba[at:at + 3])
+
+    green, nothing = middle("own.png", "own"), middle("missing.png", "missing")
+    assert green[1] > 200 and green[0] < 60 and green != nothing
+    assert middle("../private.png", "above") == nothing
+    assert middle(str(tmp_path / "private.png"), "absolute") == nothing

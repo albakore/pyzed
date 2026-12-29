@@ -321,7 +321,7 @@ lives in Rust and the GIL is released while the event loop runs. More in
 
 ```bash
 git clone https://github.com/albakore/pyzed && cd pyzed
-uv sync                     # builds the Rust core (1.88 or newer) and installs pyzed in editable mode
+uv sync                     # builds the Rust core (1.89 or newer) and installs pyzed in editable mode
 uv run pytest tests
 uv run python examples/gallery.py
 ```

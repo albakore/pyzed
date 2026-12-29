@@ -15,7 +15,7 @@ repository. Everyone who helps is listed in [People](/pyzed/contributing/people/
 
 ## Development setup
 
-You need **Python 3.10+**, **Rust 1.88+** (`rustup update` upgrades an older toolchain) and, on Linux, the usual X11/Wayland
+You need **Python 3.10+**, **Rust 1.89+** (`rustup update` upgrades an older toolchain) and, on Linux, the usual X11/Wayland
 development libraries. Pyzed is a Rust extension (PyO3 + Iced) with a Python package on top, built with
 [maturin](https://www.maturin.rs).
 
