@@ -50,8 +50,8 @@ cierre.
 
 ## Lienzo
 
-Actúan cuando el lienzo tiene el teclado: después de hacer clic en el formulario, en un control, en una fila de la
-caja de herramientas o en una fila de la estructura. Llevar el puntero a un dock le da el teclado a ese panel (así
+Actúan cuando el lienzo tiene el teclado: después de hacer clic en el formulario, en un control, en un componente del
+panel Insertar o en una fila del panel Capas. Llevar el puntero a un dock le da el teclado a ese panel (así
 escribir en un campo nunca mueve un control), y el editor de código lo conserva mientras escribes; haz clic otra vez
 en el lienzo para recuperar sus atajos.
 
@@ -75,7 +75,7 @@ en el lienzo para recuperar sus atajos.
 | <kbd>Enter</kbd> | Abrir el código del evento principal del control seleccionado |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Seleccionar el contenedor que tiene la selección |
 | <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>←</kbd> | Seleccionar el control siguiente o anterior de su lado |
-| <kbd>F2</kbd> | Renombrar el control seleccionado en la estructura |
+| <kbd>F2</kbd> | Renombrar el control seleccionado en el panel Capas |
 | <kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd> | Acercar el lienzo, alejarlo, volver al 100 % |
 | <kbd>Shift</kbd>+<kbd>1</kbd>, <kbd>Shift</kbd>+<kbd>2</kbd> | Ajustar el formulario a la ventana, zoom a la selección |
 | <kbd>G</kbd> | Mostrar u ocultar la cuadrícula |
@@ -100,9 +100,9 @@ en el lienzo para recuperar sus atajos.
 | Doble clic en un control | Abrir el código de su evento principal, o un componente diseñado en su pestaña |
 | Clic derecho | Menú contextual |
 | Arrastrar un número de lado (Propiedades) | Bajarlo o subirlo; doble clic para escribirlo |
-| Arrastrar desde la caja de herramientas | Colocar un control donde lo sueltas |
-| Doble clic en un nombre de la estructura | Renombrar el control |
-| Arrastrar una fila de la estructura | Reordenar, o mover a otro contenedor |
+| Arrastrar desde el panel Insertar | Colocar un control donde lo sueltas |
+| Doble clic en un nombre del panel Capas | Renombrar el control |
+| Arrastrar una fila del panel Capas | Reordenar, o mover a otro contenedor |
 | Arrastrar el tirador bajo el formulario | Redimensionar el formulario |
 | <kbd>Ctrl</kbd>+rueda en el editor de código | Tamaño de letra |
 | <kbd>Ctrl</kbd>+clic en el editor de código | Ir a la definición |

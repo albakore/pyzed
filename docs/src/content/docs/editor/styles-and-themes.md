@@ -29,7 +29,7 @@ Next to it:
 
 ![A form with the Gruvbox Light theme and a custom accent](../../../../screenshots/designer-light.png)
 
-The form's theme is independent from the **editor's** theme (Settings → Appearance → Theme) and from the **code
+The form's theme is independent from the **editor's** theme (Settings → General → Theme) and from the **code
 editor's** theme (Editor settings → Theme): you can design a light form in a dark editor.
 
 ## The Style section

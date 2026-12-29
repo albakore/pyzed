@@ -34,10 +34,10 @@ flowchart TB
 
 ## Meter controles en un contenedor
 
-- **Suelta** un control sobre un contenedor (se ilumina con un marco de acento mientras arrastras): desde la caja
-  de herramientas, desde el lienzo o desde la estructura.
+- **Suelta** un control sobre un contenedor (se ilumina con un marco de acento mientras arrastras): desde el panel
+  Insertar, desde el lienzo o desde el panel Capas.
 - **Dibuja** un control nuevo dentro: elige un componente y haz clic o arrastra dentro del contenedor.
-- **Add inside…**: el **+** de la fila del contenedor en la estructura, o su menú contextual, abre la lista Añadir
+- **Add inside…**: el **+** de la fila del contenedor en el panel Capas, o su menú contextual, abre la lista Añadir
   control.
 - **Agrupa**: selecciona algunos controles y pulsa <kbd>Ctrl</kbd>+<kbd>G</kbd> para meterlos en un panel invisible
   que los envuelve justo, sin moverlos. <kbd>Shift</kbd>+<kbd>A</kbd> (**Añadir auto layout**) los envuelve en una
@@ -103,8 +103,8 @@ funcionan dentro).
 | Dock | **Ancho izquierdo**, **Ancho derecho**, **Alto superior**, **Alto inferior** | El tamaño de cada lado, con las pestañas. |
 | Dock | **Distribución guardada** | Dónde dejó el usuario los paneles (se rellena al ejecutar; guárdala con un componente Ajustes). |
 
-Los paneles del mismo lado comparten su sitio como pestañas; el de más arriba (el último en el orden del esquema) es
-la pestaña visible, así que usa **Traer al frente** o el esquema para editar los demás. Al ejecutar el formulario,
+Los paneles del mismo lado comparten su sitio como pestañas; el de más arriba (el último en el orden de las capas) es
+la pestaña visible, así que usa **Traer al frente** o el panel Capas para editar los demás. Al ejecutar el formulario,
 las pestañas cambian de panel, arrastrar una pestaña a otro lado la mueve allí, el clic derecho en una pestaña ofrece
 los mismos movimientos y arrastrar el borde interior de un lado cambia su tamaño. Cada cambio lanza el evento
 `layout` del dock con la distribución nueva.
@@ -119,7 +119,7 @@ def dock1_layout(form, event):
 
 En un contenedor flex o grilla importa el orden, no la posición: los hijos no tienen X ni Y. Para reordenarlos,
 arrastra un hijo dentro del contenedor en el lienzo (cae en el sitio que hay bajo el puntero) o arrastra su fila en
-la estructura, que los lista en orden de disposición.
+el panel Capas, que los lista en orden de disposición.
 
 ## Anclajes: disposiciones libres que se adaptan
 

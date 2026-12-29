@@ -124,7 +124,7 @@ The settings become the environment variables Iced and wgpu read (`ICED_BACKEND`
 without changing its code. While a project sets its own renderer,
 Run always starts the form in its own process, since the designer's window already has one.
 
-## Appearance
+## General
 
 | Setting | What it does |
 | --- | --- |
@@ -132,6 +132,7 @@ Run always starts the form in its own process, since the designer's window alrea
 | **Language** | *System default*, English or Español: the language of the menus and panels. |
 | **Toolbar** | Shows or hides the toolbar. |
 | **Status bar** | Shows or hides the status bar. |
+| **Side bar** | How the panels of the left dock are chosen: a column of icons with their names, only the icons, or tabs over the dock. |
 | **Welcome window** | Opens the [welcome window](/pyzed/editor/examples/) at startup (on by default). |
 | **Custom window frame** | On by default: Pyzed Design draws its own title bar and window buttons, in the style of your system. Turn it off to use the system's frame (applies the next time it opens). |
 | **Form preview frame** | The window frame the canvas shows around the form: this system's, macOS, Windows 11, GNOME, Ubuntu or KDE Plasma. |
@@ -160,7 +161,8 @@ A monospaced font keeps code columns aligned: pick one for **Code font** (its na
 | **Show grid** | The dot grid on the canvas (also <kbd>G</kbd>). |
 | **Snap to grid** | Rounds positions and sizes to the grid. |
 | **Smart guides** | Aligns to other controls while dragging. |
-| **Outline eye** | **Hidden when running** (the default): the eye turns Visible off; the control is also left out of the canvas and shown while selected. **Hidden in the editor only**: the eye hides it on the canvas only and the running form still shows it. |
+| **Quick bar** | The most used actions next to the selected control; see [The quick bar](/pyzed/editor/toolbox-and-canvas/#the-quick-bar). |
+| **Layers eye** | **Hidden when running** (the default): the eye turns Visible off; the control is also left out of the canvas and shown while selected. **Hidden in the editor only**: the eye hides it on the canvas only and the running form still shows it. |
 | **Show all hidden controls** | Draws every control whose Visible is off, dimmed. Off (the default), a hidden control appears only while it or something inside it is selected. |
 | **Grid size for new forms** | The grid step (2 to 64) given to forms and components you create. Each form then keeps its own in Properties. |
 

@@ -74,7 +74,7 @@ flowchart LR
 | Ask | What happens |
 | --- | --- |
 | *"Build a Pomodoro timer with a progress bar"* | Reads the best practices, looks up `ui.progress`, writes the app, validates it and looks at a screenshot. See the [worked example](/pyzed/ai/prompting/#a-worked-example). |
-| *"Make a reusable rating component"* | Generates a `pz.Component` with props, state and events that also shows up in Pyzed Design's toolbox. |
+| *"Make a reusable rating component"* | Generates a `pz.Component` with props, state and events that also shows up in Pyzed Design's Insert panel. |
 | *"Create a customer form with validation"* | Generates a `.pzform` and its handlers module, checks both with `validate_form`. |
 | *"Start from the kanban block and load the cards from SQLite"* | Reads the block, keeps the UI and swaps the sample data for a query. |
 | *"Why is my list not scrolling?"* | Reads the layout guide and the component docs, then fixes the code. |

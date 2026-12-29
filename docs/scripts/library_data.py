@@ -1356,9 +1356,9 @@ add(
             pz.row([pz.image(path, width=96, height=96) for path in self.images], spacing=8),
         ], spacing=12)""",
     notes=T(
-        "Pyzed Design has a Drop zone in the System section of the toolbox, next to the non-visual helpers "
+        "Pyzed Design has a Drop zone in the System section of the Insert panel, next to the non-visual helpers "
         "of the operating system (system information, launcher, network and battery monitors).",
-        "Pyzed Design tiene una Zona para soltar en la sección Sistema de la caja de herramientas, junto a los "
+        "Pyzed Design tiene una Zona para soltar en la sección Sistema del panel Insertar, junto a los "
         "ayudantes no visuales del sistema operativo (información del sistema, lanzador, monitores de red y "
         "batería).",
     ),

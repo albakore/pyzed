@@ -7,9 +7,9 @@ sidebar:
 
 ## Placing and arranging
 
-- **Draw instead of drop**: click a component in the toolbox, then drag a rectangle on the form. The control gets
+- **Draw instead of drop**: click a component in the Insert panel, then drag a rectangle on the form. The control gets
   exactly that size, snapped to the grid, and you skip a resize.
-- **Add without the toolbox**: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>, type two or three letters,
+- **Add without the Insert panel**: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>, type two or three letters,
   <kbd>Enter</kbd>. With the left dock hidden (<kbd>Ctrl</kbd>+<kbd>B</kbd>) the canvas gets the whole width.
 - **Pick the alignment reference**: after selecting several controls, click the one that is already right. It
   becomes the primary control (thicker outline), and **Same width** / **Same height** copy *its* size.
@@ -33,7 +33,7 @@ sidebar:
 
 - **Wrap, do not rebuild**: select controls that already look right and use **Group in a row / column / grid /
   panel** from the context menu. The container is created around them.
-- **Grab the container, not its child**: use the grip tab above its top-left corner, or its row in the outline.
+- **Grab the container, not its child**: use the grip tab above its top-left corner, or its row in the Layers panel.
 - **Push to the end**: a **Spacer** in a flex row pushes everything after it to the far end; two spacers center
   what is between them.
 - **Equal columns**: in a flex row, give each child **Grow** 1; in a grid, use **Row height** 0 so the rows share
@@ -41,13 +41,13 @@ sidebar:
 - **Make it resizable**: anchor the main container on all four sides and let flex containers inside share the
   space with **Grow**. Run with <kbd>F5</kbd> and resize the window to check.
 
-## Outline
+## Layers
 
-- **Hide while you work**: the eye in the outline hides a control (a dialog, an overlay) so you can work on what is
+- **Hide while you work**: the eye in the Layers panel hides a control (a dialog, an overlay) so you can work on what is
   under it. Remember to show it again, or set it visible from code (`form.panel.show()`).
 - **Lock the background**: lock big panels and images so a stray drag does not move them while you arrange the
   controls on top. Locked controls are also skipped by the align and size tools.
-- **Reorder flex children** by dragging their rows in the outline: the line shows exactly where they land.
+- **Reorder flex children** by dragging their rows in the Layers panel: the line shows exactly where they land.
 
 ## Code
 
@@ -57,7 +57,7 @@ sidebar:
   elsewhere is not rewritten.
 - **Let completion teach you**: `form.` lists the controls, `form.status.` the properties of that control,
   `event.` the event's fields, and the documentation pane shows each property's description.
-- **Insert member calls**: on a placed designed component, open its chevron in the outline and click a method to
+- **Insert member calls**: on a placed designed component, open its chevron in the Layers panel and click a method to
   type `form.card.rate()` at the cursor.
 - **Share logic between controls**: handlers are plain functions, so put the common part in a helper at the top of
   the file and call it from each handler; `event.sender` tells which control raised the event.

@@ -25,14 +25,15 @@ nombres, el resto del manual se lee solo. La disposición toma ideas de editores
 y la barra de título se inspiran en el editor de código [Zed](https://zed.dev), el lienzo del formulario y la grilla
 de propiedades en Visual Basic y Qt Designer, y las ideas de nodos y escenas en Godot y Unreal Engine.
 
-<Media src={designer} light={designerLight} alt="Pyzed Design con un formulario de inicio de sesión abierto: herramientas y estructura a la izquierda, el formulario en el centro, propiedades a la derecha" caption="Un formulario abierto en Pyzed Design. Cada zona se describe abajo." size="wide" eager />
+<Media src={designer} light={designerLight} alt="Pyzed Design con un formulario de inicio de sesión abierto: el panel Insertar a la izquierda, el formulario en el centro, propiedades a la derecha" caption="Un formulario abierto en Pyzed Design. Cada zona se describe abajo." size="wide" eager />
 
 ```mermaid
 flowchart TB
     T["① Barra de título: menú ☰ · proyecto / archivo · Ejecutar ▶ Detener · 🔍 Buscar · Ver · Ayuda · ⚙"]
     subgraph W[" "]
         direction LR
-        L["② Dock izquierdo<br/>Herramientas · Proyecto · Dependencias"]
+        N["② Barra lateral<br/>Insertar · Capas · Proyecto · Buscar"]
+        L["② Dock izquierdo<br/>el panel elegido ahí"]
         subgraph C["③ Centro"]
             direction TB
             D["Pestañas de documentos"]
@@ -82,7 +83,7 @@ igual en todas las plataformas.
 <Media src={windowFrames} alt="La misma barra de título cinco veces, con los botones de ventana de macOS, Windows 11, GNOME, Ubuntu y KDE Plasma" caption="Una barra de título, cinco sistemas. De arriba abajo: macOS, Windows 11, GNOME, Ubuntu y KDE Plasma." />
 
 <Aside type="tip" title="¿Prefieres el marco de tu sistema?">
-Desactiva **Ajustes → Apariencia → Marco de ventana propio** para usar el marco de tu sistema operativo (se aplica la
+Desactiva **Ajustes → General → Marco de ventana propio** para usar el marco de tu sistema operativo (se aplica la
 próxima vez que abras Pyzed Design). Tus apps pueden usar los mismos marcos: mira `ui.window_frame` y `Window.frame`
 en la [referencia de la API](/pyzed/es/reference/ui/).
 </Aside>
@@ -99,8 +100,10 @@ sola o apilada con otras.
 
 | Panel | Dock | Para qué sirve | Manual |
 | --- | --- | --- | --- |
-| **Herramientas** | Izquierdo | Todo lo que puedes colocar, sobre la **Estructura** (el árbol de lo colocado); los iconos van [coloreados por rol](/pyzed/es/editor/toolbox-and-canvas/#colores-de-los-iconos). En un shader se convierte en la barra **Shading** y las variables del shader. | [Herramientas y lienzo](/pyzed/es/editor/toolbox-and-canvas/) |
+| **Insertar** | Izquierdo | Todo lo que puedes colocar, dibujado como se verá. En un shader se convierte en la barra **Shading** y las variables del shader. | [El panel Insertar](/pyzed/es/editor/toolbox-and-canvas/#el-panel-insertar) |
+| **Capas** | Izquierdo | Lo que hay en el formulario, en árbol: seleccionar, renombrar, ordenar, ocultar y bloquear. | [El panel Capas](/pyzed/es/editor/toolbox-and-canvas/#el-panel-capas) |
 | **Proyecto** | Izquierdo | Los archivos del proyecto en árbol, con búsqueda, estado de git y un menú contextual. | [Proyectos](/pyzed/es/editor/projects/) |
+| **Buscar** | Izquierdo | Texto en todos los archivos del proyecto, con reemplazo. | [Buscar en el proyecto](/pyzed/es/editor/code-editor/#buscar-en-el-proyecto) |
 | **Dependencias** | Izquierdo | Paquetes, ruff y ty del proyecto (solo con un proyecto abierto). | [Proyectos](/pyzed/es/editor/projects/) |
 | **Propiedades** | Derecho | Todo sobre la selección: texto, tamaño, colores, datos, comportamiento. | [Propiedades](/pyzed/es/editor/properties/) |
 | **Eventos** | Derecho | Los eventos de la selección y el manejador Python conectado a cada uno. | [Eventos](/pyzed/es/editor/events/) |
@@ -110,8 +113,12 @@ sola o apilada con otras.
 
 Qué puedes hacer con ellos:
 
-- **Cambiar** con las pestañas de arriba de cada dock.
-- **Arrastrar** cualquier pestaña, de un panel o de un formulario: a lo largo de su fila para reordenarla, sobre otra
+- **Cambiar** los paneles del dock izquierdo con la **barra lateral**, la columna de iconos en el borde de la ventana.
+  Pulsa un icono para ver su panel y púlsalo otra vez para cerrar el dock y dejarle el sitio al lienzo; los iconos
+  siguen ahí para volver a abrirlo. El **Agente** y la **consola** están al pie, estén en el dock que estén.
+  **Ajustes → General → Barra lateral** deja solo los iconos, o vuelve a las pestañas sobre el dock.
+- **Cambiar** los paneles de los demás docks con las pestañas de arriba.
+- **Arrastrar** cualquier pestaña o icono, de un panel o de un formulario: a lo largo de su fila para reordenarla, sobre otra
   fila para apilarla allí, sobre un dock o el centro para moverla allí, o fuera de la ventana para abrirla en una
   **ventana propia**. Mientras arrastras, una copia de la pestaña sigue al puntero, el sitio de destino se ilumina y,
   sobre una fila, una barra marca dónde caerá. Suelta más pestañas sobre una ventana para apilarlas y arrástralas de
@@ -178,7 +185,7 @@ atajo. Un shader tiene su propia barra; ver [la vista Shader](/pyzed/es/shading/
 El formulario tal como se verá al ejecutarse, dentro de un marco de ventana, sobre una cuadrícula de puntos. Haz clic
 para seleccionar, arrastra para mover, tira de las asas para cambiar el tamaño. La rueda mueve el lienzo,
 <kbd>Ctrl</kbd>+rueda lo acerca y <kbd>Shift</kbd>+<kbd>1</kbd> vuelve a mostrar el formulario entero. Todo está en
-[Herramientas y lienzo](/pyzed/es/editor/toolbox-and-canvas/).
+[Controles y lienzo](/pyzed/es/editor/toolbox-and-canvas/).
 
 <Aside type="note" title="Mira tu formulario en otros sistemas">
 **Ver → Vista previa → Vista previa del marco de ventana…** dibuja el formulario dentro del marco de macOS, Windows 11, GNOME, Ubuntu
@@ -193,7 +200,7 @@ La barra de abajo te dice dónde estás y alterna algunas cosas con un clic:
 | --- | --- |
 | `120, 48` | Dónde está el puntero en el formulario, en píxeles. |
 | `sign_in 344×32 en 48, 304` | El control seleccionado, su tamaño y posición (o los del formulario, o cuántos hay seleccionados). |
-| **Colocando Botón…** | Aparece mientras colocas un control desde las herramientas. |
+| **Colocando Botón…** | Aparece mientras colocas un control desde el panel Insertar. |
 | Tema / idioma | Aparece mientras previsualizas otro tema o idioma; haz clic para cambiarlo. |
 | **macOS**, **Windows 11**... | El marco de ventana que muestra el lienzo; haz clic para elegir otro. |
 | **12 controles** | Cuántos controles tiene el documento. |

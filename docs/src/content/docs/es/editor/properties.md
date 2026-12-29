@@ -233,7 +233,7 @@ Un **≠** junto a un nombre avisa de que los controles tienen valores distintos
 
 ## El formulario
 
-Haz clic en un hueco del lienzo, o en la primera fila de la estructura, para editar el propio formulario.
+Haz clic en un hueco del lienzo, o en la primera fila del panel Capas, para editar el propio formulario.
 
 | Sección | Campo | Significado |
 | --- | --- | --- |

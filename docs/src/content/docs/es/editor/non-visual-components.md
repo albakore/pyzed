@@ -10,11 +10,11 @@ carpeta que vigilas, un comando que corre en segundo plano. Visual Basic y Qt De
 **bandeja bajo el formulario**, y Pyzed Design hace lo mismo. No se dibujan en el formulario, ni al diseñar ni al
 ejecutar: solo aparecen en la bandeja y en el **Outline**, donde pertenecen al formulario.
 
-![Añadiendo un Temporizador, un Vigilante de archivos y una Petición web desde la caja de herramientas: cada uno va a la bandeja bajo el formulario y un doble clic abre su handler de tick](/pyzed/media/services/tray.webp)
+![Añadiendo un Temporizador, un Vigilante de archivos y una Petición web desde el panel Insertar: cada uno va a la bandeja bajo el formulario y un doble clic abre su handler de tick](/pyzed/media/services/tray.webp)
 
 ## Añadir uno
 
-1. Búscalo en la caja de herramientas, en **Componentes**, **Sistema** o **IoT** (o escribe su nombre en **Buscar componentes…**).
+1. Búscalo en el panel Insertar, en **Componentes**, **Sistema** o **IoT** (o escribe su nombre en su buscador).
    Los de IoT hablan con dispositivos: puertos serie, MQTT, WebSockets, Modbus, Bluetooth LE y la red local
    (mira [IoT y dispositivos](/pyzed/es/guides/iot/)).
 2. **Haz clic**: va directo a la bandeja, seleccionado y con sus propiedades a la derecha. Arrastrarlo al

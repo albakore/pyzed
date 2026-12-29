@@ -10,7 +10,7 @@ PLC on the factory network, a heart-rate strap, the printers and speakers of you
 Each one is a [service](/pyzed/guides/services/): you give it handlers, it connects in a thread
 of its own, and its events reach your handlers on the app's thread, so they can change the app's
 state right away. In [Pyzed Design](/pyzed/editor/non-visual-components/) they are the
-components of the **IoT** category of the toolbox.
+components of the **IoT** category of the Insert panel.
 
 ![The MQTT dashboard example: sensor tiles that update as messages arrive](/pyzed/media/iot/dashboard.webp)
 
@@ -208,7 +208,7 @@ permission the first time.
 
 ![Adding an MQTT client and a serial port from the IoT category: they go to the tray under the form, and a double click opens the message handler](/pyzed/media/iot/tray.webp)
 
-Search the toolbox for **IoT** (or type `mqtt`, `serial`, `modbus`...) and click a component: it
+Search the Insert panel for **IoT** (or type `mqtt`, `serial`, `modbus`...) and click a component: it
 goes to the tray under the form. Its properties are the service's (the broker, the topics, the
 port, the poll lines...), **Connect on load** connects it when the form opens and **Reconnect
 (ms)** brings it back after a drop. A double click opens the handler of its main event

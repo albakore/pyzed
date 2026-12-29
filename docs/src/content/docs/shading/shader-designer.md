@@ -82,7 +82,7 @@ pixel coordinates); the Properties panel switches them between that and a fixed 
 
 ## The Shading sidebar
 
-The left dock's **Toolbox** panel has the **Shading** sidebar instead of the form toolbox. Its entries are grouped
+The left dock's **Insert** panel has the **Shading** sidebar instead of the controls. Its entries are grouped
 by category; click one to add it in the middle of the graph, or drag it onto the graph. The search field
 matches titles, categories and keywords in English and in the designer's language.
 
@@ -150,7 +150,7 @@ A `.pzshad` is a file like a picture: use it anywhere.
 
 - **In code**: `pz.shader("shaders/fire.pzshad", uniforms={"speed": 2})`, or load it with
   `pyzed.shading.load` and set its variables. See [Shader graphs](/pyzed/shading/shader-graphs/).
-- **In forms**: the toolbox's **Shader** control (in Display) draws a `.pzshad`. Its **Shader file** property is
+- **In forms**: the **Shader** control of the Insert panel (in Display) draws a `.pzshad`. Its **Shader file** property is
   the path, and **variables** (`{"speed": 2}`) sets its variables, from the Properties panel or from a handler.
 - **In other shaders**: the **Shader function** node runs another `.pzshad` as a function. Its mutable variables
   become the node's inputs, and its `uv` input moves, tiles or warps it.

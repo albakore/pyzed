@@ -1106,7 +1106,7 @@ El primer párrafo del docstring (se muestra en el diseñador).
 Component.designer_spec()
 ```
 
-Este componente como entrada de la caja de herramientas del diseñador (`pyzed.designer.Component`).
+Este componente como entrada del panel Insertar del diseñador (`pyzed.designer.Component`).
 
 ### `Color`
 

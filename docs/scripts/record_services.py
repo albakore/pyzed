@@ -25,7 +25,7 @@ sys.path.insert(0, str(HERE))
 os.environ.setdefault("PYZED_CONFIG_DIR", tempfile.mkdtemp(prefix="pyzed-record-config-"))
 
 import record  # noqa: E402
-from record import DESIGNER_SIZE, Clip, Frame, _designer, _form_origin, glide  # noqa: E402
+from record import DESIGNER_SIZE, INSERT_SEARCH, Clip, Frame, _designer, _form_origin, glide, insert_tile  # noqa: E402
 
 ROOT = HERE.parents[1]
 OUT = ROOT / "docs" / "public" / "media" / "services"
@@ -39,10 +39,6 @@ def clip(name: str, title: str, *, fps: int = 20):
         CLIPS[name] = Clip(name, title, title, fps, fn)
         return fn
     return register
-
-
-#: Rows of the toolbox once it is filtered to one category (logical pixels of a 1280x800 window).
-TOOL_ROW = 203.0
 
 
 def _tray_chip(app, index: int) -> tuple[float, float]:
@@ -65,8 +61,7 @@ def tray_clip(c: Clip):
     pointer = (640.0, 500.0)
     yield Frame(app, size, pointer, hold=8)
     for index, (query, type_) in enumerate((("tim", "timer"), ("watch", "file_watcher"), ("web", "http_request"))):
-        target = (110.0, 117.0)
-        for p in glide(pointer, target, 10):
+        for p in glide(pointer, INSERT_SEARCH, 10):
             pointer = p
             yield Frame(app, size, pointer)
         typed = ""
@@ -74,7 +69,7 @@ def tray_clip(c: Clip):
             typed += ch
             app.set_toolbox_query(typed)
             yield Frame(app, size, pointer, hold=2)
-        for p in glide(pointer, (70.0, TOOL_ROW), 8):
+        for p in glide(pointer, insert_tile(app, type_), 8):
             pointer = p
             yield Frame(app, size, pointer)
         yield Frame(app, size, pointer, pressed=True, hold=3)

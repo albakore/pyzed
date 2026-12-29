@@ -30,7 +30,7 @@ The left column is the **class list**, in sections:
 
 | Section | Pages |
 | --- | --- |
-| **Form controls** | Every toolbox control, in toolbox order: description, an example handler, its properties (with type and default), its events (with the handler name) and the methods every control has. |
+| **Form controls** | Every control, in the order of the Insert panel: description, an example handler, its properties (with type and default), its events (with the handler name) and the methods every control has. |
 | **Form code** | How a form's code works: the `form` object, a control from code (`ControlProxy`) and the `event` a handler receives. |
 | **App and running**, **Widgets**, **Components (pyzed.ui)**… | The library, one section per page of the [API reference](/pyzed/reference/app/), with live signatures. |
 | **Your components** | Every `pz.Component` subclass of your project, with its props, state, events and methods taken from your code and docstrings. |

@@ -110,7 +110,7 @@ flowchart LR
 | `src/` | Núcleo en Rust (PyO3 + Iced): el árbol de widgets, el puente con el renderer, el runtime y el editor de código |
 | `python/pyzed/` | Paquete de Python: `App`, temas, iconos, `pz.Component`, CLI |
 | `python/pyzed/ui/` | Los componentes listos para usar (`ui.button`, `ui.select`, `ui.table`…), funciones que devuelven widgets |
-| `python/pyzed/designer/` | El editor visual: modelo del formulario, registro de la caja de herramientas, comandos del documento, runtime, paneles |
+| `python/pyzed/designer/` | El editor visual: modelo del formulario, registro de componentes, comandos del documento, runtime, paneles |
 | `tests/` | Tests de pytest (sin pantalla ni GPU) |
 | `examples/` | Ejemplos ejecutables y el código de los tutoriales |
 | `docs/` | Esta web, con sus scripts generadores en `docs/scripts/` |
@@ -165,7 +165,7 @@ Los commits deben ser de tu autoría: no añadas trailers `Co-authored-by` ni pi
 ## Siguientes pasos
 
 - [Añadir un componente al editor](/pyzed/es/contributing/adding-components/): de una función de `pyzed.ui` a
-  una entrada de la caja de herramientas con propiedades, eventos y tests, con un ejemplo completo.
+  una entrada del diseñador con propiedades, eventos y tests, con un ejemplo completo.
 - [Documentar un componente](/pyzed/es/contributing/documenting-components/): docstrings, referencia de la API,
   biblioteca de componentes, capturas, traducciones y el changelog.
 - [Editar la documentación](/pyzed/es/contributing/docs/): cómo está organizada y cómo se compila esta web.

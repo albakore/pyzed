@@ -6,7 +6,7 @@ sidebar:
 ---
 
 A Pyzed app is a normal [uv](https://docs.astral.sh/uv/) project: the interface lives in `ui/`, the backend in
-`src/` and uv manages the dependencies. The **Project** panel (left dock, next to **Toolbox**) shows the project's
+`src/` and uv manages the dependencies. The **Project** panel (left dock, with the other icons of the side bar) shows the project's
 files, like the explorer of a code editor, and the **Dependencies** panel next to it manages
 packages, tools and checks, all without leaving the editor. The background, the layout of a project and the matching `pyzed` commands are in
 [Projects with uv](/pyzed/guides/projects/).
@@ -22,7 +22,7 @@ you opened or above it, or above the current folder. If it finds one it:
   projects;
 - **activates** it, so forms and handlers can import `ui/` helpers, the `src/` package and every dependency of
   its `.venv`;
-- **discovers its components**: every `.pzcomp` of the project joins the toolbox;
+- **discovers its components**: every `.pzcomp` of the project joins the Insert panel;
 - **checks its tools** in the background (uv, git, ruff and ty, with their versions);
 - **gets its environment ready** (once you [trust it](#restricted-mode)), like Zed does when a project opens: if uv is missing it installs it with its
   official installer, and if the project has no `.venv` yet it runs `uv sync`, which also installs ruff and ty.
@@ -34,7 +34,7 @@ The title bar then shows the project's name, its git branch and, in a linked
 ## Restricted mode
 
 Opening a project can run its code: `uv sync` installs its packages (and may build them, running their build
-scripts), the toolbox imports its components and **Run** starts its forms. So, like Zed and VS Code, Pyzed Design
+scripts), the Insert panel imports its components and **Run** starts its forms. So, like Zed and VS Code, Pyzed Design
 asks first when the project comes from somewhere else (a cloned repository, a downloaded folder): **Do you trust
 the authors of the files in this folder?**
 

@@ -68,7 +68,7 @@ palette; the most used ones are also on the toolbar.
 | Group / Ungroup | <kbd>Ctrl</kbd>+<kbd>G</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> |
 | Group in a row / in a column / in a grid | |
 | Add auto layout | <kbd>Shift</kbd>+<kbd>A</kbd> |
-| Rename | <kbd>F2</kbd>, on the canvas; see [The outline](/pyzed/editor/toolbox-and-canvas/#the-outline) |
+| Rename | <kbd>F2</kbd>, on the canvas; see [The Layers panel](/pyzed/editor/toolbox-and-canvas/#the-layers-panel) |
 | Bring forward / Send backward | <kbd>Ctrl</kbd>+<kbd>]</kbd> / <kbd>Ctrl</kbd>+<kbd>[</kbd>; see [Z-order](/pyzed/editor/toolbox-and-canvas/#z-order) |
 | Bring to front / Send to back | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>]</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>[</kbd> |
 | Edit tab order | also on the toolbar; see [Tab order](/pyzed/editor/toolbox-and-canvas/#tab-order) |
@@ -86,6 +86,7 @@ palette; the most used ones are also on the toolbar.
 | Zoom to 100% / to fit / to selection | <kbd>Ctrl</kbd>+<kbd>0</kbd> / <kbd>Shift</kbd>+<kbd>1</kbd> / <kbd>Shift</kbd>+<kbd>2</kbd> | The form at its size, the whole form, or what is selected. |
 | Grid | <kbd>G</kbd> | Shows or hides the dot grid. |
 | Snap to grid, Smart guides | | Toggle snapping and the alignment guides. |
+| Quick bar | | The bar with the most used actions next to the selected control; see [The quick bar](/pyzed/editor/toolbox-and-canvas/#the-quick-bar). |
 | Show all hidden controls | | Draws every hidden control dimmed on the canvas. Off, a hidden one appears only while it is selected. |
 | **Preview ›** Preview theme…, Preview language… | | Shows the canvas (and the next run) in another theme or language without changing the form (checked while on). See [Preview in another theme or language](/pyzed/editor/data-binding/#preview-in-another-theme-or-language). |
 | Preview window frame… | | Shows the form on the canvas in the window frame of another platform: macOS, Windows 11, GNOME, Ubuntu or KDE Plasma (checked while it is not this system's). |
@@ -135,7 +136,7 @@ Under the document tabs, in groups from left to right:
 **Open** and **Save** are in the ☰ menu and on <kbd>Ctrl</kbd>+<kbd>O</kbd> and <kbd>Ctrl</kbd>+<kbd>S</kbd>. Every
 button has a tooltip with its shortcut, and the editing tools scroll sideways when the window is narrow (**Snap**, **Guides** and **Grid** turn into
 icons to leave them room). Hide it with **View → Interface → Toolbar**. See
-[Toolbox and canvas](/pyzed/editor/toolbox-and-canvas/#align-distribute-and-size).
+[Controls and canvas](/pyzed/editor/toolbox-and-canvas/#align-distribute-and-size).
 
 ## Command palette
 
@@ -152,7 +153,7 @@ have no menu.
 
 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> is the palette for components: a fuzzy-searchable list of every
 component with its category. <kbd>Enter</kbd> adds the highlighted one, centered on the form, and selects it. From
-a container (its **+** in the outline, or **Add inside…**), it adds inside that container instead.
+a container (its **+** in the Layers panel, or **Add inside…**), it adds inside that container instead.
 
 ## Keyboard shortcuts dialog
 
@@ -163,12 +164,14 @@ a container (its **+** in the outline, or **Add inside…**), it adds inside tha
 
 ## Panels and docks
 
-Eight panels live in four docks around the canvas:
+The panels live in four docks around the canvas:
 
 | Panel | Default dock | Shows |
 | --- | --- | --- |
-| **Toolbox** | Left | The toolbox and the outline. |
+| **Insert** | Left | Everything you can place, with its picture. |
+| **Layers** | Left | What is on the form, as a tree. |
 | **Project** | Left | The project's files. |
+| **Search** | Left | [Find in the project](/pyzed/editor/code-editor/#find-in-the-project). |
 | **Dependencies** | Left | Dependencies, ruff and ty (only with a project open). |
 | **Properties** | Right | The property grid. |
 | **Events** | Right | The events of the selection. |
@@ -176,13 +179,15 @@ Eight panels live in four docks around the canvas:
 | **Code** | Bottom | The code editor (only while a handler or the file is open). |
 | **Console** | Bottom | The console (once it has something to show). |
 
-Each dock shows one tab at a time. At the end of the tab bar:
+The panels of the left dock are chosen in the **side bar**, the column of icons at the window's edge: press one to show
+its panel and press it again to close the dock. Right-click an icon for its menu, or use the **⋯** next to the panel's
+title. The other docks have tabs, and each one shows one at a time. At the end of the tab bar:
 
 - the **dock button** opens a menu to **Move *panel* to** the left, right, bottom or top dock, the **Center** (next to
   the form tabs), a **New window**, or **Hide dock**;
 - the **×** hides the dock (bring it back with its shortcut or the View menu).
 
-Any tab goes anywhere: drag a panel's or a form's tab to reorder it, onto another row or over a dock or the center to
+Any tab goes anywhere, and so does an icon of the side bar: drag a panel's or a form's tab to reorder it, onto another row or over a dock or the center to
 move it there, or out of the window to float it in a window of its own; drop more tabs on a window to stack them. The
 place a tab would land in lights up while you drag. In a window of its own the dock button offers **Dock everything
 here back** and the **×** does the same.
@@ -197,8 +202,10 @@ as…** keeps them as a work layout to switch to later; **View → Layouts → R
 ```mermaid
 flowchart LR
     subgraph Left
-        Toolbox
+        Insert
+        Layers
         Project
+        Search
         Dependencies
     end
     subgraph Center
@@ -219,7 +226,7 @@ flowchart LR
 :::tip
 On a wide screen, move **Events** to the left dock (or the top one) to see Properties and Events at the same time;
 on a small one, hide the left dock with <kbd>Ctrl</kbd>+<kbd>B</kbd> while you write code, and use
-<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> to add controls without the toolbox.
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> to add controls without the Insert panel.
 :::
 
 ## Notifications

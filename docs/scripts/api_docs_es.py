@@ -2570,11 +2570,11 @@ _section("widgets", "Estilos", {
 PAGES.append({
     "slug": "designer",
     "title": "Diseñador visual (pyzed.designer)",
-    "description": "Referencia de la API de pyzed.designer: ejecuta, abre y crea formularios desde código Python, y registra componentes y plantillas de la caja de herramientas.",
+    "description": "Referencia de la API de pyzed.designer: ejecuta, abre y crea formularios desde código Python, y registra componentes y plantillas.",
     "order": 10,
     "intro": """
         `pyzed.designer` es el lado en código del [diseñador visual](/pyzed/es/editor/): ejecuta archivos
-        `.pzform`, abre formularios como ventanas, crea formularios en código y amplía la caja de herramientas con
+        `.pzform`, abre formularios como ventanas, crea formularios en código y amplíal panel Insertar con
         tus propios componentes y plantillas. Los [componentes diseñados](/pyzed/es/editor/component-designer/)
         (`.pzcomp`) también se cargan desde aquí.
 
@@ -2671,8 +2671,8 @@ PAGES.append({
             "pyzed.designer.binding.load_texts": _d('Carga los catálogos de traducción del formulario en `path`: `locales/` junto a él y en las carpetas superiores, hasta la raíz del proyecto. Devuelve los idiomas encontrados.'),
             "pyzed.designer.binding.BIND_PROPS": {"desc": "La propiedad que enlaza cada tipo de control y si el usuario la edita (en los dos sentidos): `{tipo: (propiedad, dos_sentidos)}`.", "no_signature": True},
         }),
-        ("Caja de herramientas", {
-            "pyzed.designer.Component": _d("Una entrada de la caja de herramientas: cómo se ve, se comporta y se configura un control de este `type`."),
+        ("Componentes", {
+            "pyzed.designer.Component": _d("Una entrada del panel Insertar: cómo se ve, se comporta y se configura un control de este `type`."),
             "pyzed.designer.Prop": _d("""
                 Una propiedad que se muestra en la rejilla de propiedades del diseñador.
 
@@ -2686,10 +2686,10 @@ PAGES.append({
                 `live` es `False` en el diseñador, donde los callbacks son marcadores inertes para que
                 los controles se vean habilitados pero no hagan nada.
             """),
-            "pyzed.designer.register": _d("Añade (o reemplaza) un componente en la caja de herramientas."),
+            "pyzed.designer.register": _d("Añade (o reemplaza) un componente en el panel Insertar."),
             "pyzed.designer.component": _d("Devuelve el componente registrado para `type_`; lanza `KeyError` con la lista de tipos conocidos."),
             "pyzed.designer.all_components": _d("Devuelve todos los componentes registrados, en orden de registro."),
-            "pyzed.designer.categories": _d("Devuelve los componentes registrados agrupados por `category` (secciones de la caja de herramientas), en orden de registro."),
+            "pyzed.designer.categories": _d("Devuelve los componentes registrados agrupados por `category` (secciones del panel Insertar), en orden de registro."),
             "pyzed.designer.Template": _d("Un punto de partida para formularios nuevos."),
             "pyzed.designer.register_template": _d("Añade (o reemplaza, por nombre) una plantilla del diálogo \"Nuevo formulario\"; la devuelve."),
             "pyzed.designer.templates": _d("Devuelve las plantillas de formulario registradas, en orden de registro."),
@@ -2704,7 +2704,7 @@ PAGES.append({
             "pyzed.designer.load_component": _d("""
                 Importa la clase del componente guardado en `path` (de nuevo, para recoger los cambios).
 
-                Definir la clase la registra en la caja de herramientas, reemplazando una versión anterior. Devuelve
+                Definir la clase la registra en el panel Insertar, reemplazando una versión anterior. Devuelve
                 la clase, o `None` (con el motivo en `errors`) si su código falla al importarse.
             """),
             "pyzed.designer.import_component": _d("""
@@ -2747,7 +2747,7 @@ PAGES.append({
                 Clase base de los componentes creados en el modo componente del diseñador.
 
                 `scene` es el archivo `.pzcomp` con el layout, relativo al módulo. La etiqueta, el icono,
-                la categoría, la descripción y el tamaño por defecto en la caja de herramientas salen de la escena
+                la categoría, la descripción y el tamaño por defecto en el panel Insertar salen de la escena
                 salvo que la clase los fije.
             """),
             "pyzed.designer.render": _d("Dibuja `control` a su tamaño (con sus props, o los valores por defecto del componente si faltan)."),
@@ -3008,7 +3008,7 @@ MEMBERS = {
     "pyzed.Component.refresh": "Vuelve a dibujar el componente en el próximo `view()`, aunque sus props y su estado sean los mismos.",
     "pyzed.Component.handles": "Si el padre pasó un handler para el evento personalizado `name`.",
     "pyzed.Component.describe": "El primer párrafo del docstring (se muestra en el diseñador).",
-    "pyzed.Component.designer_spec": "Este componente como entrada de la caja de herramientas del diseñador (`pyzed.designer.Component`).",
+    "pyzed.Component.designer_spec": "Este componente como entrada del panel Insertar del diseñador (`pyzed.designer.Component`).",
     "pyzed.component.PropInfo.required": "Si la prop no tiene valor por defecto y hay que pasarla.",
     # Hot reload
     "pyzed.hot_reload.Reloader.watch": "Llama a `callback(path)` en el hilo de la UI cada vez que cambia `path`.",
@@ -3187,6 +3187,7 @@ MEMBERS = {
     "pyzed.designer.Document.set_prop": "Fija la propiedad `key` del control `name` a `value` (las ediciones repetidas se unen en un paso de deshacer).",
     "pyzed.designer.Document.set_props": "Pone `value` en la propiedad `key` de varios controles, en un solo paso de deshacer.",
     "pyzed.designer.Document.set_fields": "Cambia un atributo de `Control` (ver `set_field`) en varios controles, en un solo paso de deshacer.",
+    "pyzed.designer.Document.change_type": "Convierte el control `name` en un `type_`: conserva su nombre, su sitio, su estilo, sus hijos y las propiedades y los eventos que tienen los dos tipos. Un control con el tamaño inicial de su tipo toma el del nuevo. Devuelve si cambió.",
     "pyzed.designer.Document.set_styles": "Cambia propiedades de estilo de varios controles (`None` en `names` es el estilo global del formulario), en un solo paso de deshacer; un valor `None` quita la propiedad.",
     "pyzed.Trigger.fire": "Reproduce desde el principio las animaciones que usan este disparador.",
     "pyzed.Rendering.from_table": "Crea los ajustes a partir de una tabla `[tool.pyzed.rendering]`, ignorando claves y valores desconocidos.",
@@ -3308,7 +3309,7 @@ MEMBERS = {
     "pyzed.designer.SceneDocument.remove_event": "Quita de la clase el evento declarado `name`.",
     "pyzed.designer.SceneDocument.set_class_name": "Renombra la clase del componente (convertido en un nombre de clase válido) en el código y la escena; devuelve el nombre nuevo.",
     "pyzed.designer.SceneDocument.set_description": "Fija la descripción del componente, también como docstring de su clase.",
-    "pyzed.designer.SceneDocument.set_scene": "Fija cómo aparece el componente en la caja de herramientas (`label`, `icon`, `category`) o su tamaño.",
+    "pyzed.designer.SceneDocument.set_scene": "Fija cómo aparece el componente en el panel Insertar (`label`, `icon`, `category`) o su tamaño.",
     "pyzed.designer.SceneDocument.set_binding": "Hace que `prop` de `control` siga a `expression` (`None` o `\"\"` quita el binding).",
     "pyzed.designer.SceneDocument.add_method": "Añade a la clase un método reutilizable (no un handler de evento); devuelve su nombre.",
     "pyzed.designer.Scene.class_name": "El nombre de la clase del componente (el `name` de la escena).",
