@@ -10,8 +10,8 @@ from typing import Any, Callable, Iterable, List, Optional, Sequence, Union
 from .. import _core
 from .. import draw
 from ..icons import icon as _icon
-from ..theme import Theme, alpha
-from .base import _theme, avatar, kbd, label
+from ..theme import Theme, alpha, mix
+from .base import _theme, avatar, hover_on, icon_button, ink, kbd, label, on_color, selected_on
 
 _CALLOUT_ICONS = {"info": "info", "success": "circle-check", "warning": "triangle-alert", "error": "circle-x",
                   "hint": "lightbulb", "accent": "info"}
@@ -48,8 +48,7 @@ def callout(
     )
     close = None
     if on_dismiss is not None:
-        close = _core.button(_icon("x", size=13, color=t.icon_muted), on_dismiss, padding=3, bg="transparent",
-                             hover_bg=t.ghost_hover, radius=t.radius_sm)
+        close = icon_button("x", on_dismiss, size="sm", theme=t)
     return _core.container(
         _core.row(
             [_icon(icon or _CALLOUT_ICONS.get(tint, "info"), size=16, color=base), text, *actions, close],
@@ -76,7 +75,7 @@ def count_badge(count: int, *, tint: str = "accent", max: int = 99, show_zero: b
         return _core.space(width=0, height=0)
     text = f"{max}+" if count > max else str(count)
     return _core.container(
-        _core.text(text, size=10.5, weight="semibold", color=t.on_accent, wrap=False),
+        _core.text(text, size=10.5, weight="semibold", color=on_color(t, t.color(tint)), wrap=False),
         height=16,
         padding=(0, 5),
         align_y="center",
@@ -89,7 +88,7 @@ def facepile(
     people: Sequence[str],
     *,
     size: float = 22,
-    overlap: float = 6,
+    overlap: float = 4,
     max_shown: int = 5,
     theme: Optional[Theme] = None,
 ) -> _core.Widget:
@@ -247,6 +246,26 @@ class Column:
         return getattr(row, self.key, None)
 
 
+def _sort_rows(rows: Iterable[Any], col: Column, descending: bool) -> List[Any]:
+    """``rows`` ordered by ``col``, the empty ones at the end in both directions."""
+    filled, empty = [], []
+    for row in rows:
+        value = col.value(row)
+        (empty if value is None or value != value else filled).append((value, row))  # NaN is not equal to itself
+
+    def rank(pair: tuple) -> tuple:
+        value = pair[0]
+        if isinstance(value, (int, float)):
+            return (0, value)
+        return (1, value.casefold()) if isinstance(value, str) else (2, value)
+
+    try:
+        filled.sort(key=rank, reverse=descending)
+    except TypeError:  # values that don't compare with each other
+        filled.sort(key=lambda pair: str(pair[0]).casefold(), reverse=descending)
+    return [row for _, row in filled + empty]
+
+
 def table(
     columns: Sequence[Union[Column, str]],
     rows: Sequence[Any],
@@ -267,12 +286,15 @@ def table(
     """A data table with a sticky header, optional sorting and row selection.
 
     ``columns`` are ``ui.Column`` objects or plain keys. ``rows`` are dicts or objects.
-    Sorting is done here when ``sort_by`` names a column title: clicking a header calls
-    ``on_sort(title)`` and you flip ``sort_by``/``descending`` in your state.
+    Sorting is done here when ``sort_by`` names a column (its title or its key): clicking a header
+    calls ``on_sort(title)`` and you flip ``sort_by``/``descending`` in your state. Texts sort without
+    regard to case, numbers before texts in a mixed column, and empty values always go last.
     ``on_row_press(row)`` makes rows clickable; the row equal to ``selected`` (or every row in
     it, when it is a list or set) is highlighted. ``on_row_double_press(row)`` runs on a double
     click (open, edit) and ``on_row_context(row)`` on a right click (a context menu). ``empty``
     (a text or a widget) is shown in place of the rows when there are none.
+
+    Tab reaches the headers that sort and then the rows: ↑/↓ move among them and Enter presses one.
 
     Rows are virtualized: only the ones in view are built, so a table with hundreds of
     thousands of rows scrolls as smoothly as a short one. ``rows`` should be a list (or any
@@ -288,13 +310,12 @@ def table(
     t = _theme(theme)
     cols = [c if isinstance(c, Column) else Column(str(c), c) for c in columns]
 
-    if sort_by is not None:
-        col = next((c for c in cols if c.title == sort_by), None)
-        if col is not None:
-            def key(row):
-                v = col.value(row)
-                return (v is None, v if v is not None else 0)
-            rows = sorted(rows, key=key, reverse=descending)
+    sorted_col = next((c for c in cols if c.title == sort_by), None) if sort_by is not None else None
+    if sorted_col is None and sort_by is not None:
+        sorted_col = next((c for c in cols if c.key == sort_by), None)
+    if sorted_col is not None:
+        rows = _sort_rows(rows, sorted_col, descending)
+    hover, chosen = hover_on(t, "surface"), selected_on(t, "surface")
 
     def cell(content: Any, col: Column, color: str, weight=None):
         widget = content if isinstance(content, _core.Widget) else _core.text(
@@ -303,16 +324,22 @@ def table(
 
     header_cells = []
     for col in cols:
-        arrow = None
-        if col.title == sort_by:
-            arrow = _icon("arrow-down" if descending else "arrow-up", size=12, color=t.icon_muted)
-        title = _core.row([_core.text(col.title, size=12, weight="semibold", color=t.text_muted, wrap=False), arrow],
+        current = col is sorted_col
+        arrow = _icon("arrow-down" if descending else "arrow-up", size=12) if current else None
+        title = _core.row([_core.text(col.title, size=12, weight="semibold", wrap=False), arrow],
                           spacing=4, align="center")
+        color = t.text if current else t.text_muted
         if on_sort is not None and col.sortable:
-            title = _core.mouse_area(title, on_press=lambda c=col.title: on_sort(c), cursor="pointer")
-        header_cells.append(_core.container(title, width=col.width, align_x=col.align, padding=(0, 10)))
+            title = _core.container(title, width="fill", height="fill", align_x=col.align, align_y="center")
+            header_cells.append(_core.button(
+                title, lambda c=col.title: on_sort(c), width=col.width, height="fill", padding=(0, 10),
+                bg="transparent", hover_bg=hover, color=color, hover_color=t.text, radius=t.radius - 1,
+                focus_bg=hover, focus_color=t.border_focused))
+        else:
+            header_cells.append(_core.container(title, width=col.width, align_x=col.align, padding=(0, 10),
+                                                color=color))
     header = _core.container(_core.row(header_cells, align="center", height="fill"), height=row_height,
-                             width="fill", bg=t.surface)
+                             width="fill", bg=t.surface, radius=(t.radius - 1, t.radius - 1, 0, 0))
 
     if not isinstance(rows, Sequence):
         rows = list(rows)
@@ -323,11 +350,11 @@ def table(
         cells = [cell(col.render(col.value(row)) if col.render else col.value(row), col, t.text) for col in cols]
         content = _core.row(cells, align="center", height="fill")
         is_selected = selected is not None and (row in selected if many else row == selected)
-        bg = t.ghost_selected if is_selected else (alpha(t.text, 0.03) if striped and i % 2 else "transparent")
+        bg = chosen if is_selected else (alpha(t.text, 0.03) if striped and i % 2 else "transparent")
         if on_row_press is not None:
             widget = _core.button(content, lambda r=row: on_row_press(r), width="fill", height=row_height,
-                                  padding=0, bg=bg, hover_bg=t.ghost_selected if is_selected else t.ghost_hover,
-                                  radius=0)
+                                  padding=0, bg=bg, hover_bg=chosen if is_selected else hover, color=t.text,
+                                  radius=0, focus_bg=chosen if is_selected else hover, focus_color=t.border_focused)
         else:
             widget = _core.container(content, width="fill", height=row_height, bg=bg)
         handlers = {}
@@ -342,6 +369,8 @@ def table(
         body = _core.container(placeholder, width="fill", padding=16, align_x="center")
     else:
         body = _core.virtual_column(len(rows), body_row, item_height=row_height)
+        if on_row_press is not None:
+            body = _core.focus_group(body)
     return _core.container(
         _core.column(
             [
@@ -369,26 +398,22 @@ def popover(base: Any, content: Any = None, *, x: float = 0, y: float = 0, on_di
             align_x: str = "start") -> _core.Widget:
     """Shows ``content`` (a ``ui.menu``, a card...) over ``base`` at ``(x, y)``.
 
-    Clicking anywhere else calls ``on_dismiss``. With ``content=None`` only ``base`` is shown.
+    A click anywhere else or Escape calls ``on_dismiss``. With ``content=None`` only ``base`` is
+    shown. It is drawn over the whole window, not cut off by the panel ``base`` is in, and moves
+    back inside the window if it doesn't fit. While it is open it has the keyboard: the arrows move
+    in a ``ui.menu`` and Enter picks.
+
     For a right-click menu, remember the pointer with ``mouse_area(on_move=...)`` and open
     the popover from ``on_right_press``; see ``examples/context_menu.py``. With
     ``align_x="end"``, ``x`` is the distance from the right edge to the content's right
-    side (for menus opened from buttons at the end of a title bar).
+    side (for menus opened from buttons at the end of a title bar). To open something next to a
+    button, wherever it is, use ``pz.popup``.
 
     Events:
         ``on_dismiss()``: Message or callable sent on close.
     """
-    if content is None:
-        return base
-    shade = _core.container(None, width="fill", height="fill")
-    if on_dismiss is not None:
-        shade = _core.mouse_area(shade, on_press=on_dismiss, on_right_press=on_dismiss)
-    if align_x == "end":
-        placed = _core.container(_core.opaque(content), width="fill", height="fill", align_x="end",
-                                 align_y="start", padding=(y, x, 0, 0))
-    else:
-        placed = _core.pin(_core.opaque(content), x=x, y=y)
-    return _core.stack([base, shade, placed], width="fill", height="fill")
+    return _core.popup(base, content, on_dismiss=on_dismiss, align="end" if align_x == "end" else "start",
+                       at=(x, y), modal=on_dismiss is not None)
 
 
 # ---------------------------------------------------------------------------
@@ -426,28 +451,81 @@ def bar_chart(
     values: Sequence[float],
     *,
     labels: Optional[Sequence[str]] = None,
-    width: float = 320,
+    width: Any = 320,
     height: float = 160,
     tint: str = "accent",
+    colors: Optional[Sequence[Optional[str]]] = None,
+    show_values: Any = False,
     theme: Optional[Theme] = None,
 ) -> _core.Widget:
-    """A simple vertical bar chart with optional labels under each bar."""
+    """A simple vertical bar chart with optional labels under each bar.
+
+    Negative values hang from the zero line. ``colors`` paints each bar on its own (``None`` keeps
+    ``tint``): one bar in ``"warning"``, the rest as usual. ``show_values`` writes the number on each
+    bar (``True``, or a format like ``"{:.0f} €"``). ``width="fill"`` takes the space there is.
+    """
     t = _theme(theme)
-    values = list(values)
+    values = [float(v or 0) for v in values]
     if not values:
         return _core.space(width=width, height=height)
+    top = 16.0 if show_values else 2.0
     bottom = height - (18 if labels else 2)
-    hi = max(max(values), 1e-9)
+    hi, lo = max(max(values), 0.0), min(min(values), 0.0)
+    if lo < 0 and show_values:
+        bottom -= 14
+    scale = (bottom - top) / ((hi - lo) or 1.0)
+    zero = top + hi * scale
+
+    def color(i: int) -> str:
+        own = colors[i] if colors and i < len(colors) else None
+        return t.color(own or tint)
+
+    def number(v: float) -> str:
+        return show_values.format(v) if isinstance(show_values, str) else _short(v)
+
+    if not isinstance(width, (int, float)):
+        # The width is only known when it is laid out: boxes that share it instead of one drawing.
+        def words(text: str, tone: str) -> Any:
+            return _core.container(_core.text(text, size=11, color=tone, wrap=False), height=16, width="fill",
+                                   align_x="center", align_y="center", clip=True)
+
+        cells = []
+        for i, v in enumerate(values):
+            size, r = abs(v) * scale, 3.0 if abs(v) * scale > 3 else 0.0
+            value = words(number(v), t.text) if show_values else None
+            before = zero - (size if v > 0 else 0) - (16 if show_values and v >= 0 else 0)
+            box = _core.row([_core.space(width="fill:19"),
+                             _core.container(None, width="fill:62", height="fill", bg=color(i),
+                                             radius=(r, r, 0, 0) if v > 0 else (0, 0, r, r)),
+                             _core.space(width="fill:19")], height=size, width="fill")
+            cells.append(_core.column([
+                _core.space(height=max(before, 0.0)), *([value, box] if v >= 0 else [box, value]), _core.space(height="fill"),
+                words(str(labels[i]) if i < len(labels) else "", t.text_muted) if labels else None,
+            ], width="fill", height=height))
+        line = _core.container(_core.container(None, width="fill", height=1, bg=t.border), width="fill",
+                               padding=(round(zero), 0, 0, 0))
+        return _core.stack([line, _core.row(cells, width="fill")], width=width, height=height)
+
     slot = width / len(values)
-    bar = slot * 0.6
-    shapes: List[Any] = [draw.line(0, bottom + 0.5, width, bottom + 0.5, stroke=t.border_variant)]
+    bar = min(slot * 0.62, 48.0)
+    shapes: List[Any] = [draw.line(0, zero + 0.5, width, zero + 0.5, stroke=t.border)]
     for i, v in enumerate(values):
-        h = (bottom - 4) * v / hi
-        x = i * slot + (slot - bar) / 2
-        shapes.append(draw.rect(x, bottom - h, bar, h, fill=t.color(tint), radius=min(3, bar / 4)))
-        if labels:
-            shapes.append(draw.text(x + bar / 2, height - 2, labels[i], color=t.text_muted, size=11,
-                                    align_x="center", align_y="bottom"))
+        x = i * slot + slot / 2
+        size = abs(v) * scale
+        r = min(3.0, bar / 4, size)
+        if size > 0:
+            # Round at the end of the value, square on the zero line.
+            left, right, tip = x - bar / 2, x + bar / 2, zero - v * scale
+            turn = tip + (r if v > 0 else -r)
+            shapes.append(draw.path([("M", left, zero), ("L", left, turn), ("Q", left, tip, left + r, tip),
+                                  ("L", right - r, tip), ("Q", right, tip, right, turn), ("L", right, zero), ("Z",)],
+                                 fill=color(i)))
+        if show_values:
+            shapes.append(draw.text(x, zero - size - 3 if v >= 0 else zero + size + 2, number(v), color=t.text, size=11,
+                                 align_x="center", align_y="bottom" if v >= 0 else "top"))
+        if labels and i < len(labels):
+            shapes.append(draw.text(x, height - 2, str(labels[i]), color=t.text_muted, size=11, align_x="center",
+                                 align_y="bottom"))
     return _core.canvas(shapes, width=width, height=height)
 
 
@@ -468,10 +546,12 @@ def donut(
     c = size / 2
     shapes: List[Any] = [draw.circle(c, c, r, stroke=alpha(t.text, 0.08), width=thickness)]
     start = -90.0
+    # A thin gap tells the slices apart even when their colors are close.
+    gap = min(math.degrees(2.0 / r), 6.0) if r > 0 and sum(1 for v in values if v > 0) > 1 else 0.0
     for i, v in enumerate(values):
         sweep = 360.0 * v / total
-        if sweep > 0:
-            shapes.append(draw.arc(c, c, r, start, start + sweep, stroke=t.color(palette[i % len(palette)]),
+        if sweep > gap:
+            shapes.append(draw.arc(c, c, r, start + gap / 2, start + sweep - gap / 2, stroke=t.color(palette[i % len(palette)]),
                                    width=thickness))
         start += sweep
     if label is not None:
@@ -564,7 +644,7 @@ def line_chart(
         y = bottom - (value - lo) / span * plot_h
         if grid:
             shapes.append(draw.line(left, y, width - right, y, stroke=alpha(t.text, 0.07 if value != lo else 0.2)))
-        shapes.append(draw.text(left - 6, y, _short(value), color=t.text_placeholder, size=10.5, align_x="end",
+        shapes.append(draw.text(left - 6, y, _short(value), color=t.text_muted, size=10.5, align_x="end",
                                 align_y="center"))
     if labels:
         every = builtins.max(1, int(len(labels) * 44 / builtins.max(plot_w, 1)) + 1)
@@ -762,14 +842,15 @@ def timeline(
         ], spacing=2 if dense else 4, align="center", width=dot_size, height="fill")
         text = _core.column([
             _core.row([label(item.title, weight="medium", wrap=False, theme=t), _core.space(width="fill"),
-                       label(item.time, size="sm", color="text_placeholder", wrap=False, theme=t)
+                       label(item.time, size="sm", color="text_muted", wrap=False, theme=t)
                        if item.time else None], spacing=8, align="center", width="fill"),
             label(item.description, size="sm", color="text_muted", theme=t) if item.description else None,
             item.content,
         ], spacing=2 if dense else 4, width="fill", padding=(0, 0, 4 if dense else 14, 0))
         body = _core.container(text, width="fill", padding=(0, 0, 0, 0))
         if on_press is not None:
-            body = body.on(click=lambda i=i: on_press(i), cursor="pointer")
+            body = _core.button(body, lambda i=i: on_press(i), width="fill", padding=0, bg="transparent", color=t.text,
+                                hover_bg=hover_on(t, "surface"), radius=t.radius_sm, focus_color=t.border_focused)
         rows.append(_core.row([rail, body], spacing=8 if dense else 12, width="fill", height="shrink"))
     return _core.column(rows, width="fill")
 
@@ -848,29 +929,28 @@ def stat(title: str, value: Any, *, delta: Optional[float] = None, trend: Option
     change = None
     if delta is not None:
         good = delta <= 0 if inverse else delta >= 0
-        color = t.success if good else t.error
-        change = _core.text(f"{delta:+.1f}%", size=12, color=color, wrap=False)
+        # The text is smaller than the value: some space under it puts both on the same line.
+        change = _core.container(_core.text(f"{delta:+.1f}%", size=12.5, weight="medium", wrap=False,
+                                            color=ink(t, "success" if good else "error")), padding=(0, 0, 3, 0))
     heading = label(title, size="sm", color="text_muted", theme=t)
     if icon:
         heading = _core.row([_icon(icon, size=13, color=t.icon_muted), heading], spacing=6, align="center")
-    card = _core.container(
-        _core.column(
-            [
-                heading,
-                _core.row([_core.text(value, size=24, weight="semibold", color=t.text, wrap=False), change],
-                          spacing=8, align="end"),
-                sparkline(trend, width=160, height=28, theme=t) if trend else None,
-            ],
-            spacing=4,
-        ),
-        padding=14,
-        width=width,
-        bg=t.surface,
-        border_color=t.border_variant,
-        border_width=1.0,
-        radius=t.radius + 2,
+    body = _core.column(
+        [
+            heading,
+            _core.row([_core.text(value, size=24, weight="semibold", color=t.text, wrap=False), change],
+                      spacing=8, align="end"),
+            sparkline(trend, width=160, height=28, theme=t) if trend else None,
+        ],
+        spacing=4,
     )
-    return card if on_press is None else card.on(click=on_press, cursor="pointer")
+    look = dict(padding=14, width=width, bg=t.surface, border_color=t.border_variant, border_width=1.0,
+                radius=t.radius + 2)
+    if on_press is None:
+        return _core.container(body, **look)
+    return _core.button(body, on_press, color=t.text, hover_bg=mix(t.surface, t.text, 0.035),
+                        pressed_bg=mix(t.surface, t.text, 0.06), hover_border_color=t.border,
+                        focus_color=t.border_focused, **look)
 
 
 def markdown(source: str, *, size: Optional[float] = None, on_link: Any = None, width: Any = None,

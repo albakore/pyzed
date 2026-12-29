@@ -400,6 +400,34 @@ def readable_on(background: str, light: str = "#fafafa", dark: str = "#1c2025") 
     return light if contrast(background, light) >= contrast(background, dark) else dark
 
 
+@lru_cache(maxsize=4096)
+def flatten(color: str, background: str) -> str:
+    """The opaque color you see when ``color`` (maybe translucent) is painted over ``background``."""
+    r, g, b, a = _rgba(color)
+    if a >= 1.0:
+        return _hex(r, g, b)
+    under_r, under_g, under_b, _ = _rgba(background)
+    return _hex(under_r + (r - under_r) * a, under_g + (g - under_g) * a, under_b + (b - under_b) * a)
+
+
+@lru_cache(maxsize=4096)
+def legible(color: str, background: str, ratio: float = 4.5) -> str:
+    """``color``, moved towards white or black only as much as it needs to be read on ``background``.
+
+    ``ratio`` is the WCAG contrast to reach: 4.5 for text, 3 for icons and large text. A color
+    that already reaches it comes back as it is, so the text keeps its hue.
+    """
+    color = flatten(color, background)
+    if contrast(color, background) >= ratio:
+        return color
+    end = readable_on(background, "#ffffff", "#000000")
+    low, high = 0.0, 1.0
+    for _ in range(7):
+        middle = (low + high) / 2
+        low, high = (low, middle) if contrast(mix(color, end, middle), background) >= ratio else (middle, high)
+    return mix(color, end, high)
+
+
 def lighten(color: str, amount: float = 0.1) -> str:
     """Mixes ``color`` with white by ``amount`` (0 to 1)."""
     return mix(color, "#ffffff", amount)

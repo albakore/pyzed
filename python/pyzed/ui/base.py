@@ -7,7 +7,7 @@ from typing import Any, Iterable, Optional, Sequence, Union
 
 from .. import _core
 from ..icons import icon as _icon
-from ..theme import Theme, alpha, current, mix
+from ..theme import Theme, alpha, contrast, current, flatten, legible, mix, readable_on
 
 TEXT_SIZES = {"xs": 11.0, "sm": 12.0, "md": 13.5, "lg": 16.0, "xl": 20.0, "2xl": 26.0}
 
@@ -28,6 +28,78 @@ def _theme(theme: Optional[Theme]) -> Theme:
 
 def _size(size: Union[str, float]) -> float:
     return TEXT_SIZES[size] if isinstance(size, str) else float(size)
+
+
+def ink(t: Theme, tint: str, wash: float = 0.0, surface: Optional[str] = None) -> str:
+    """The color of a text in ``tint`` that reads on ``surface`` (the theme's), under a ``wash`` of the
+    same tint (the opacity of a tinted background). Most themes pick their accent and status colors
+    for icons and fills, too dark or too light for small text."""
+    base = t.color(tint)
+    under = flatten(alpha(base, wash), surface or t.surface) if wash else (surface or t.surface)
+    return legible(t.text_accent if tint == "accent" else base, under)
+
+
+def on_color(t: Theme, background: str) -> str:
+    """The color of a text on a solid ``background``: the theme's ``on_accent`` when it reads there, or
+    when another one would hardly read better (a middle blue)."""
+    best = readable_on(background)
+    own = contrast(t.on_accent, background)
+    return t.on_accent if own >= 4.5 or own >= 0.9 * contrast(best, background) else best
+
+
+def hover_on(t: Theme, surface: str) -> str:
+    """The hover color of a row or a ghost button over ``surface`` ("elevated", "surface"...): the
+    theme's, or a stronger one in the themes where it is almost the surface itself."""
+    under = t.color(surface)
+    if contrast(flatten(t.ghost_hover, under), under) >= 1.1:
+        return t.ghost_hover
+    return mix(under, t.text, 0.09)
+
+
+def selected_on(t: Theme, surface: str) -> str:
+    """The background of the selected row over ``surface``: the theme's, or a wash of the accent in the
+    themes where nobody could tell it apart."""
+    under = t.color(surface)
+    seen = flatten(t.ghost_selected, under)
+    if contrast(seen, under) >= 1.08:
+        return t.ghost_selected
+    return alpha(t.accent, 0.14)
+
+
+def line_on(t: Theme, surface: str) -> str:
+    """The color of a thin line over ``surface``, for the themes whose lines are its same color."""
+    under = t.color(surface)
+    if contrast(flatten(t.border_variant, under), under) >= 1.1:
+        return t.border_variant
+    return mix(under, t.text, 0.1)
+
+
+#: Heights and text sizes shared by every field and dropdown, so they line up in a form row.
+FIELD_SIZES = {"sm": (22.0, 12.5, 6.0), "md": (28.0, 13.5, 8.0), "lg": (32.0, 14.0, 10.0)}
+
+
+def field_border(t: Theme, invalid: bool = False) -> str:
+    """The border of a field at rest."""
+    return t.error if invalid else t.border
+
+
+def field_hover(t: Theme, invalid: bool = False) -> str:
+    """The border of a field under the pointer."""
+    return t.error if invalid else mix(t.border, t.text, 0.22)
+
+
+def field_box(t: Theme, content: Any, *, invalid: bool = False, disabled: bool = False, active: bool = False,
+              bg: Optional[str] = None, **layout) -> _core.Widget:
+    """The box of a field made of several widgets (a number with its steps, a date with its icon):
+    the same border as a text field, also under the pointer and while something inside has the focus (or
+    ``active``: its list is open)."""
+    border = t.border_focused if active and not invalid else field_border(t, invalid)
+    box = _core.container(content, bg=bg or t.element, border_color=border, border_width=1.0, radius=t.radius_sm,
+                          **layout)
+    if disabled or active:
+        return box
+    return box.style(hover={"border_color": field_hover(t, invalid)},
+                     focus={"border_color": t.error if invalid else t.border_focused})
 
 
 def label(
@@ -101,11 +173,11 @@ def _mix_button_colors(t: Theme, variant: str, tint: Optional[str], selected: bo
     elif variant == "solid":
         base = t.color(tint or "accent")
         colors = dict(bg=base, hover_bg=mix(base, "#ffffff", 0.12), pressed_bg=mix(base, "#000000", 0.12),
-                      color=t.on_accent, border_color=None)
+                      color=on_color(t, base), border_color=None)
     elif variant == "tinted":
         base = t.color(tint or "accent")
-        colors = dict(bg=alpha(base, 0.15), hover_bg=alpha(base, 0.25), pressed_bg=alpha(base, 0.32), color=base,
-                      border_color=alpha(base, 0.4))
+        colors = dict(bg=alpha(base, 0.15), hover_bg=alpha(base, 0.25), pressed_bg=alpha(base, 0.32),
+                      color=ink(t, tint or "accent", 0.25), border_color=alpha(base, 0.4))
     elif variant == "outline":
         colors = dict(bg="transparent", hover_bg=t.ghost_hover, pressed_bg=t.ghost_active, color=t.text,
                       border_color=t.border)
@@ -119,6 +191,15 @@ def _mix_button_colors(t: Theme, variant: str, tint: Optional[str], selected: bo
         colors["hover_bg"] = t.ghost_selected
         colors["color"] = t.text
     return colors
+
+
+def _disabled_color(t: Theme, variant: str, tint: Optional[str], colors: dict) -> str:
+    """The text of a button that can't be pressed: faded over its own fill when it has one."""
+    if variant == "solid":
+        return alpha(colors["color"], 0.65)
+    if variant == "tinted" or variant in TINTS or tint:
+        return alpha(colors["color"], 0.5)
+    return t.text_disabled
 
 
 # Widgets and keyword arguments that only depend on the theme and a few plain values (the inside
@@ -150,7 +231,8 @@ def _button_kwargs(t: Theme, variant: str, tint: Optional[str], selected: bool, 
             "radius": t.radius_sm,
             "border_color": border_color,
             "border_width": 1.0 if border_color else 0.0,
-            "disabled_color": t.text_disabled,
+            "disabled_color": _disabled_color(t, variant, tint, colors),
+            "focus_color": t.border_focused,
         }
         kwargs.update(colors)
         return kwargs
@@ -248,6 +330,8 @@ def icon_button(
     tint: Optional[str] = None,
     loading: bool = False,
     indicator: Optional[str] = None,
+    focusable: bool = True,
+    id: Optional[str] = None,  # noqa: A002
     theme: Optional[Theme] = None,
 ) -> _core.Widget:
     """A square, icon-only button (like Zed's ``IconButton``).
@@ -255,6 +339,8 @@ def icon_button(
     ``keys`` shows a key binding in the tooltip; ``tint`` colors it (``"error"``,
     ``"accent"``...); ``loading`` swaps the icon for a spinner and ignores presses;
     ``indicator`` adds a small dot in that color at the top right (unread, changes...).
+    ``focusable=False`` leaves it out of the Tab order, for a button inside a field that the
+    keyboard has another way to press; ``id`` lets ``Command.focus(id)`` focus it.
 
     Events:
         ``on_press()``: Message or callable sent on press. ``None`` disables the control.
@@ -266,7 +352,7 @@ def icon_button(
     else:
         content = _shared(t, ("icon_button", name, size, indicator),
                           lambda: _icon_button_content(t, name, size, indicator, False))
-    widget = _core.button(content, None if disabled else on_press,
+    widget = _core.button(content, None if disabled else on_press, focusable=focusable, id=id,
                           **_icon_button_kwargs(t, variant, tint, selected, size, color))
     return tooltip_text(widget, tooltip, keys=keys, theme=t) if tooltip else widget
 
@@ -282,8 +368,8 @@ def _icon_button_kwargs(t: Theme, variant: str, tint: Optional[str], selected: b
         elif variant == "ghost" and not selected and not tint:
             colors["color"] = t.icon_muted
             colors["hover_color"] = t.icon
-        return dict(padding=0, width=height, height=height, radius=t.radius_sm, disabled_color=t.text_disabled,
-                    **colors)
+        return {**dict(padding=0, width=height, height=height, radius=t.radius_sm,
+                       disabled_color=_disabled_color(t, variant, tint, colors), focus_color=t.border_focused), **colors}
 
     return _shared(t, ("icon_button_kwargs", variant, tint, selected, size, color), build)
 
@@ -326,23 +412,18 @@ def badge(
     font_size, pad, icon_size = {"sm": (10.5, (0, 5), 10), "md": (11.5, (1, 7), 11), "lg": (12.5, (2, 9), 12)}[size]
     base = t.color(tint)
     if variant == "solid":
-        bg, fg, border = base, t.on_accent, None
+        bg, hover, fg, border = base, mix(base, "#ffffff", 0.12), on_color(t, base), None
     elif variant == "outline":
-        bg, fg, border = "transparent", base, alpha(base, 0.6)
+        bg, hover, fg, border = "transparent", alpha(base, 0.12), ink(t, tint), alpha(base, 0.6)
     else:
-        bg, fg, border = alpha(base, 0.16), base, None
+        bg, hover, fg, border = alpha(base, 0.16), alpha(base, 0.28), ink(t, tint, 0.16), None
     parts = [_icon(icon, size=icon_size) if icon else None,
              _core.text(content, size=font_size, weight="medium", wrap=False)]
-    pill = _core.container(
-        _core.row(parts, spacing=4, align="center"),
-        padding=pad,
-        bg=bg,
-        color=fg,
-        border_color=border,
-        border_width=1.0 if border else 0.0,
-        radius=999,
-    )
-    return pill if on_press is None else pill.on(click=on_press, cursor="pointer")
+    look = dict(padding=pad, bg=bg, color=fg, border_color=border, border_width=1.0 if border else 0.0, radius=999)
+    content = _core.row(parts, spacing=4, align="center")
+    if on_press is None:
+        return _core.container(content, **look)
+    return _core.button(content, on_press, hover_bg=hover, pressed_bg=hover, focus_color=t.border_focused, **look)
 
 
 def indicator(color: str = "accent", *, size: float = 6, theme: Optional[Theme] = None) -> _core.Widget:
@@ -410,17 +491,17 @@ def _kbd(t: Theme, keys: str, size: str) -> _core.Widget:
 
 
 def key_focus(content: Any, on_key: Any, *, keys: Sequence[str], id: Optional[str] = None,  # noqa: A002
-              radius: Optional[float] = None, theme: Optional[Theme] = None) -> _core.Widget:
+              radius: Optional[float] = None, ring: bool = True, theme: Optional[Theme] = None) -> _core.Widget:
     """Lets a control take the keyboard focus (``pz.focusable``) with the theme's focus ring.
 
     A click or Tab focuses it; while focused, the combos in ``keys`` call ``on_key(combo)``
     instead of reaching the app's ``on_key``. ``on_key=None`` (a disabled control) leaves
-    ``content`` as it is.
+    ``content`` as it is, and ``ring=False`` leaves the ring to a control that marks its own part.
     """
     if on_key is None:
         return content
     t = _theme(theme)
-    return _core.focusable(content, on_key, keys=list(keys), id=id, ring_color=t.border_focused,
+    return _core.focusable(content, on_key, keys=list(keys), id=id, ring_color=t.border_focused if ring else "transparent",
                            ring_radius=t.radius_sm if radius is None else radius)
 
 
@@ -491,7 +572,7 @@ def avatar(
     t = _theme(theme)
     bg = t.color(color) if color else (t.players[index % len(t.players)] if t.players else t.accent)
     face = (_core.image(image, width=size, height=size, content_fit="cover", radius=size / 2) if image is not None else
-            _core.text(initials[:2].upper(), size=size * 0.45, weight="semibold", color=t.on_accent, wrap=False))
+            _core.text(initials[:2].upper(), size=size * 0.42, weight="semibold", color=on_color(t, bg), wrap=False))
     widget = _core.container(
         face,
         width=size,
@@ -520,9 +601,14 @@ def tooltip_text(
     *,
     keys: Optional[str] = None,
     position: str = "bottom",
+    delay: float = 0.4,
     theme: Optional[Theme] = None,
 ) -> _core.Widget:
-    """Wraps ``content`` with a Zed-like tooltip (optionally showing its key binding)."""
+    """Wraps ``content`` with a Zed-like tooltip (optionally showing its key binding).
+
+    It appears after the pointer rests ``delay`` seconds, or at once while moving along a row of
+    controls that have one, and also when Tab reaches the control.
+    """
     t = _theme(theme)
     tip = _shared(t, ("tooltip", text, keys), lambda: _core.container(_core.row(
         [_core.text(text, size=12.5, color=t.text, wrap=False), kbd(keys, theme=t, size="xs") if keys else None],
@@ -531,7 +617,7 @@ def tooltip_text(
     ), padding=(4, 8)))
     style = _shared(t, ("tooltip_style",), lambda: dict(
         gap=6, bg=t.elevated, border_color=t.border, border_width=1.0, radius=t.radius, shadow=(t.shadow, (0, 2), 8)))
-    return _core.tooltip(content, tip, position=position, **style)
+    return _core.tooltip(content, tip, position=position, delay=delay, **style)
 
 
 def card(
@@ -566,8 +652,7 @@ def card(
             align="center",
         )
     bottom = _core.row([_core.space(width="fill"), *footer], spacing=8, align="center") if footer else None
-    box = _core.container(
-        _core.column([header, content, bottom], spacing=12),
+    look = dict(
         padding=padding,
         width=width,
         bg=t.surface,
@@ -576,4 +661,9 @@ def card(
         radius=t.radius + 2,
         shadow=(t.shadow, (0, 4), 16) if elevated else None,
     )
-    return box if on_press is None else box.on(click=on_press, cursor="pointer")
+    inside = _core.column([header, content, bottom], spacing=12)
+    if on_press is None:
+        return _core.container(inside, **look)
+    over = mix(t.surface, t.text, 0.035)
+    return _core.button(inside, on_press, color=t.text, hover_bg=over, pressed_bg=mix(t.surface, t.text, 0.06),
+                        hover_border_color=t.accent if selected else t.border, focus_color=t.border_focused, **look)

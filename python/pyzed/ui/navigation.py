@@ -9,7 +9,7 @@ from .. import _core
 from ..icons import for_file
 from ..icons import icon as _icon
 from ..theme import Theme, alpha, mix
-from .base import _theme, icon_button, indicator
+from .base import _theme, hover_on, icon_button, indicator, ink, on_color
 
 
 @dataclass
@@ -61,12 +61,14 @@ def tab(
 
     if item.pinned:
         on_close = None
-    close = icon_button("x", on_close, size="xs", theme=t) if on_close is not None else _core.space(width=18)
+    # The keyboard has the tab itself and the app's shortcut to close it: one Tab stop for the bar.
+    close = icon_button("x", on_close, size="xs", focusable=False, theme=t) if on_close is not None else (
+        _core.space(width=18))
     if item.dirty:
         idle = _core.container(indicator("text_muted" if not active else "text", size=7, theme=t), width=18, height=18, center=True)
     else:
         idle = _core.space(width=18, height=18)
-    end = close if active else _core.hover(idle, close)
+    end = close if active and not (item.dirty and on_close is not None) else _core.hover(idle, close)
 
     content = _core.row(
         [
@@ -89,6 +91,8 @@ def tab(
         hover_bg=t.tab_active if active else t.ghost_hover,
         pressed_bg=t.tab_active,
         color=text_color,
+        focus_bg=t.tab_active if active else t.ghost_hover,
+        focus_color=t.border_focused,
     )
     if on_close is not None:
         body = body.on(middle_click=on_close)
@@ -134,6 +138,10 @@ def tab_bar(
     ``on_new`` on a double click of the empty space after the tabs, as in Zed. Pinned tabs
     (``Tab.pinned``) go first.
 
+    When the tabs don't fit, the mouse wheel scrolls them, the ``end`` controls stay in place and
+    the active tab is brought into view. Tab reaches the active tab; from it ←/→ move among the
+    tabs and Enter selects one.
+
     Tabs can be dragged: ``on_drag(tab_id)`` is called when a drag starts and
     ``on_drop(tab_id, event)`` when it is released, with the pointer in ``event.window_x``/
     ``window_y`` (outside the window when it was dropped outside) and ``event.screen``.
@@ -169,9 +177,10 @@ def tab_bar(
     # The insertion marks are always there (zero wide when unused) so a drag never changes the
     # tree's shape: that would reset the dragged tab's state and lose the drop.
     marks = on_drag_over is not None
+    strip: List[Any] = []
     for index, item in enumerate(tabs):
         if marks:
-            items.append(_drop_mark(drop_index == index, height, t))
+            strip.append(_drop_mark(drop_index == index, height, t))
         widget = tab(
             item,
             active=item.id == active,
@@ -190,23 +199,34 @@ def tab_bar(
             handlers["mouse_move"] = lambda e, k=index: on_drag_over(k if e.x < e.width / 2 else k + 1)
         if on_context is not None:
             handlers["right_click"] = lambda i=item.id: on_context(i)
-        items.append(widget.on(cursor="grabbing" if item.id == dragging else None, **handlers) if handlers else widget)
+        if handlers:
+            widget = widget.on(cursor="grabbing" if item.id == dragging else None, **handlers)
+        strip.append(_core.scroll_into_view(widget, item.id == active))
     if marks:
-        items.append(_drop_mark(drop_index is not None and drop_index >= len(tabs), height, t))
-    filler = _core.column(
-        [
-            _core.container(_core.row(list(end), spacing=2, align="center"), width="fill", height="fill",
-                            align_x="end", align_y="center", padding=(0, 6)),
-            _core.rule(thickness=1, color=t.border),
-        ],
-        width="fill",
-        height=height,
-    )
+        strip.append(_drop_mark(drop_index is not None and drop_index >= len(tabs), height, t))
+    here = next((i for i, item in enumerate(tabs) if item.id == active), None)
+    scroller = _core.scrollable(_core.focus_group(_core.row(strip, height=height), axis="horizontal", current=here),
+                                direction="horizontal", width="shrink", height=height, scrollbar_width=0,
+                                flip_wheel=True)
+    # Behind the tabs, the empty space after them.
+    filler = _core.column([_core.space(width="fill", height="fill"), _core.rule(thickness=1, color=t.border)],
+                          width="fill", height=height)
     if marks:  # past the last tab: append
         filler = filler.on(mouse_move=(lambda: on_drag_over(len(tabs))) if tracking else None)
     if on_new is not None:
         filler = filler.on(double_click=on_new)
-    items.append(filler)
+    items.append(_core.container(_core.stack([filler, scroller], width="fill", height=height), width="fill",
+                                 height=height, clip=True))
+    end = list(end)
+    if end:
+        items.append(_core.column([
+            _core.row([
+                _core.rule(vertical=True, thickness=1, color=t.border),  # tabs scroll under this edge
+                _core.container(_core.row(end, spacing=2, align="center"), height="fill", align_y="center",
+                                padding=(0, 6)),
+            ], height="fill"),
+            _core.rule(thickness=1, color=t.border),
+        ], width="shrink", height=height))
     bar = _core.container(
         _core.row(items, height=height, clip=True),
         # the row a dragged tab would land in is tinted with the accent color
@@ -255,7 +275,7 @@ def breadcrumbs(
         if i == -1:
             more = _core.text("…", size=13, color=t.text_muted, wrap=False)
             items.append(_core.button(more, on_more, padding=(2, 4), bg="transparent", hover_bg=t.ghost_hover,
-                                      radius=t.radius_sm) if on_more is not None else more)
+                                      radius=t.radius_sm, focus_color=t.border_focused) if on_more is not None else more)
             continue
         part = parts[i]
         icon_name, text = part if isinstance(part, tuple) else (None, part)
@@ -268,7 +288,7 @@ def breadcrumbs(
         )
         if on_press:
             content = _core.button(content, lambda i=i: on_press(i), padding=(2, 4), bg="transparent",
-                                   hover_bg=t.ghost_hover, radius=t.radius_sm)
+                                   hover_bg=t.ghost_hover, radius=t.radius_sm, focus_color=t.border_focused)
         items.append(content)
     return _core.row(items, spacing=4, align="center")
 
@@ -331,24 +351,24 @@ def stepper(
         done, active, wrong = i < current, i == current, i in failed
         color = t.error if wrong else accent
         if wrong:
-            mark = _icon("triangle-alert", size=12, color=t.background)
+            mark = _icon("triangle-alert", size=12, color=on_color(t, t.error))
         elif done:
-            mark = _icon("check", size=12, color=t.background)
+            mark = _icon("check", size=12, color=on_color(t, accent))
         else:
             mark = _core.text(str(i + 1), size=11, weight="semibold", wrap=False,
-                              color=accent if active else t.text_muted)
+                              color=ink(t, tint, 0.14) if active else t.text_muted)
         dot = _core.container(mark, width=24, height=24, center=True, radius=12,
                               bg=color if done or wrong else (alpha(accent, 0.14) if active else t.element),
                               border_color=color if done or active or wrong else t.border, border_width=1.5)
         words = _core.column([
             _core.text(title, size=13, wrap=False, weight="medium" if active else None,
-                       color=t.error if wrong else (t.text if done or active else t.text_muted)),
-            _core.text(description, size=12, color=t.text_placeholder) if description and vertical else None,
+                       color=ink(t, "error") if wrong else (t.text if done or active else t.text_muted)),
+            _core.text(description, size=12, color=t.text_muted) if description and vertical else None,
         ], spacing=1)
         body = _core.row([dot, words], spacing=8, align="center" if not (description and vertical) else "start")
         if on_select is not None and (not linear or i <= current):
             body = _core.button(body, lambda i=i: on_select(i), padding=(2, 4), bg="transparent",
-                                hover_bg=t.ghost_hover, radius=t.radius_sm)
+                                hover_bg=hover_on(t, "surface"), radius=t.radius_sm, focus_color=t.border_focused)
         else:
             body = _core.container(body, padding=(2, 4))
         if i:
@@ -426,9 +446,9 @@ def pagination(
                 _core.text(str(n), size=text_size, wrap=False, weight="medium" if current else None,
                            color=t.text if current else t.text_muted),
                 height=height, padding=(0, 4), center=True, width=height if n < 100 else None)
-            items.append(_core.button(number, go(n), padding=0,
+            items.append(_core.button(number, go(n), padding=0, focus_color=t.border_focused,
                                       bg=t.element_selected if current else "transparent",
-                                      hover_bg=t.element_selected if current else t.ghost_hover,
+                                      hover_bg=t.element_selected if current else hover_on(t, "surface"),
                                       border_color=t.border if current else "transparent",
                                       border_width=1.0, radius=t.radius_sm))
     items.append(arrow("chevron-right", page + 1))

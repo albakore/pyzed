@@ -7,7 +7,7 @@ from typing import Any, Iterable, Optional
 from .. import _core
 from ..icons import icon as _icon
 from ..theme import Theme
-from .base import _theme, tooltip_text
+from .base import _theme, hover_on, tooltip_text
 from .instruments import led as _led
 
 
@@ -64,9 +64,10 @@ def title_button(
         padding=(0, 8),
         height=24,
         bg="transparent",
-        hover_bg=t.ghost_hover,
+        hover_bg=hover_on(t, "title_bar"),
         pressed_bg=t.ghost_active,
         radius=t.radius_sm,
+        focus_color=t.border_focused,
     )
 
 
@@ -126,9 +127,10 @@ def status_item(
         padding=(0, 6),
         height=22,
         bg=t.ghost_selected if selected else "transparent",
-        hover_bg=t.ghost_hover,
+        hover_bg=hover_on(t, "status_bar"),
         pressed_bg=t.ghost_active,
         radius=t.radius_sm,
+        focus_color=t.border_focused,
     )
     return tooltip_text(widget, tooltip, keys=keys, position="top", theme=t) if tooltip else widget
 

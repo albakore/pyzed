@@ -8,8 +8,22 @@ from .. import _core
 from ..component import Component as _Component
 from ..icons import glyph as _glyph
 from ..icons import icon as _icon
-from ..theme import Theme, alpha
-from .base import CHOICE_KEYS, _theme, button, key_focus, label, send, step_choice
+from ..theme import Theme, alpha, mix
+from .base import (
+    CHOICE_KEYS,
+    FIELD_SIZES,
+    _theme,
+    button,
+    field_border,
+    field_box,
+    field_hover,
+    hover_on,
+    key_focus,
+    label,
+    send,
+    step_choice,
+)
+from .strings import text as _string
 
 Option = Union[str, Tuple[Any, str]]
 
@@ -19,7 +33,7 @@ def select(
     selected: Any = None,
     on_select: Any = None,
     *,
-    placeholder: str = "Select…",
+    placeholder: Optional[str] = None,
     width: Any = None,
     size: str = "md",
     disabled: bool = False,
@@ -33,6 +47,7 @@ def select(
 
     ``on_select`` is called with the chosen option. Options are shown with ``str()``,
     so any value with a readable ``__str__`` works (strings, enums, dataclasses...).
+    ``placeholder`` shows while nothing is chosen ("Select…" in the app's language).
     ``disabled`` greys it out, ``invalid`` paints the border red, and ``on_open`` /
     ``on_close`` run when the menu opens and closes.
 
@@ -48,7 +63,7 @@ def select(
         ``on_close()``: Sent when the menu closes.
     """
     t = _theme(theme)
-    height, pad = {"sm": (22, 6), "md": (28, 8), "lg": (32, 10)}[size]
+    height, font_size, pad = FIELD_SIZES[size]
     options = list(options)
     labels = [str(option) for option in options]
     if callable(on_select) and any(not isinstance(option, str) for option in options):
@@ -69,23 +84,23 @@ def select(
         on_select,
         on_open=None if disabled else on_open,
         on_close=None if disabled else on_close,
-        placeholder=placeholder,
+        placeholder=_string("select") if placeholder is None else placeholder,
         width=width,
         padding=((height - 18) / 2, pad),
-        text_size=12.5 if size == "sm" else 13.5,
+        text_size=font_size,
         handle=_glyph("chevron-down"),
         handle_size=12,
         bg=t.element,
         color=t.text_disabled if disabled else t.text,
         placeholder_color=t.text_placeholder,
         handle_color=t.text_disabled if disabled else t.icon_muted,
-        border_color=t.error if invalid else t.border_variant,
-        hover_border_color=t.error if invalid else (t.border_variant if disabled else t.border),
+        border_color=t.border_variant if disabled and not invalid else field_border(t, invalid),
+        hover_border_color=t.border_variant if disabled and not invalid else field_hover(t, invalid),
         radius=t.radius_sm,
         menu_bg=t.elevated,
         menu_color=t.text,
         menu_border_color=t.border,
-        selected_bg=t.ghost_selected,
+        selected_bg=mix(t.elevated, t.text, 0.1),
         selected_color=t.text,
         focus_border_color=t.error if invalid else t.border_focused,
         id=id,
@@ -196,6 +211,7 @@ def number_field(
     steppers: bool = True,
     drag: bool = True,
     drag_step: Optional[float] = None,
+    size: str = "md",
     theme: Optional[Theme] = None,
 ) -> _core.Widget:
     """A numeric input with −/+ buttons (Zed's ``NumericStepper``) that you can also drag, like Figma's.
@@ -203,18 +219,22 @@ def number_field(
     ``on_change(value)`` receives the new number, clamped to ``min``/``max``. Press and move
     the mouse sideways over the number to change it (``drag_step`` per pixel: ``step`` up to
     1 by default); double-click it to type a value, and Enter, Escape or a click outside to
-    finish. Typing is accepted as long as it parses; anything else is ignored. The number is
+    finish. While you type, the field keeps your text as it is ("-", "1.", the "1" of a "15"
+    in a field that starts at 10) and ``on_change`` gets every number it parses to; the value
+    comes back when you finish. The number is
     centered between the buttons; ``align="start"`` or ``"end"`` moves it. Once clicked, the
     ↑/↓ keys step it (with Shift, ten steps) and Home/End jump to ``min``/``max``.
     ``decimals`` fixes how many decimals it shows (by default, as many as ``step``).
     ``steppers=False`` leaves out the −/+ buttons (a compact field, as in a property grid)
-    and ``drag=False`` makes it a plain text field.
+    and ``drag=False`` makes it a plain text field. ``size`` is ``"sm"``, ``"md"`` or ``"lg"``,
+    as tall as a button of that size.
 
     Events:
         ``on_change(value)``: Callable that receives the new value.
         ``on_submit()``: Sent on Enter.
     """
     t = _theme(theme)
+    height, font_size, _pad = FIELD_SIZES[size]
     if disabled:
         on_change = None
 
@@ -230,6 +250,8 @@ def number_field(
             number = float(text.replace(",", "."))
         except ValueError:
             return None
+        if number != number or number in (float("inf"), float("-inf")):  # float() reads "nan" and "inf"
+            return None
         return on_change(clamp(number)) if on_change else None
 
     def nudge(delta: float):
@@ -243,9 +265,10 @@ def number_field(
             padding=(0, 6),
             height="fill",
             bg="transparent",
-            hover_bg=t.ghost_hover,
-            pressed_bg=t.ghost_active,
+            hover_bg=t.element_hover,
+            pressed_bg=t.element_active,
             radius=t.radius_sm - 1,
+            focusable=False,  # the arrow keys step the number
         )
 
     def key(event: Any):
@@ -271,18 +294,20 @@ def number_field(
         on_submit=None if disabled else on_submit,
         id=id,
         width="fill",
-        size=13,
+        size=font_size - 0.5,
         padding=(0, 2 if steppers else 4),
         bg="transparent",
         border_width=0.0,
         color=t.text_disabled if disabled else t.text,
         selection_color=t.selection,
         align_x=align,
+        draft=True,
     )
     if drag and on_change is not None:
         field = _core.scrub(field, _scrubber(value, on_change, clamp, step, drag_step, decimals),
                             on_start=lambda: _SCRUB.update(start=value, dx=0.0))
-    box = _core.container(
+    box = field_box(
+        t,
         _core.row(
             [
                 side("minus", -step, disabled or (min is not None and value <= min)) if steppers else None,
@@ -295,13 +320,11 @@ def number_field(
             spacing=2,
             height="fill",
         ),
+        invalid=invalid,
+        disabled=disabled,
         width=width,
-        height=28,
+        height=height,
         padding=2,
-        bg=t.element,
-        border_color=t.error if invalid else t.border_variant,
-        border_width=1.0,
-        radius=t.radius_sm,
     )
     return box if disabled else box.on(key_down=key)
 
@@ -360,7 +383,12 @@ def chip(
         ``on_press()``: Message or callable sent on press. ``None`` disables the control.
         ``on_remove()``: Shows a ✕ that sends this when clicked.
     """
-    t = _theme(theme)
+    return _chip(_theme(theme), content, on_press, on_remove, selected, icon, tint, disabled)
+
+
+def _chip(t: Theme, content: Any, on_press: Any, on_remove: Any, selected: bool, icon: Optional[str], tint: str,
+          disabled: bool, focusable: bool = True) -> _core.Widget:
+    """``chip`` with the choice of leaving its ✕ out of the Tab order (``focusable``)."""
     removable = on_remove is not None
     if disabled:
         on_press = on_remove = None
@@ -370,12 +398,16 @@ def chip(
         _icon(icon, size=12, color=color) if icon else None,
         _core.text(content, size=12, color=color, wrap=False),
         _core.button(
-            _icon("x", size=11, color=t.icon_muted),
+            _icon("x", size=11),
             on_remove,
             padding=1,
             bg="transparent",
-            hover_bg=t.ghost_hover,
+            color=t.icon_muted,
+            hover_color=t.icon,
+            hover_bg=alpha(t.text, 0.12),
             radius=999,
+            focusable=focusable,
+            focus_color=t.border_focused,
         )
         if removable
         else None,
@@ -394,6 +426,7 @@ def chip(
         border_color=border,
         border_width=1.0,
         radius=999,
+        focus_color=t.border_focused,
     )
 
 
@@ -429,8 +462,9 @@ def disclosure(
         width="fill",
         padding=(4, 6),
         bg="transparent",
-        hover_bg=t.ghost_hover,
+        hover_bg=hover_on(t, "surface"),
         radius=t.radius_sm,
+        focus_color=t.border_focused,
     )
     return _core.column([header, _core.container(content, padding=(4, 0, 4, 26)) if open else None], spacing=2)
 
@@ -493,8 +527,9 @@ def accordion(
             width="fill",
             padding=(8, 12),
             bg="transparent",
-            hover_bg=t.ghost_hover,
+            hover_bg=hover_on(t, "surface"),
             radius=0,
+            focus_bg=hover_on(t, "surface"),
         )
         if section.end is not None:
             header = _core.stack([header, _core.container(section.end, width="fill", height="fill",
@@ -515,6 +550,8 @@ def toggle_group(
     *,
     disabled: Any = False,
     multiple: bool = False,
+    size: str = "md",
+    id: Optional[str] = None,  # noqa: A002
     theme: Optional[Theme] = None,
 ) -> _core.Widget:
     """Icon-only segmented control: ``options`` are ``(value, icon_name)`` or
@@ -522,7 +559,10 @@ def toggle_group(
 
     With ``multiple=True``, ``selected`` is a collection and each button toggles its value
     on or off (``on_select`` gets the value). ``disabled`` is ``True`` for all of them or a
-    collection of the values to disable.
+    collection of the values to disable; ``size`` is ``"sm"``, ``"md"`` or ``"lg"``.
+
+    A click or Tab gives it the keyboard focus; then the arrows pick the previous or next choice.
+    With ``multiple`` the arrows move among the buttons and Space flips the one they are on.
 
     Events:
         ``on_select(value)``: Callable that receives the chosen item.
@@ -530,27 +570,70 @@ def toggle_group(
     from .base import tooltip_text
 
     t = _theme(theme)
+    height = FIELD_SIZES[size][0] - 6  # inside the padding and the border
+    icon_size = 13 if size == "sm" else 14
     buttons = []
+    enabled = []
     for value, icon_name, *rest in options:
         active = value in selected if multiple else value == selected
         off = disabled is True or (not isinstance(disabled, bool) and value in disabled)
+        if not off:
+            enabled.append(value)
         item = _core.button(
-            _icon(icon_name, size=14, color=t.text_disabled if off else (t.text if active else t.icon_muted)),
+            _core.container(_icon(icon_name, size=icon_size), height="fill", align_y="center"),
             None if off or on_select is None else (lambda v=value: on_select(v)),
-            padding=(4, 6),
+            padding=(0, 6),
+            height=height,
             bg=t.element_selected if active else "transparent",
-            hover_bg=t.element_selected if active else t.ghost_hover,
+            color=t.text if active else t.icon_muted,
+            hover_color=t.text,
+            hover_bg=t.element_selected if active else t.element_hover,
+            disabled_color=t.text_disabled,
             radius=t.radius_sm - 1,
+            focus_color=t.border_focused,
         )
         buttons.append(tooltip_text(item, rest[0], theme=t) if rest and rest[0] else item)
-    return _core.container(
-        _core.row(buttons, spacing=2),
+    row = _core.row(buttons, spacing=2)
+    group = _core.container(
+        _core.focus_group(row, axis="horizontal") if multiple else row,
         padding=2,
         bg=t.element,
         border_color=t.border_variant,
         border_width=1.0,
         radius=t.radius_sm + 1,
     )
+    if multiple:
+        return group
+
+    def move(combo: str) -> Any:
+        target = step_choice(enabled, selected, combo)
+        return None if target is None else send(on_select, target)
+
+    return key_focus(group, move if on_select is not None and enabled else None, keys=CHOICE_KEYS, id=id,
+                     radius=t.radius_sm + 1, theme=t)
+
+
+#: The outlines (24 x 24) a rating fills when lit: Lucide's icon font only has the strokes.
+_SOLID = {
+    "star": "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 "
+            ".294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 "
+            "2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 "
+            "9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z",
+    "heart": "M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 "
+             "5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5",
+    "circle": "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z",
+    "square": "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+}
+
+
+def _mark(icon: str, size: float, color: str, solid: bool, share: float = 1.0) -> _core.Widget:
+    """One mark of a rating: the icon, filled when it is lit and its outline is known. ``share`` cuts it."""
+    if solid and icon in _SOLID:
+        source = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {24 * share:.2f} 24" fill="#000" '
+                  f'stroke="#000" stroke-width="2" stroke-linejoin="round"><path d="{_SOLID[icon]}"/></svg>')
+        return _core.svg(source, width=size * share, height=size, color=color)
+    mark = _core.text(_glyph(icon), size=size, color=color, font="icons", line_height=1.0, wrap=False)
+    return mark if share >= 1 else _core.container(mark, width=size * share, height=size, clip=True)
 
 
 def rating(
@@ -568,25 +651,31 @@ def rating(
     """A row of ``max`` stars (or any Lucide ``icon``) where the first ``value`` are lit.
 
     Clicking a star sends its number; with ``clearable`` a click on the current one sends 0.
-    Without ``on_change`` (or ``disabled``) it only shows the value, rounded to the nearest
-    star, like a product's score. A click or Tab gives it the keyboard focus; then the arrows
+    Without ``on_change`` (or ``disabled``) it only shows the value, like a product's score:
+    3.5 lights half of the fourth star. A click or Tab gives it the keyboard focus; then the arrows
     change it by one and Home/End jump to 0 and ``max``.
 
     Events:
         ``on_change(value)``: Callable that receives the number of stars picked (0 to ``max``).
     """
     t = _theme(theme)
-    lit = int(round(value or 0))
+    value = float(value or 0)
+    lit = int(value + 0.5)
     on = t.text_disabled if disabled else t.color(tint)
     off = t.border if disabled else t.text_placeholder
     active = on_change is not None and not disabled
     stars = []
     for n in range(1, int(max) + 1):
-        star = _core.text(_glyph(icon), size=size, color=on if n <= lit else off, font="icons", line_height=1.0,
-                          wrap=False)
+        share = value - (n - 1)  # how much of this star is lit
+        if active or share >= 1 or share <= 0:
+            star = _mark(icon, size, on if (n <= lit if active else share >= 1) else off,
+                         n <= lit if active else share >= 1)
+        else:
+            star = _core.stack([_mark(icon, size, off, False), _mark(icon, size, on, True, share)],
+                               width=size, height=size)
         if active:
             star = _core.button(star, lambda n=n: on_change(0 if clearable and n == lit else n), padding=1,
-                                bg="transparent", hover_bg=t.ghost_hover, radius=t.radius_sm)
+                                bg="transparent", hover_bg=alpha(on, 0.16), radius=t.radius_sm, focusable=False)
         stars.append(star)
     row = _core.row(stars, spacing=0 if active else 2, align="center")
     if not active:
@@ -619,11 +708,13 @@ def tag_input(
     """A box of removable chips with a field to type more: labels, recipients, keywords.
 
     ``tags`` is your list. What is being typed is kept by the box itself, unless you hold it
-    in your state with ``text`` and ``on_input`` (to clear it or check it yourself). Enter (or a comma) turns the text into a tag and ``on_change`` gets the new list, as it
-    does when the x of a chip is clicked; with ``unique`` a tag already in the list is not
-    added twice, and ``max_tags`` hides the field once the list is full. ``suggestions``
-    shows the ones that match the text under the field, as chips to click. ``id`` names the
-    field, so it keeps the focus after a tag is added (``Command.focus(id)`` focuses it too).
+    in your state with ``text`` and ``on_input`` (to clear it or check it yourself). Enter (or a
+    comma) turns the text into a tag and ``on_change`` gets the new list, as it does when the x of
+    a chip is clicked; with ``unique`` a tag already in the list is not added twice, and
+    ``max_tags`` hides the field once the list is full. Backspace in the empty field removes the
+    last tag. ``suggestions`` shows the ones that match the text under the field, as chips to
+    click. ``id`` names the field, so it keeps the focus after a tag is added
+    (``Command.focus(id)`` focuses it too).
 
     Events:
         ``on_change(tags)``: Callable that receives the new list of tags.
@@ -660,25 +751,25 @@ def tag_input(
     def remove(index: int) -> Any:
         return on_change([tag for i, tag in enumerate(tags) if i != index])
 
+    def key(event: Any) -> Any:
+        return remove(len(tags) - 1) if event.key == "backspace" and tags and not text else None
+
+    full = max_tags is not None and len(tags) >= max_tags
+    # One Tab stop: the field, where Backspace removes. A full list has no field, so its ✕ take the focus.
     chips: List[Any] = [
-        chip(tag, on_remove=(lambda i=i: remove(i)) if editable else None, selected=True, tint=tint,
-             disabled=disabled, theme=t)
+        _chip(t, tag, None, (lambda i=i: remove(i)) if editable else None, True, None, tint, disabled, focusable=full)
         for i, tag in enumerate(tags)
     ]
-    full = max_tags is not None and len(tags) >= max_tags
     if not full and not disabled:
         chips.append(_input(text, typed if (editable or on_input is not None) else None, placeholder=placeholder,
                             on_submit=(lambda: add(text)) if editable else None, borderless=True, size="sm",
-                            width=120, id=id, theme=t))
-    box = _core.container(
-        _core.row(chips, spacing=4, align="center", wrap=True),
-        padding=(3, 6),
-        width=width,
-        bg=t.element if disabled else t.editor,
-        border_color=t.border,
-        border_width=1.0,
-        radius=t.radius_sm,
-    )
+                            width=_tag_width(text or ("" if tags else placeholder)) if tags or width == "shrink"
+                            else "fill", id=id, theme=t))
+    # Without chips the field takes the whole width; a wrapping row would only give it its share.
+    row = _core.row(chips, spacing=4, align="center", wrap=bool(tags))
+    box = field_box(t, row, disabled=disabled, bg=t.element if disabled else t.editor, padding=(2, 5), width=width)
+    if editable:
+        box = box.on(key_down=key)
     needle = text.strip().lower()
     matches = [s for s in suggestions if needle and needle in s.lower() and (not unique or s not in tags)]
     if not matches or full or not editable:
@@ -686,6 +777,11 @@ def tag_input(
     hints = _core.row([chip(s, on_press=lambda s=s: add(s), icon="plus", theme=t) for s in matches[:8]],
                       spacing=4, wrap=True)
     return _core.column([box, hints], spacing=4, width=width)
+
+
+def _tag_width(text: str) -> float:
+    """Room for the text being typed after the chips, so short ones stay on the last line."""
+    return min(max(len(text) * 7.5 + 20, 48), 240)
 
 
 class _TagField(_Component):
