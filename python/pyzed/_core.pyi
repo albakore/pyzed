@@ -344,6 +344,11 @@ class Subscription:
 
 UNCHANGED: Any
 
+class Uncomparable:
+    """A value whose changes can't be seen (a NumPy array, a native handle, a huge object)."""
+    ...
+
+
 class Widget:
     """An immutable node of the UI tree. Create them with the functions in `pyzed`."""
     def animate(self, *animations: Any, **options: Any) -> Any:
@@ -791,6 +796,11 @@ def frames(callback: Any, *, key: Any = ..., max_fps: Any = ...) -> Any:
     `max_fps` caps the rate where the display does not wait for vsync (software rendering).
     """
     ...
+def freeze(value: Any) -> Any:
+    """A hashable key for `value`: lists, tuples, dicts and sets by content; anything else by value
+    when it can be hashed, by identity when it can't.
+    """
+    ...
 def grid(children: Any = ..., *, columns: Any = ..., rows: Any = ..., max_width: Any = ..., spacing: Any = ..., row_spacing: Any = ..., height: Any = ..., aspect_ratio: Any = ..., width: Any = ..., padding: Any = ..., align_x: Any = ..., align_y: Any = ...) -> Any:
     """Lays children out in a grid.
 
@@ -938,6 +948,12 @@ def pressed_keys() -> Any:
     Modifiers are left out (read them from the combo `on_key` receives). Games poll
     this every frame instead of counting presses and releases.
     """
+    ...
+def profile_start(on: Any = ...) -> Any:
+    """Times the phases of the event loop from now on (`on=False` stops it)."""
+    ...
+def profile_take() -> Any:
+    """The phases timed since the last call, in order: `[(name, milliseconds), ...]`."""
     ...
 def progress_bar(value: Any, *, min: Any = ..., max: Any = ..., width: Any = ..., height: Any = ..., accent: Any = ..., bg: Any = ..., radius: Any = ...) -> Any: ...
 def qr_code(data: Any, *, cell_size: Any = ..., color: Any = ..., bg: Any = ...) -> Any:
@@ -1109,6 +1125,14 @@ def slider(min: Any, max: Any, value: Any, *, step: Any = ..., on_change: Any = 
     Events:
     - `on_change(value)`: Callable that receives the new value.
     - `on_release()`: Sent when the knob is released.
+    """
+    ...
+def snapshot(value: Any) -> Any:
+    """A comparable copy of `value`: equal snapshots mean nothing a render reads changed."""
+    ...
+def snapshot_state(obj: Any) -> Any:
+    """A comparable copy of the attributes of `obj` (a component's props and state), without the ones
+    Pyzed keeps in it (`_pyzed...`).
     """
     ...
 def space(width: Any = ..., height: Any = ...) -> Any: ...

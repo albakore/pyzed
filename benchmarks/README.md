@@ -7,6 +7,7 @@ and Toga. The results and charts are published at
 ```
 benchmarks/
 ├── run.py            # the harness: runs everything, writes results/<date>.json
+├── phases.py         # where the time of a redraw of Pyzed goes, phase by phase
 ├── apps/
 │   ├── benchkit.py   # shared plumbing for the bench apps (sizes, colors, stdin "go")
 │   └── <toolkit>/
@@ -39,6 +40,18 @@ python benchmarks/run.py --libs pyzed tkinter --runs 3
   wgpu). `--merge` adds the toolkits you measure now to an existing `--out` file.
 - `--skip-sizes` skips the install-size step (it creates throwaway virtual environments with `uv`).
 - `--refresh results/<date>.json` recounts only the lines of code and the install sizes.
+
+## Where the time of a redraw goes
+
+`phases.py` measures Pyzed alone, off-screen: the milliseconds that `view()`, building the widgets, the
+layout, the events, the drawing and the CPU renderer take in a redraw, for a thousand rows, the same rows
+with `@pz.memo`, and the designer with a form of 80 controls (and a file of 3,000 lines open). It takes a few
+seconds, so it is what to run before and after a change that should make something faster:
+
+```bash
+python benchmarks/phases.py                         # every scenario
+python benchmarks/phases.py designer --runs 200     # one, with more redraws
+```
 
 ## What is measured
 

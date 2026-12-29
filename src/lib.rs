@@ -29,6 +29,7 @@ mod selectable;
 mod serial;
 mod shader;
 mod sheet;
+mod snapshot;
 mod sticky;
 mod style;
 mod styled;
@@ -96,6 +97,8 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(notify::notify_supported, m)?)?;
     m.add_function(wrap_pyfunction!(notify::notify_capabilities, m)?)?;
     m.add_function(wrap_pyfunction!(crash::set_crash_file, m)?)?;
+    m.add_function(wrap_pyfunction!(app::profile_start, m)?)?;
+    m.add_function(wrap_pyfunction!(app::profile_take, m)?)?;
     m.add("UNCHANGED", Py::new(m.py(), app::Unchanged)?)?;
     m.add_function(wrap_pyfunction!(fonts::load_font, m)?)?;
     m.add_function(wrap_pyfunction!(fonts::set_fonts, m)?)?;
@@ -104,6 +107,10 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(animation::set_reduced_motion, m)?)?;
     m.add_function(wrap_pyfunction!(animation::reduced_motion, m)?)?;
     m.add_function(wrap_pyfunction!(animation::ease, m)?)?;
+    m.add_function(wrap_pyfunction!(snapshot::snapshot, m)?)?;
+    m.add_function(wrap_pyfunction!(snapshot::snapshot_state, m)?)?;
+    m.add_function(wrap_pyfunction!(snapshot::freeze, m)?)?;
+    m.add("Uncomparable", m.py().get_type::<snapshot::Uncomparable>())?;
     m.add("EASINGS", animation::EASINGS.to_vec())?;
     m.add("ICED_VERSION", "0.14")?;
     Ok(())

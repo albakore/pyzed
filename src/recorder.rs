@@ -23,6 +23,8 @@
 //! - `("snap",)`: draws a frame; the result is its RGBA bytes.
 //! - `("probe",)`: the result is `[(kind, text, x, y, w, h), ...]`, the bounds of the texts,
 //!   inputs, focusable widgets, scrollables and containers of the view (to aim the pointer).
+//! - `("measure",)`: draws a frame after a message that changes nothing and gives the milliseconds
+//!   each phase took: `(python, build, layout, update, draw, render)`.
 //! - `("size",)`: the result is the frame size in pixels, `(width, height)`.
 //!
 //! Creating a renderer (a GPU device and its pipelines) costs more than drawing many frames,
@@ -406,6 +408,57 @@ impl<P: Program<Theme = Theme> + 'static> Driver<P> {
         rgba
     }
 
+    /// Handles a message that changes nothing and draws the window, as the event loop does, timing
+    /// each phase: `(python, build, layout, update, draw, render)`.
+    fn measure(&mut self, program: &P, fallback: &Theme, scale: f32) -> [Duration; 6] {
+        let theme = program
+            .theme(&self.state, self.window)
+            .unwrap_or_else(|| fallback.clone());
+        let style = program.style(&self.state, &theme);
+        let started = Instant::now();
+        let view = program.view(&self.state, self.window);
+        let (python, _) = crate::app::VIEW_TIMES.get();
+        let build = started.elapsed() - python;
+        let started = Instant::now();
+        let mut ui = UserInterface::build(
+            view,
+            self.size,
+            self.cache.take().unwrap_or_default(),
+            &mut self.renderer,
+        );
+        let layout = started.elapsed();
+        let started = Instant::now();
+        let mut messages = Vec::new();
+        let _ = ui.update(
+            &[Event::Window(window::Event::RedrawRequested(self.clock))],
+            self.cursor,
+            &mut self.renderer,
+            &mut self.clipboard,
+            &mut messages,
+        );
+        let update = started.elapsed();
+        let started = Instant::now();
+        ui.draw(
+            &mut self.renderer,
+            &theme,
+            &renderer::Style {
+                text_color: style.text_color,
+            },
+            self.cursor,
+        );
+        let draw = started.elapsed();
+        self.cache = Some(ui.into_cache());
+        let physical = Size::new(
+            (self.size.width * scale).round() as u32,
+            (self.size.height * scale).round() as u32,
+        );
+        let started = Instant::now();
+        let _ = self
+            .renderer
+            .screenshot(physical, scale, style.background_color);
+        [python, build, layout, update, draw, started.elapsed()]
+    }
+
     fn probe(&mut self, program: &P) -> Vec<(String, String, f32, f32, f32, f32)> {
         let mut ui = UserInterface::build(
             program.view(&self.state, self.window),
@@ -707,6 +760,13 @@ fn run_script<P: Program<Theme = Theme> + 'static>(
                 let found = driver.probe(program);
                 out = Python::attach(|py| -> PyResult<Py<PyAny>> {
                     Ok(PyList::new(py, found)?.into_any().unbind())
+                })?;
+            }
+            "measure" => {
+                let times = driver.measure(program, fallback, scale);
+                out = Python::attach(|py| -> PyResult<Py<PyAny>> {
+                    let times = times.map(|t| t.as_secs_f64() * 1000.0);
+                    Ok(PyTuple::new(py, times)?.into_any().unbind())
                 })?;
             }
             "size" => {
