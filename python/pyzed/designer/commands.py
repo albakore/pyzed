@@ -185,6 +185,8 @@ ACTIONS: Tuple[Action, ...] = (
            enabled=lambda d: d.prefs.layout_name in d.prefs.layouts),
     # Run
     Action("run", "Run", "Run", lambda d: d.run_form(), "play", "f5", global_keys=True),
+    Action("try", "Try on the canvas", "Run", lambda d: d.toggle_try(), "square-play", "f6", _has_form,
+           global_keys=True),
     Action("run_script", "Run project script", "Run", lambda d: d.run_script(), "square-terminal",
            enabled=lambda d: d.projects.project is not None and d.projects.project.script is not None),
     Action("build_app", "Build app for this computer", "Run", lambda d: d.guarded(d.exporter.build_now), "hammer",

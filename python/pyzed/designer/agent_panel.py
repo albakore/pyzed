@@ -516,18 +516,17 @@ class AgentController:
 
     # -- the UI thread's side ------------------------------------------------------------------------
     def wrote_code(self, doc: Any) -> None:
-        """The agent changed the code of ``doc``: ``screenshot_form`` asks before running it, and a component
-        that was running on the canvas (Live) goes back to Design, unless the agent works without asking."""
+        """The agent changed the code of ``doc``: ``screenshot_form`` asks before running it, and what was running
+        on the canvas (Try) goes back to its design, unless the agent works without asking."""
         if not any(entry is doc for entry in self.unseen):
             self.unseen.append(doc)
-        if self.settings.confirm_writes and getattr(doc, "is_scene", False):
-            from . import component_view as _component_view
+        if self.settings.confirm_writes and not getattr(doc, "is_shader", False):
+            from . import try_mode
 
-            state = _component_view.state(doc)
-            if state.live:
-                state.live = False
-                self.d.notify(tr("The agent changed the component's code"),
-                              tr("Look at it and turn Live on again to run it"), kind="info", seconds=6)
+            if try_mode.active(self.d, doc):
+                self.d.later(try_mode.stop(self.d, doc))
+                self.d.notify(tr("The agent changed the code"),
+                              tr("Look at it and press Try again to run it"), kind="info", seconds=6)
 
     def saw_code(self, doc: Any) -> None:
         """The code of ``doc`` is fine to run: you ran it, allowed it or kept the agent's changes."""

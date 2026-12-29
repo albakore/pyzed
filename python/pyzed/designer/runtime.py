@@ -356,6 +356,7 @@ class FormProxy:
         base = runtime.path.parent if runtime.path is not None else None
         window = form_window(form, data=data, folder=base)
         window.runtime.log = runtime.log
+        window.runtime.contained = runtime.contained
         runtime.opened.append(window)
         return _core.Command.open_window(window)
 
@@ -406,6 +407,9 @@ class LiveContext(_components.RenderContext):
 class FormRuntime:
     """The engine behind ``FormApp``/``FormWindow``: state, event dispatch and drawing."""
 
+    #: The render context its controls are drawn with.
+    context_class = LiveContext
+
     def __init__(self, form: Form, handlers: Optional[Dict[str, Any]] = None, *, window: Window,
                  path: Optional[Union[str, Path]] = None, data: Any = None, theme: Optional[str] = None,
                  language: Optional[str] = None) -> None:
@@ -424,6 +428,9 @@ class FormRuntime:
         self.opened: list = []
         #: Called as ``log(level, text)`` for events and handler errors (the designer's console).
         self.log: Optional[Callable[[str, str], None]] = None
+        #: The form runs inside another program (Pyzed Design's preview): ``Command.exit()``, ``sys.exit()`` and
+        #: closing "the current window" close the form instead of that program (see ``contain``).
+        self.contained = False
         self.design_size = (form.width, form.height)
         self.handlers = dict(handlers or {})
         self.window = window
@@ -432,14 +439,16 @@ class FormRuntime:
         self.played: Dict[str, motion.Played] = {}
         #: The animations each event plays (``{(control, event): [(control, index)]}``, see ``motion``).
         self.listeners = self._listen()
-        self.ctx = LiveContext(self)
+        self.ctx = self.context_class(self)
         self.proxy = FormProxy(self)
         self.error: Optional[str] = None
         self.loaded = False
+        #: Whether its window is closed (or closing).
+        self.ended = False
         #: Plays the form's timeline animations (``form.animations`` in handlers).
         self.player = timeline.player_for(self.form, timeline.FormOwner(self))
         #: The services behind the non-visual controls (timers, file watchers, processes...), by name.
-        self.services: Dict[str, Any] = nonvisual.build_all(self)
+        self.services: Dict[str, Any] = self.build_services()
 
     @property
     def size(self) -> Tuple[float, float]:
@@ -484,13 +493,16 @@ class FormRuntime:
             shown = "" if value is None else f" ({value!r})"[:80]
             self.log("event", f"{owner}.{event}{shown} → {name}()")
         try:
-            return handler(self.proxy, Event(sender, event, value))
+            result = self.invoke(name, handler, Event(sender, event, value), control)
+            return contain(self.leave, result) if self.contained else result
+        except SystemExit:
+            if not self.contained:
+                raise
+            return self.leave()
         except Exception:  # noqa: BLE001 - a handler bug must not kill the app
             self.error = f"{owner}.{event}: " + traceback.format_exc(limit=-1).strip().splitlines()[-1]
             if self.log is not None:
-                kind, err, tb = sys.exc_info()
-                frames = traceback.format_exception(kind, err, tb.tb_next if tb is not None else None)
-                self.log("error", f"{owner}.{event}: {name}() raised\n" + "".join(frames).rstrip())
+                self.log("error", f"{owner}.{event}: {name}() raised\n{handler_traceback(sys.exc_info()[1])}")
             else:
                 traceback.print_exc()
             return None
@@ -502,7 +514,16 @@ class FormRuntime:
         handler = self.handlers.get(control.events.get(event, ""))
         if handler is None:
             raise LookupError(f"{name}.{event}: handler {control.events.get(event)}() not found in the code file")
-        return handler(self.proxy, Event(ControlProxy(control, self), event, value))
+        return self.invoke(control.events[event], handler, Event(ControlProxy(control, self), event, value), control)
+
+    def invoke(self, name: str, handler: Callable[..., Any], event: Event, control: Optional[Control]) -> Any:
+        """Calls ``handler`` (the function ``name`` of the code file) with the form and ``event``, raised by
+        ``control`` (``None``: the form itself)."""
+        return handler(self.proxy, event)
+
+    def leave(self) -> Any:
+        """The commands that close the form's window and the windows it opened."""
+        return [self.window.close(), *(w.close() for w in self.opened if w.is_open)]
 
     # -- data binding and validation -----------------------------------------
     def _fill_data(self) -> None:
@@ -610,8 +631,10 @@ class FormRuntime:
         return results[0] if len(results) == 1 else results
 
     def closed(self) -> None:
-        """The window is closing: saves what Settings controls remember and stops the services."""
-        nonvisual.stop(self)
+        """The window is closing: saves what Settings controls remember and stops the services (once)."""
+        if not self.ended:
+            self.ended = True
+            nonvisual.stop(self)
 
     def subscriptions(self):
         """The subscriptions of the services that need one (running timers, watched clipboards) and have an
@@ -768,31 +791,108 @@ class FormRuntime:
                 for prop in _VALUE_PROPS.get(control.type, ()):
                     if prop in old.props:
                         control.props[prop] = old.props[prop]
-        nonvisual.stop(self)
+        self.swap(form, handlers)
+        return True
+
+    def swap(self, form: Form, handlers: Dict[str, Any], *, services: bool = True) -> None:
+        """Goes on with ``form`` and ``handlers`` in place of the ones it was running. With ``services`` the
+        non-visual controls start again as ``form`` has them; without it they go on as they were."""
+        if services:
+            nonvisual.stop(self)
         self.form = form
         self.design_size = (form.width, form.height)
         self.handlers = handlers
         self.theme = theme_for(form, self.preview_theme)
-        self.ctx = LiveContext(self)
+        self.ctx = self.context_class(self)
         self.window.theme = self.theme
         self.player = timeline.reload_player(self.player, form)
         self.listeners = self._listen()
-        self.services = nonvisual.build_all(self)
-        if self.loaded:
-            nonvisual.start(self)
+        if services:
+            self.services = self.build_services()
+            if self.loaded:
+                nonvisual.start(self)
         self.error = None
-        return True
+
+    def build_services(self) -> Dict[str, Any]:
+        """The services behind the non-visual controls, wired to the handlers and not started yet."""
+        return nonvisual.build_all(self)
+
+
+#: The files that call the handlers: their frames say nothing to who wrote one.
+_CALLERS = frozenset(str(Path(__file__).with_name(name)) for name in ("runtime.py", "event_log.py", "try_mode.py",
+                                                                      "scene_runtime.py"))
+
+
+def handler_traceback(err: Optional[BaseException]) -> str:
+    """The traceback of ``err`` from the handler on, without the frames that called it."""
+    if err is None:
+        return ""
+    frames = [f for f in traceback.extract_tb(err.__traceback__) if f.filename not in _CALLERS]
+    return "Traceback (most recent call last):\n" + "".join(traceback.format_list(frames)) \
+        + "".join(traceback.format_exception_only(type(err), err)).rstrip()
+
+
+def contain(leave: Callable[[], Any], result: Any) -> Any:
+    """``result``, what a handler of a form that runs inside another program returned, kept to that form:
+    ``Command.exit()`` and closing the current window become what ``leave()`` returns, other commands about the
+    current window do nothing, and values that would go to that program's ``update`` are dropped."""
+    if isinstance(result, (list, tuple)):
+        return [c for c in (contain(leave, r) for r in result) if c is not None] or None
+    if not isinstance(result, _core.Command):
+        if deferred(result):
+            return _contained_later(leave, result)
+        return False if result is False else None  # ``close`` answers with it
+    kind, window, commands = result._parts()
+    if kind == "exit" or (kind == "close" and window is None):
+        return leave()
+    if kind == "window" and window is None:
+        return None
+    return contain(leave, commands) if kind == "batch" else result
+
+
+def deferred(result: Any) -> bool:
+    """Whether ``result`` arrives later: a coroutine, a generator or an async generator (Pyzed runs them out of
+    the interface's thread)."""
+    if result is None or isinstance(result, (str, int, float, tuple, dict)):
+        return False
+    return hasattr(result, "__await__") or hasattr(result, "__anext__") \
+        or (hasattr(result, "send") and hasattr(result, "__next__"))
+
+
+def _contained_later(leave: Callable[[], Any], result: Any) -> Any:
+    """A coroutine or a generator whose results are kept to the form (see ``contain``) as they come."""
+    if hasattr(result, "__await__"):
+        async def later() -> Any:
+            try:
+                return contain(leave, await result)
+            except SystemExit:
+                return leave()
+
+        return later()
+    if hasattr(result, "__anext__"):
+        async def items() -> Any:
+            async for item in result:
+                yield contain(leave, item)
+
+        return items()
+
+    def each() -> Iterator[Any]:
+        for item in result:
+            yield contain(leave, item)
+
+    return each()
 
 
 class _FormHost:
     """Shared ``Window``/``App`` plumbing for a form."""
 
     runtime: FormRuntime
+    runtime_class = FormRuntime
 
     def _host(self, form: Form, handlers: Optional[Dict[str, Any]], path: Optional[Union[str, Path]] = None,
               data: Any = None, theme: Optional[str] = None, language: Optional[str] = None) -> None:
-        self.runtime = FormRuntime(form, handlers, window=self, path=path, data=data,  # type: ignore[arg-type]
-                                   theme=theme, language=language)
+        self.runtime = self.runtime_class(form, handlers, window=self, path=path, data=data,  # type: ignore[arg-type]
+                                          theme=theme, language=language)
         self.size = (form.width, form.height)
         self.resizable = form.resizable
         # "auto" leaves it to the app (its language or pz.set_direction)
@@ -832,6 +932,9 @@ class _FormHost:
             return False
         self.runtime.closed()
         return None
+
+    def __pyzed_closed__(self) -> None:
+        self.runtime.closed()  # also when a handler or the designer closed it
 
 
 class FormApp(_FormHost, App):

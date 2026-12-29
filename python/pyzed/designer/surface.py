@@ -436,14 +436,7 @@ def form_surface(d: "Designer", t: Theme) -> Any:
         on_right_press=d.close_menu,
         cursor="crosshair" if d.tool else None,
     )
-    # A soft outline instead of a blurred shadow: wgpu redraws blurred shadows of a scrolled
-    # layer over its content while a later layer (the code editor's completion list) is shown.
-    frame = _core.container(
-        _core.container(_core.column([_title_bar(d, t, ft), client]),
-                        border_color=t.accent if getattr(d.doc, "is_scene", False) else t.border, border_width=1,
-                        radius=t.radius, clip=True),
-        padding=FRAME, radius=t.radius + FRAME, border_color=alpha(t.shadow, 0.5), border_width=FRAME,
-    )
+    frame = framed(_title_bar(d, t, ft), client, t, t.accent if getattr(d.doc, "is_scene", False) else None)
     # A size grip under the bottom-right corner resizes the form itself.
     grip = _core.mouse_area(
         _core.container(_icon("move-diagonal-2", size=12, color=t.icon_muted), width=16, height=16, center=True),
@@ -458,6 +451,16 @@ def form_surface(d: "Designer", t: Theme) -> Any:
         floating = {"floating": bar.widget, "floating_at": (bx + ox, by + oy, bw, bh), "floating_gap": bar.gap}
     return board(d, sized, t, **floating, marquee=marquee, marquee_color=t.accent, on_press=d.press_canvas, on_right_press=lambda _x, _y: d.close_menu(),
                  on_move=d.pointer_moved_view, on_release=d.release)
+
+
+def framed(bar: Any, client: Any, t: Theme, color: Optional[str] = None) -> Any:
+    """The form's window on the canvas: its title ``bar`` over its ``client`` area, with a border of ``color``."""
+    # A soft outline instead of a blurred shadow: wgpu redraws blurred shadows of a scrolled
+    # layer over its content while a later layer (the code editor's completion list) is shown.
+    return _core.container(
+        _core.container(_core.column([bar, client]), border_color=color or t.border, border_width=1, radius=t.radius,
+                        clip=True),
+        padding=FRAME, radius=t.radius + FRAME, border_color=alpha(t.shadow, 0.5), border_width=FRAME)
 
 
 def board(d: "Designer", content: Any, t: Theme, **options: Any) -> Any:
@@ -518,20 +521,29 @@ def tray(d: "Designer", width: float, t: Theme) -> Any:
         control = doc.form[name]
         spec = _components.spec(control.type)
         selected = doc.is_selected(name)
-        color = t.text if control.enabled else t.text_muted
-        body = _core.container(
-            _core.row([_icon(spec.icon, size=14, color=_roles.icon_color(spec, t)),
-                       _core.container(_core.text(name, size=12.5, color=color, wrap=False), width="fill", clip=True)],
-                      spacing=6, align="center"),
-            width=TRAY_CHIP, height=28, padding=(0, 8), align_y="center", radius=t.radius_sm,
-            bg=t.ghost_selected if selected else t.element,
-            border_color=t.accent if selected else t.border_variant, border_width=1.5 if selected else 1)
+        body = tray_chip(spec, name, t, selected=selected, muted=not control.enabled)
         if not selected:  # the widget itself highlights it under the pointer
             body = body.style(hover={"background": t.ghost_hover})
         return ui.tooltip(_core.mouse_area(
             body, on_press=lambda: d.press_tray(name), on_double_click=lambda: d.open_default_event(name),
             on_right_press=lambda: d.open_context_menu(name)), tr(spec.label), position="bottom", theme=t)
 
+    return tray_frame(names, chip, width, t)
+
+
+def tray_chip(spec: Any, name: str, t: Theme, *, selected: bool = False, muted: bool = False, end: Any = None) -> Any:
+    """The chip of a non-visual component, with ``end`` at its right."""
+    return _core.container(
+        _core.row([_icon(spec.icon, size=14, color=_roles.icon_color(spec, t)),
+                   _core.container(_core.text(name, size=12.5, color=t.text_muted if muted else t.text, wrap=False),
+                                   width="fill", clip=True), end], spacing=6, align="center"),
+        width=TRAY_CHIP, height=28, padding=(0, 8), align_y="center", radius=t.radius_sm,
+        bg=t.ghost_selected if selected else t.element,
+        border_color=t.accent if selected else t.border_variant, border_width=1.5 if selected else 1)
+
+
+def tray_frame(names: List[str], chip: Any, width: float, t: Theme) -> Any:
+    """The tray with ``chip(name)`` for each of ``names``, in as many rows as they need."""
     rows = [_core.row([chip(n) for n in row], spacing=TRAY_GAP) for row in tray_rows(names, width)]
     return _core.container(_core.column([
         _core.row([_icon("box", size=12, color=t.icon_muted),

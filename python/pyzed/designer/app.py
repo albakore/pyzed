@@ -84,14 +84,17 @@ from . import indentation as _indentation
 from . import help as _help
 from . import tab_order as _tab_order
 from . import text_edit as _text_edit
+from . import try_mode
 from .project_search import ProjectSearch
 from . import trust as _trust
 
 Rect = Tuple[float, float, float, float]
 TITLE_HEIGHT = 34.0
+#: The height of the toolbar over the canvas.
+TOOLBAR_HEIGHT = 36.0
 #: A canvas narrower than this shows the switches of the toolbar as icons, to leave room for the other tools: while
 #: something is selected, with its own, and while nothing is.
-NARROW, NARROW_EMPTY = 860.0, 520.0
+NARROW, NARROW_EMPTY = 1000.0, 660.0
 #: The width from which the title bar has room for the whole search field, and what it takes.
 WIDE_TITLE, SEARCH_WIDTH = 1240.0, 320.0
 
@@ -309,6 +312,11 @@ class Designer(App):
         self.layout_name_buffer = ""  # the name typed in the "Save layout" dialog
         self.toasts: List[Toast] = []
         self.preview: Optional[FormWindow] = None
+        self._run_imports: Optional[_code.Imports] = None
+        #: The forms running in their place on the canvas (see ``try_mode``).
+        self.trials: List[Any] = []
+        #: How much of the canvas's height is left over the strip of events.
+        self.try_ratio: Optional[float] = None
         #: A theme and a language to look at the form in (canvas and Run), without changing the form.
         self.preview_theme: Optional[str] = None
         self.icon_value = ""
@@ -451,6 +459,7 @@ class Designer(App):
         if self.console.running is not None:  # notices when the running form's window is closed
             subs.append(_core.every(1.0, self.console.poll, key="designer-console"))
         subs.extend(self.timeline.subscriptions())  # the Animation panel's preview
+        subs.extend(try_mode.subscriptions(self))  # the timers of the forms being tried
         return subs
 
     # -- selection ------------------------------------------------------------
@@ -782,11 +791,14 @@ class Designer(App):
         return None if self._grips_changed() else _core.UNCHANGED
 
     # -- dragging out of the toolbox and the outline ------------------------------
-    def press_tool(self, type_: str) -> None:
-        """Press on a toolbox component: a click picks it as the tool, a drag drops it on the form."""
+    def press_tool(self, type_: str) -> Any:
+        """Press on a toolbox component: a click picks it as the tool, a drag drops it on the form (which goes back
+        to its design when it was being tried)."""
+        ended = try_mode.stop(self) if try_mode.active(self) else None
         self.focus = "canvas"
         self.menu = None
         self.carry = Carry("tool", [type_], self.window_pointer)
+        return ended
 
     def press_outline(self, name: str) -> None:
         """Press on an outline row: selects the control and starts a possible drag to reorder it. With Ctrl it
@@ -1527,9 +1539,11 @@ class Designer(App):
         """Whether the canvas is numbering the fields' tab order (Edit → Edit tab order)."""
         return self.tab_editor.active
 
-    def toggle_tab_order(self) -> None:
-        """Turns the tab order mode of the canvas on or off."""
+    def toggle_tab_order(self) -> Any:
+        """Turns the tab order mode of the canvas on or off (it is for the design, not for the form being tried)."""
+        ended = try_mode.stop(self) if try_mode.active(self) else None
         self.tab_editor.toggle()
+        return ended
 
     def set_field(self, name: str, key: str, value: Any) -> None:
         """Sets the field ``key`` (``locked``, ``visible``, ...) of the control ``name`` to ``value``."""
@@ -3007,6 +3021,8 @@ class Designer(App):
             self.console.pipe(self.projects.process)
             return None
         self.console.start(name)
+        self._close_imports()
+        self._run_imports = self.imports().open()
         try:
             handlers = self._compile_handlers()
         except Exception as err:  # noqa: BLE001 - show any import-time error to the user
@@ -3023,6 +3039,7 @@ class Designer(App):
                                   language=self.preview_language)
         self.preview.app = self
         self.preview.runtime.log = self.console.event
+        self.preview.runtime.contained = True  # an exit() in its code closes the form, not the designer
         commands.append(self.preview.open())
         return commands
 
@@ -3059,28 +3076,76 @@ class Designer(App):
         return None
 
     def _compile_handlers(self) -> Dict[str, Any]:
-        import types
+        return _code.handlers(_code.load_source(self.doc.code, self.code_file()))
 
-        module = types.ModuleType(f"pyzed_form_{self.doc.form.name}")
-        module.__file__ = str(self.doc.code_path or Path.cwd() / f"{self.doc.form.name}.py")
-        exec(compile(self.doc.code, module.__file__, "exec"), module.__dict__)  # noqa: S102 - the user's own code
-        return _code.handlers(module)
+    def imports(self, doc: Any = None) -> _code.Imports:
+        """What ``doc`` (the document in front) can import from its project while it runs here."""
+        project = self.projects.project
+        return _code.Imports(self.code_file(doc).parent, project.paths() if project is not None else ())
+
+    def _close_imports(self) -> None:
+        if self._run_imports is not None:
+            self._run_imports.close()
+            self._run_imports = None
+
+    def code_file(self, doc: Any = None) -> Path:
+        """The code file of ``doc`` (the document in front); one that is not saved yet would go to the working
+        folder."""
+        doc = self.doc if doc is None else doc
+        return Path(doc.code_path or Path.cwd() / f"{doc.form.name}.py").resolve()
 
     def stop_children(self) -> None:
         """Stops every process the designer started (language servers, the running form, an export, agents)."""
-        for stop in (self.assist.shutdown, self.projects.stop, self.exporter.cancel, self.agent.shutdown):
+        for stop in (self.assist.shutdown, self.stop_trials, self.projects.stop, self.exporter.cancel,
+                     self.agent.shutdown):
             try:
                 stop()
             except Exception:  # noqa: BLE001 - one that fails must not keep the others running
                 _logs.log("designer").exception("Could not stop %s", getattr(stop, "__qualname__", stop))
 
     def stop_form(self) -> Any:
-        """Stops the running form (its uv process or preview window) and the console capture."""
+        """Stops the running form (its uv process, its preview window or the canvas) and the console capture."""
+        commands = [self.stop_trials()]
         self.projects.stop()
         self.console.stop()
         if self.preview is not None and self.preview.is_open:
-            return self.preview.close()
-        return None
+            commands.append(self.preview.close())  # its code may still import something as it closes
+        else:
+            self._close_imports()
+        return [c for c in commands if c is not None] or None
+
+    # -- trying on the canvas -----------------------------------------------------
+    @staticmethod
+    def later(commands: Any) -> None:
+        """Runs ``commands`` from where they cannot be returned."""
+        if commands:
+            try:
+                _core.post(lambda: commands)
+            except RuntimeError:  # no app running (tests, scripts)
+                pass
+
+    def toggle_try(self) -> Any:
+        """Runs the form or component in front in its place on the canvas, or goes back to its design (F6)."""
+        self.app_menu = None
+        return try_mode.toggle(self)
+
+    def stop_trials(self) -> Any:
+        """Ends the forms that are running on their canvas."""
+        return try_mode.stop_all(self)
+
+    def toggle_try_events(self) -> None:
+        """Shows or hides the events of what is being tried, under the canvas."""
+        self.prefs.try_events = not self.prefs.try_events
+        preferences.save(self.prefs)
+
+    def resize_try_events(self, ratio: float) -> None:
+        """The line between the canvas and the events was dragged."""
+        self.try_ratio = ratio
+
+    def focus_canvas(self) -> None:
+        """Press on the canvas out of what is running: the keyboard is for the canvas."""
+        self.focus = "canvas"
+        self.menu = None
 
     # -- keyboard -------------------------------------------------------------
     #: Commands whose keys also work while a dialog is open.
@@ -3094,7 +3159,7 @@ class Designer(App):
             return ("ProjectPanel", "Workspace")
         if self.focus == "code" and (self.editing is not None or self.buffers.current):
             return ("Editor", "CodePanel", "Workspace")
-        if self.focus == "canvas" and not shader_editor.is_shader(self):
+        if self.focus == "canvas" and not shader_editor.is_shader(self) and not try_mode.active(self):
             return ("Canvas", "Workspace")
         return ("Workspace",)
 
@@ -3131,6 +3196,13 @@ class Designer(App):
         if km.is_prefix(keys, [c for c in contexts if c != "Editor"]):
             self.key_prefix = keys
             return None
+        if self.focus == "canvas" and try_mode.active(self) and not self.dialog and not self.app_menu \
+                and not self.layout.menu:
+            handled, result = try_mode.on_key(self, combo)
+            action = None if handled else km.resolve(keys, contexts)
+            if action is None or not try_mode.allows(action):
+                return result
+            return [r for r in (result, self.run_key_action(action)) if r is not None] or None
         if self.focus in ("console", "logs") and not self.dialog and not self.app_menu:
             handled, result = self.logs.on_key(self.focus, combo)
             if handled:
@@ -3359,9 +3431,13 @@ class Designer(App):
             if shader_editor.is_shader(self):
                 content = shader_editor.view(self, t)
             else:
-                live = component_view.is_component(self) and component_view.state(self.doc).live
-                drawn = component_view.live_surface(self, t) if live else surface.form_surface(self, t)
+                if not try_mode.active(self):
+                    drawn = surface.form_surface(self, t)
+                else:
+                    drawn = (component_view.live_surface if component_view.is_component(self) else try_mode.view)(self, t)
                 canvas = _core.container(drawn, width="fill", height="fill", bg=t.canvas)
+                if try_mode.active(self):
+                    canvas = try_mode.with_events(self, canvas, t)
                 content = _core.column([self.toolbar(t) if self.prefs.show_toolbar else None, canvas],
                                        width="fill", height="fill")
         return self.panes.asleep(pane, content)
@@ -3596,20 +3672,12 @@ class Designer(App):
             return _core.row([i for i in items if i is not None], spacing=2, align="center")
 
         sep = _core.container(ui.divider(vertical=True, theme=t), height=16, padding=(0, 6))
-        component = component_view.is_component(self)
-        if component and component_view.state(doc).live:  # running: nothing to place, align or order
-            tools = _core.row([
-                component_view.mode_switch(self, t), sep,
-                ui.label(tr("The component runs its code: try values in the inspector"), size="xs",
-                         color="text_muted", wrap=False, theme=t),
-                _core.space(width="fill"),
-                tool("rotate-ccw", lambda: component_view.restart(self), "Restart from setup()"),
-                tool("code", self.edit_whole_file, "Edit code file", command="code_file"),
-            ], spacing=0, align="center", width="fill")
-            return _core.container(tools, padding=(0, spacing.GUTTER - 4), height=36, width="fill",
+        if try_mode.active(self):  # running: nothing to place, align or order
+            tools = _core.row([try_mode.mode_switch(self, t), *try_mode.toolbar_tools(self, t)], spacing=0,
+                              align="center", width="fill")
+            return _core.container(tools, padding=(0, spacing.GUTTER - 4), height=TOOLBAR_HEIGHT, width="fill",
                                    align_y="center", bg=t.editor)
         groups = [
-            component_view.mode_switch(self, t) if component else None,
             group(tool("file-plus", self.new, "New form, component or shader…", command="new"),
                   tool("undo-2", self.undo, "Undo", enabled=doc.history.can_undo, command="undo"),
                   tool("redo-2", self.redo, "Redo", enabled=doc.history.can_redo, command="redo")),
@@ -3663,12 +3731,14 @@ class Designer(App):
         ]
         # The editing tools scroll sideways when the window is too narrow; the canvas toggles stay at the end.
         tools = _core.row([
+            try_mode.mode_switch(self, t),
+            sep,
             _core.scrollable(_core.row(start, spacing=0, align="center"), direction="horizontal", scrollbar_width=2,
                              width="fill"),
             sep,
             *end,
         ], spacing=0, align="center", width="fill")
-        return _core.container(tools, padding=(0, spacing.GUTTER - 4), height=36, width="fill", align_y="center",
+        return _core.container(tools, padding=(0, spacing.GUTTER - 4), height=TOOLBAR_HEIGHT, width="fill", align_y="center",
                                bg=t.editor)
 
     def logs_status_item(self, t) -> Any:

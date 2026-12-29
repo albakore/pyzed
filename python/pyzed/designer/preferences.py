@@ -54,6 +54,8 @@ class DesignerSettings:
     show_all_hidden: bool = False
     #: Float the quick bar (what is done most to the selection) next to the selected control.
     quick_bar: bool = True
+    #: Show the events of the form being tried under the canvas.
+    try_events: bool = True
     #: What the outline's eye does: "visible" turns the control's Visible off (hidden when the form runs and
     #: on the canvas, shown while selected); "editor" hides it on the canvas only (see ``EYE_MODES``).
     outline_eye: str = "visible"

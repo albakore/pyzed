@@ -1025,6 +1025,23 @@ impl Command {
         }))
     }
 
+    /// What the command does, for a host that runs somebody else's code (Pyzed Design tries forms inside its
+    /// own window): `(name, window, commands)`. The names are "exit", "close", "window" (it moves, resizes,
+    /// minimizes... a window), "batch" and "other"; `window` is the one it is for (`None`: the current one).
+    fn _parts(&self, py: Python<'_>) -> (&'static str, Option<Py<PyAny>>, Vec<Py<Command>>) {
+        let target = |window: &Option<PyMsg>| window.as_ref().map(|w| w.0.clone_ref(py));
+        match &self.kind {
+            CommandKind::Exit => ("exit", None, Vec::new()),
+            CommandKind::CloseWindow(window) => ("close", target(window), Vec::new()),
+            CommandKind::Window(_, window) => ("window", target(window), Vec::new()),
+            CommandKind::Batch(commands) => {
+                let commands = commands.iter().map(|c| c.clone_ref(py)).collect();
+                ("batch", None, commands)
+            }
+            _ => ("other", None, Vec::new()),
+        }
+    }
+
     fn __repr__(&self) -> &'static str {
         match self.kind {
             CommandKind::Exit => "Command.exit()",
@@ -2188,7 +2205,13 @@ fn handle(state: &mut State, message: Message) -> Task<Message> {
             Message::WindowClosed(id) => {
                 state.positions.remove(&id);
                 if let Some(obj) = state.windows.remove(&id) {
-                    let _ = obj.bind(py).setattr("_pyzed_window_open", false);
+                    let obj = obj.bind(py);
+                    let _ = obj.setattr("_pyzed_window_open", false);
+                    if let Err(err) = obj.call_method0("__pyzed_closed__")
+                        && !err.is_instance_of::<pyo3::exceptions::PyAttributeError>(py)
+                    {
+                        err.print(py);
+                    }
                 }
                 if Some(id) == state.main || state.windows.is_empty() {
                     return iced::exit();
