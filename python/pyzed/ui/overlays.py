@@ -62,17 +62,20 @@ def modal(
     width = {"sm": 360, "md": 480, "lg": 640, "xl": 820}.get(width, width)
     header = None
     if title or on_close is not None:
-        heading = _core.text(title or "", size=15, weight="semibold", color=t.text, wrap=False)
+        # a long title wraps: in one line it would push the close button out of the dialog
+        heading = _core.text(title or "", size=15, weight="semibold", color=t.text, width="fill")
         if description:
-            heading = _core.column([heading, _core.text(description, size=12.5, color=t.text_muted)], spacing=2)
+            heading = _core.column([heading, _core.text(description, size=12.5, color=t.text_muted)], spacing=2,
+                                   width="fill")
         header = _core.row(
             [
-                _icon(icon, size=16, color=t.icon) if icon else None,
+                _core.container(_icon(icon, size=16, color=t.icon), padding=(2 if description else 0, 0, 0, 0))
+                if icon else None,
                 heading,
-                _core.space(width="fill"),
-                icon_button("x", on_close, size="sm", theme=t) if on_close is not None else None,
+                icon_button("x", on_close, size="sm", tooltip=_string("close"), keys="escape", theme=t)
+                if on_close is not None else None,
             ],
-            align="center",
+            align="start" if description else "center",
             spacing=8,
         )
     footer = list(footer)
@@ -174,7 +177,7 @@ def highlighted(text: str, positions: Sequence[int], *, color: str, match_color:
                 weight: Optional[str] = None) -> _core.Widget:
     """Text with the characters at ``positions`` emphasized (fuzzy match highlights)."""
     if not positions:
-        return _core.text(text, size=size, color=color, weight=weight, wrap=False)
+        return _core.text(text, size=size, color=color, weight=weight, ellipsis=True)
     marks = set(positions)
     runs: List[Tuple[str, bool]] = []
     for i, ch in enumerate(text):
@@ -185,8 +188,9 @@ def highlighted(text: str, positions: Sequence[int], *, color: str, match_color:
             runs.append((ch, hit))
     return _core.row(
         [
-            _core.text(run, size=size, color=match_color if hit else color, weight="semibold" if hit else weight, wrap=False)
-            for run, hit in runs
+            _core.text(run, size=size, color=match_color if hit else color, weight="semibold" if hit else weight,
+                       wrap=False, ellipsis=i == len(runs) - 1)
+            for i, (run, hit) in enumerate(runs)
         ]
     )
 
@@ -243,7 +247,7 @@ def picker(
             [
                 _icon(item.icon, size=14, color=t.icon_muted) if item.icon else None,
                 highlighted(item.label, positions, color=t.text, match_color=t.text_accent),
-                _core.text(item.detail, size=12.5, color=t.text_muted, wrap=False) if item.detail else None,
+                _core.text(item.detail, size=12.5, color=t.text_muted, ellipsis=True) if item.detail else None,
             ],
             spacing=8,
             align="center",
@@ -383,7 +387,8 @@ def toast(
                     spacing=6,
                     width="fill",
                 ),
-                icon_button("x", on_dismiss, size="xs", theme=t) if on_dismiss is not None else None,
+                icon_button("x", on_dismiss, size="xs", tooltip=_string("close"), theme=t)
+                if on_dismiss is not None else None,
             ],
             spacing=10,
         )

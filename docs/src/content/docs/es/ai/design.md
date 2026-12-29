@@ -109,7 +109,9 @@ Pyzed trae IBM Plex Sans (interfaz) e IBM Plex Mono (código). La escala de `ui.
 - Usa los tamaños con nombre, no píxeles sueltos: una pantalla con textos de 13, 14, 15 y 17 px parece improvisada.
 - **Mayúscula solo al principio de la frase** ("Guardar cambios", no "Guardar Cambios" ni "GUARDAR CAMBIOS").
   Mayúsculas completas solo en antetítulos pequeños, con espaciado, y pocas veces.
-- Líneas de 45–90 caracteres; el texto largo se ajusta (`wrap=True`) dentro de una caja de ancho limitado.
+- Líneas de 45–90 caracteres; el texto largo se ajusta (`wrap=True`) dentro de una caja de ancho limitado. Los
+  nombres, rutas y títulos que vienen de datos van en una línea con `ellipsis=True` (`pz.text`, `ui.label`):
+  terminan en "…" y nunca empujan fuera de la fila el botón o el icono que va detrás.
 - **Números**: alinea a la derecha las columnas numéricas, mismos decimales en toda la columna, la unidad en la
   cabecera (`"Tamaño (MB)"`), y `mono=True` para ids, hashes, rutas y código.
 - Nunca texto de menos de 11 px, ni `text_placeholder`/`text_disabled` para información (son tenues a propósito).
@@ -195,7 +197,7 @@ seleccionado e inválido. `pz.ui` los dibuja; en tus propias cajas con estilo us
 | Ideal | El contenido | Listas, tablas, tarjetas |
 
 Diseña también: el primer uso (sin datos ni ajustes), una búsqueda sin resultados ("Sin resultados para "x"", con
-un botón Limpiar), sin conexión / sin permiso, y valores muy largos o ausentes (recorta, muestra "—").
+un botón Limpiar), sin conexión / sin permiso, y valores muy largos o ausentes (`ellipsis=True`, muestra "—").
 
 ## 8. Feedback y tiempos de respuesta
 

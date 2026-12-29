@@ -338,6 +338,7 @@ Si `view()` lanza una excepción, la ventana muestra el traceback en lugar de ce
                         "italic": "Cursiva.",
                         "line_height": "Alto de línea relativo al tamaño (1.0, 1.5…).",
                         "wrap": "Ajuste de línea. Con `False` el texto no se parte.",
+                        "ellipsis": "`True` deja el texto en una línea y lo termina en `…` donde no cabe. En una fila cede el sitio a los demás hijos, así los iconos y botones que van detrás conservan su tamaño.",
                         "selectable": "`True` deja seleccionar el texto con el ratón (arrastrar, doble clic en una palabra, triple clic en un bloque) y copiarlo con Ctrl+C. Una cadena nombra un grupo de selección: los textos y el Markdown de un mismo grupo forman una sola selección, en el orden en que se dibujan (las líneas de un log, los mensajes de un chat).",
                         "selection_color": "Color detrás del texto seleccionado.",
                     },

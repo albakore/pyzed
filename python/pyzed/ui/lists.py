@@ -47,9 +47,9 @@ def list_item(
     """
     t = _theme(theme)
     text_color = t.color(color) if color else (t.text_disabled if disabled else t.text)
-    body = content if isinstance(content, _core.Widget) else _core.text(content, size=13.5, color=text_color, wrap=False)
+    body = content if isinstance(content, _core.Widget) else _core.text(content, size=13.5, color=text_color, ellipsis=True)
     if description:
-        body = _core.column([body, _core.text(description, size=12, color=t.text_muted, wrap=False)], spacing=1)
+        body = _core.column([body, _core.text(description, size=12, color=t.text_muted, ellipsis=True)], spacing=1)
         if height == 26:
             height = 40
     parts = [
@@ -91,7 +91,7 @@ def list_header(title: str, *, end: Any = None, theme: Optional[Theme] = None) -
     """A small muted section title for a list, with an optional ``end`` widget on the right."""
     t = _theme(theme)
     return _core.container(
-        _core.row([_core.text(title, size=12, weight="medium", color=t.text_muted, wrap=False), _core.space(width="fill"), end],
+        _core.row([_core.text(title, size=12, weight="medium", color=t.text_muted, ellipsis=True), _core.space(width="fill"), end],
                   align="center"),
         padding=(6, 8, 2, 8),
         width="fill",
@@ -277,7 +277,7 @@ def _tree(nodes: Sequence[TreeNode], expanded: Any, selected: Any, on_toggle: An
             icon_name = node.icon or default_icon
             icon_color = node.icon_color or default_color or t.icon_muted
         return list_item(
-            _core.text(node.name, size=13.5, color=color or t.text, wrap=False),
+            _core.text(node.name, size=13.5, color=color or t.text, ellipsis=True),
             (lambda: press(row)) if (on_toggle if node.is_folder else on_select) else None,
             start=chevron,
             icon=icon_name,
@@ -480,9 +480,9 @@ def _menu_row(t: Theme, item: MenuItem, slots: int) -> _core.Widget:
     check = _icon("check", size=14, color=color) if item.checked else None
     glyph = _icon(item.icon, size=14, color=icon_color) if item.icon else None
     lead = [check, glyph] if slots == 2 else [check or glyph] if slots else []
-    body = _core.text(item.label, size=13.5, color=color, wrap=False)
+    body = _core.text(item.label, size=13.5, color=color, ellipsis=True)
     if item.description:
-        body = _core.column([body, _core.text(item.description, size=12, color=t.text_muted, wrap=False)], spacing=1)
+        body = _core.column([body, _core.text(item.description, size=12, color=t.text_muted, ellipsis=True)], spacing=1)
     end = None
     if item.submenu:
         end = _icon("chevron-right", size=12, color=icon_color)

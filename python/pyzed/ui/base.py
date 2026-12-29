@@ -141,6 +141,7 @@ def label(
 
     ``selectable=True`` lets the mouse select it (Ctrl+C copies); a string names a selection group,
     so one drag can select across every text of the group (the lines of a log, a chat's messages).
+    ``ellipsis=True`` keeps it in one line that ends in "…" where it does not fit.
     """
     t = _theme(theme)
     if kwargs.get("selectable") and kwargs.get("selection_color") is None:
@@ -275,7 +276,7 @@ def _button_inner(t: Theme, content, icon, icon_position, icon_color, size, keys
     if glyph is not None and icon_position == "start":
         parts.append(glyph)
     if content is not None:
-        parts.append(content if isinstance(content, _core.Widget) else _core.text(content, size=font_size, wrap=False))
+        parts.append(content if isinstance(content, _core.Widget) else _core.text(content, size=font_size, ellipsis=True))
     if glyph is not None and icon_position == "end":
         parts.append(glyph)
     if keys:
@@ -442,7 +443,7 @@ def badge(
     else:
         bg, hover, fg, border = alpha(base, 0.16), alpha(base, 0.28), ink(t, tint, 0.16), None
     parts = [_icon(icon, size=icon_size) if icon else None,
-             _core.text(content, size=font_size, weight="medium", wrap=False)]
+             _core.text(content, size=font_size, weight="medium", ellipsis=True)]
     look = dict(padding=pad, bg=bg, color=fg, border_color=border, border_width=1.0 if border else 0.0, radius=999)
     content = _core.row(parts, spacing=4, align="center")
     if on_press is None:
@@ -568,7 +569,7 @@ def divider(*, vertical: bool = False, color: Optional[str] = None, label: Optio
     line = _core.rule(vertical=vertical, thickness=1, color=line_color)
     if label and not vertical:
         line = _core.row([_core.rule(thickness=1, color=line_color),
-                          _core.text(label, size=12, color=t.text_muted, wrap=False),
+                          _core.text(label, size=12, color=t.text_muted, ellipsis=True),
                           _core.rule(thickness=1, color=line_color)], spacing=8, align="center", width="fill")
     if spacing:
         line = _core.container(line, padding=(0, spacing) if vertical else (spacing, 0),

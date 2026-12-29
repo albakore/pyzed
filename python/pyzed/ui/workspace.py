@@ -55,7 +55,7 @@ def title_button(
     color = t.text_muted if muted else t.text
     parts = [
         _icon(icon, size=14, color=t.icon_muted) if icon else None,
-        _core.text(content, size=13.5, color=color, weight=None if muted else "medium", wrap=False),
+        _core.text(content, size=13.5, color=color, weight=None if muted else "medium", ellipsis=True),
         _icon("chevron-down", size=12, color=t.icon_muted) if chevron else None,
     ]
     return _core.button(
@@ -119,7 +119,7 @@ def status_item(
     parts = [
         _led(True, color=led, size=6, theme=t) if led else None,
         _icon(icon, size=14, color=t.color(icon_color) if icon_color else (t.icon if selected else t.icon_muted)) if icon else None,
-        _core.text(content, size=12.5, color=text_color, wrap=False) if content is not None else None,
+        _core.text(content, size=12.5, color=text_color, ellipsis=True) if content is not None else None,
     ]
     widget = _core.button(
         _core.container(_core.row(parts, spacing=4, align="center"), height="fill", align_y="center"),
@@ -149,7 +149,7 @@ def panel_header(
         _core.row(
             [
                 _icon(icon, size=14, color=t.icon_muted) if icon else None,
-                _core.text(title, size=13.5, weight="medium", color=t.text, wrap=False),
+                _core.text(title, size=13.5, weight="medium", color=t.text, ellipsis=True),
                 _core.space(width="fill"),
                 *actions,
             ],

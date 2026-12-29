@@ -12,6 +12,7 @@ mod dnd;
 mod draft;
 mod editor;
 mod editor_widgets;
+mod ellipsis;
 mod events;
 mod extra;
 mod focus;

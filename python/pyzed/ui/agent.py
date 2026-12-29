@@ -299,10 +299,10 @@ class ToolCall(Component):
 
     def _label(self, t: Theme, has_body: bool) -> Any:
         failed = self.status in ("failed", "rejected", "canceled")
-        detail = _core.container(label(self.detail, size="xs", mono=True, color="text_muted", wrap=False, theme=t),
+        detail = _core.container(label(self.detail, size="xs", mono=True, color="text_muted", ellipsis=True, theme=t),
                                  padding=(0, 4), bg=alpha(t.text, 0.06), radius=3) if self.detail else None
         # the title and what it acts on (a long command, a path) are cut at the card's edge
-        what = _core.container(_core.row([label(self.title, size="sm", color="text_muted", wrap=False, theme=t),
+        what = _core.container(_core.row([label(self.title, size="sm", color="text_muted", ellipsis=True, theme=t),
                                           detail], spacing=6, align="center"), width="fill", clip=True)
         return _core.row([
             self._lead(t),
@@ -558,7 +558,7 @@ class EditsBar(Component):
         head = _core.row([
             _core.button(_core.row([
                 _icon("chevron-down" if self.expanded else "chevron-right", size=12, color=t.text_placeholder),
-                label(_t("pyzed.agent.files_changed", count=len(files)), size="sm", weight="medium", wrap=False,
+                label(_t("pyzed.agent.files_changed", count=len(files)), size="sm", weight="medium", ellipsis=True,
                       theme=t),
                 diff_stat(added, removed, theme=t) if added or removed else None,
             ], spacing=6, align="center"), self.toggle, padding=(2, 4), bg=None, hover_bg=t.element_hover,
@@ -575,8 +575,8 @@ class EditsBar(Component):
                 rows.append(_core.row([
                     _core.button(_core.row([
                         _icon("file", size=12, color=t.text_muted),
-                        label(name or path, size="sm", wrap=False, theme=t),
-                        label(folder, size="xs", color="text_placeholder", wrap=False, theme=t) if folder else None,
+                        label(name or path, size="sm", ellipsis=True, theme=t),
+                        label(folder, size="xs", color="text_placeholder", ellipsis=True, theme=t) if folder else None,
                     ], spacing=6, align="center"), lambda p=path: self.emit("open", p), padding=(2, 4), bg=None,
                         hover_bg=t.element_hover, radius=t.radius),
                     _core.space(width="fill"),
@@ -723,13 +723,13 @@ class ServiceRow(Component):
                                theme=t)
         dimmed = self.enabled is False
         title = _core.row([
-            label(self.name, size="sm", weight="medium", color="text_muted" if dimmed else "text", wrap=False, theme=t),
+            label(self.name, size="sm", weight="medium", color="text_muted" if dimmed else "text", ellipsis=True, theme=t),
             label(self.version, size="xs", color="text_placeholder", wrap=False, theme=t) if self.version else None,
             dot,
         ], spacing=6, align="center")
         info = _core.container(_core.column([
             title,
-            label(self.detail[:90], size="xs", mono=True, color="text_placeholder", wrap=False, theme=t)
+            label(self.detail[:90], size="xs", mono=True, color="text_placeholder", ellipsis=True, theme=t)
             if self.detail else None,
             label(self.summary, size="xs", color="text_muted", theme=t) if self.summary else None,
             label(self.status_text, size="xs", color="error" if self.status == "error" else "text_muted", theme=t)
@@ -810,10 +810,10 @@ class Catalog(Component):
                              size="sm", disabled=bool(self.busy), theme=t)
             rows.append(_core.row([
                 _core.column([
-                    _core.row([label(str(_get(item, "name", "") or ident), size="sm", weight="medium", wrap=False,
+                    _core.row([label(str(_get(item, "name", "") or ident), size="sm", weight="medium", ellipsis=True,
                                      theme=t),
                                label(str(_get(item, "version", "") or ""), size="xs", color="text_placeholder",
-                                     wrap=False, theme=t)], spacing=6, align="center"),
+                                     ellipsis=True, theme=t)], spacing=6, align="center"),
                     label(str(_get(item, "description", "") or ""), size="xs", color="text_muted", theme=t),
                 ], spacing=2, width="fill"),
                 end,

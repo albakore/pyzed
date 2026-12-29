@@ -28,11 +28,14 @@ from .. import _core
 from ..i18n import t as _t
 from ..icons import icon as _icon
 from ..theme import Theme, alpha
-from .base import _theme, ghost_on_any, icon_button
+from .base import _theme, ghost_on_any, icon_button, selected_on, tooltip_text
 from .inputs import search_input
 
 #: Levels a console knows how to color, in the order its filter buttons show them.
 LEVELS = ("debug", "info", "event", "stdout", "stderr", "warning", "error")
+
+#: How many lines a console draws at most (the newest ones).
+SHOWN = 1000
 
 _LEVEL_STYLE = {
     "debug": ("bug", "text_muted"),
@@ -285,10 +288,11 @@ class LogSelection:
 def filtered(entries: Sequence[LogEntry], *, query: str = "", hidden: Collection[str] = (),
              source: Optional[str] = None) -> List[LogEntry]:
     """The entries a ``ui.console`` shows: not of a ``hidden`` level, from ``source`` (if given), with
-    ``query`` in their text."""
+    ``query`` in their text, their source or their detail."""
     needle = query.strip().lower()
     return [e for e in entries if e.level not in hidden and (source is None or e.source == source)
-            and (not needle or needle in e.text.lower() or needle in e.source.lower())]
+            and (not needle or needle in e.text.lower() or needle in e.source.lower()
+                 or needle in e.detail.lower())]
 
 
 def _looks_like_error(line: str) -> bool:
@@ -327,7 +331,7 @@ _consoles: Dict[str, _Rows] = {}
 def _row(e: LogEntry, picked: bool, t: Theme, font_size: float, show_source: bool, group: str, live: _Rows) -> Any:
     icon, color = _LEVEL_STYLE.get(e.level, ("dot", "text"))
     fg = t.color(color) if e.level in ("error", "warning", "stderr", "event") else t.text
-    bg = t.ghost_selected if picked else (
+    bg = selected_on(t, "surface") if picked else (
         alpha(t.error, 0.08) if e.level == "error" else (alpha(t.warning, 0.06) if e.level == "warning" else None))
     line = _core.row([
         _core.text(e.clock, size=font_size - 1, font="mono", color=t.text_placeholder, wrap=False),
@@ -416,13 +420,14 @@ def console(
             continue
         icon, color = _LEVEL_STYLE[level]
         on = level not in hidden
-        toggles.append(_core.button(
+        toggle = _core.button(
             _core.row([_icon(icon, size=12, color=t.color(color) if on else t.text_disabled),
                        _core.text(f"{counts[level]}", size=12, color=t.text if on else t.text_disabled)],
                       spacing=4, align="center"),
             (lambda lv=level: on_toggle_level(lv)) if on_toggle_level else None,
             padding=(2, 6), bg=chosen if on else "transparent", hover_bg=chosen if on else hover,
-            radius=t.radius_sm, focus_color=t.border_focused))
+            radius=t.radius_sm, focus_color=t.border_focused)
+        toggles.append(tooltip_text(toggle, _t(f"pyzed.console.levels.{level}"), theme=t))
     picker = None
     if sources:
         every = _t("pyzed.console.all_sources")
@@ -445,7 +450,7 @@ def console(
     ], spacing=4, align="center")
     bar = _core.container(tools, padding=(4, 8), width="fill", clip=True)
 
-    visible = shown[-1000:]  # drawing tens of thousands of rows would be slow; the newest matter
+    visible = shown[-SHOWN:]  # drawing tens of thousands of rows would be slow; the newest matter
     group = f"console:{id or 'log'}"  # one drag selects text across lines, like a terminal
     # Rows are cached by console ``id``: only new or changed lines are built again. Their handlers read
     # the current callbacks and order from ``live``, so a cached row never calls an old one.
@@ -467,6 +472,9 @@ def console(
         cache[e.id] = (key, row)
         rows.append(row)
     live.rows = cache
+    if len(shown) > len(visible):
+        older = _t("pyzed.console.older", count=len(shown) - len(visible))
+        rows.insert(0, _core.container(_core.text(older, size=12, color=t.text_muted), padding=(4, 10)))
     if not rows:
         message = empty or _t("pyzed.console.empty")
         rows.append(_core.container(_core.text(message if not entries else _t("pyzed.console.no_match"),

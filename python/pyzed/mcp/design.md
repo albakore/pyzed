@@ -96,7 +96,9 @@ Pyzed ships IBM Plex Sans (UI) and IBM Plex Mono (code). The type scale of `ui.l
 - Use the named sizes, not arbitrary pixels: a screen with 13, 14, 15 and 17 px text looks unplanned.
 - **Sentence case** everywhere ("Save changes", not "Save Changes" or "SAVE CHANGES"). Uppercase only for
   tiny overlines, with letter spacing, and rarely.
-- Line length 45–90 characters; long text wraps (`wrap=True`) inside a width-limited box.
+- Line length 45–90 characters; long text wraps (`wrap=True`) inside a width-limited box. Names, paths and
+  titles that come from data stay in one line with `ellipsis=True` (`pz.text`, `ui.label`): they end in "…" and
+  never push the button or the icon after them out of the row.
 - **Numbers**: right-align numeric columns, use the same decimals in a column, put the unit in the header
   (`"Size (MB)"`), and use `mono=True` for ids, hashes, paths and code.
 - Never use text smaller than 11 px, nor `text_placeholder`/`text_disabled` for information (they are too
@@ -181,7 +183,7 @@ selected and invalid. `pz.ui` draws them; for your own styled boxes use
 | Ideal | The content | Lists, tables, cards |
 
 Also design: the first run (no data, no settings yet), a search with no results ("No results for "x"", with a
-Clear button), offline / permission denied, and very long or missing values (truncate, show "—").
+Clear button), offline / permission denied, and very long or missing values (`ellipsis=True`, show "—").
 
 ## 8. Feedback and response times
 

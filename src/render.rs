@@ -784,78 +784,152 @@ fn build_text_input<'a>(
     t.into()
 }
 
+fn build_text<'a>(t: &crate::widget::TextProps, ctx: Ctx<'a>) -> Element<'a, Message> {
+    let font = ctx.text.font(t.font, &ctx.text_defaults);
+    let size = ctx.text.size(t.size, t.font, &ctx.text_defaults);
+    let color = ctx.text.color.or(t.color).or(ctx.text_defaults.color);
+    let line_height = ctx
+        .text
+        .line_height
+        .or(t.line_height)
+        .or(ctx.text_defaults.line_height);
+    if let Some(name) = &t.selectable {
+        return selectable_text(t, name, font, size, color, line_height);
+    }
+    let (content, align_x) = if ctx.rtl {
+        // Lines start on the right; arrows and chevrons point the other way.
+        let icons = iced::font::Family::Name(ICONS);
+        let content = if t.font.or(font).is_some_and(|f| f.family == icons) {
+            t.content
+                .chars()
+                .map(crate::direction::mirrored_icon)
+                .collect()
+        } else {
+            crate::direction::rtl_text(&t.content).into_owned()
+        };
+        let align = flip_x(true, t.align_x.unwrap_or(Horizontal::Left));
+        (content, Some(align))
+    } else {
+        (t.content.clone(), t.align_x)
+    };
+    let (align_y, width, height, wrap) = (t.align_y, t.width, t.height, t.wrap);
+    if t.ellipsis {
+        return crate::ellipsis::Ellipsis {
+            content,
+            format: iced::advanced::widget::text::Format {
+                width: width.unwrap_or(Length::Shrink),
+                height: height.unwrap_or(Length::Shrink),
+                size: size.map(iced::Pixels),
+                font,
+                line_height: line_height.map_or_else(LineHeight::default, LineHeight::Relative),
+                align_x: align_x.map_or(iced::advanced::text::Alignment::Default, Into::into),
+                align_y: align_y.unwrap_or(iced::alignment::Vertical::Top),
+                ..Default::default()
+            },
+            color,
+        }
+        .into();
+    }
+    let make = move |size: Option<f32>| {
+        let mut w = text(content.clone());
+        if let Some(size) = size {
+            w = w.size(size);
+        }
+        if let Some(color) = color {
+            w = w.style(move |_| text::Style {
+                color: Some(crate::animation::fade(color)),
+            });
+        }
+        if let Some(font) = font {
+            w = w.font(font);
+        }
+        if let Some(lh) = line_height {
+            w = w.line_height(LineHeight::Relative(lh));
+        }
+        if let Some(a) = align_x {
+            w = w.align_x(a);
+        }
+        if let Some(a) = align_y {
+            w = w.align_y(a);
+        }
+        if let Some(width) = width {
+            w = w.width(width);
+        }
+        if let Some(height) = height {
+            w = w.height(height);
+        }
+        if !wrap {
+            w = w.wrapping(Wrapping::None);
+        }
+        w
+    };
+    if ctx.font_slot {
+        crate::animation::SizedText::new(size, make).into()
+    } else {
+        make(size).into()
+    }
+}
+
+/// Whether a row can leave `node` less than it takes: a text that ends in "…", or a button, a box or a
+/// row without a width of its own around one.
+fn gives_way(node: &Py<Widget>) -> bool {
+    match &node.get().kind {
+        Kind::Text(t) => t.ellipsis && t.selectable.is_none() && t.width.is_none(),
+        Kind::Button { child, layout, .. } | Kind::Container { child, layout, .. } => {
+            layout.width.is_none() && gives_way(child)
+        }
+        Kind::Row {
+            children,
+            layout,
+            wrap: None,
+            ..
+        } => layout.width.is_none() && children.iter().any(gives_way),
+        Kind::Tooltip { child, .. } => gives_way(child),
+        _ => false,
+    }
+}
+
+/// The children of a row, and what each does when there is not enough room if one of them gives way.
+fn build_row<'a>(
+    py: Python<'_>,
+    children: &[Py<Widget>],
+    wraps: bool,
+    ctx: Ctx<'a>,
+) -> (
+    Vec<Element<'a, Message>>,
+    Option<Vec<crate::ellipsis::Child>>,
+) {
+    use crate::ellipsis::{Cap, Capped, Child};
+
+    if wraps || children.len() < 2 || !children.iter().any(gives_way) {
+        return (children.iter().map(|c| build(py, c, ctx)).collect(), None);
+    }
+    let mut roles = Vec::with_capacity(children.len());
+    let elements = children
+        .iter()
+        .map(|child| {
+            let element = build(py, child, ctx);
+            if element.as_widget().size().width.fill_factor() != 0 {
+                roles.push(Child::Fills);
+                element
+            } else if gives_way(child) {
+                let cap = std::rc::Rc::new(Cap::default());
+                roles.push(Child::Gives(cap.clone()));
+                Capped::new(element, cap).into()
+            } else {
+                roles.push(Child::Keeps);
+                element
+            }
+        })
+        .collect();
+    (elements, Some(roles))
+}
+
 pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element<'a, Message> {
     let node = node_ref.bind(py).get();
 
     match &node.kind {
-        Kind::Text(t) => {
-            let font = ctx.text.font(t.font, &ctx.text_defaults);
-            let size = ctx.text.size(t.size, t.font, &ctx.text_defaults);
-            let color = ctx.text.color.or(t.color).or(ctx.text_defaults.color);
-            let line_height = ctx
-                .text
-                .line_height
-                .or(t.line_height)
-                .or(ctx.text_defaults.line_height);
-            if let Some(name) = &t.selectable {
-                return selectable_text(t, name, font, size, color, line_height);
-            }
-            let (content, align_x) = if ctx.rtl {
-                // Lines start on the right; arrows and chevrons point the other way.
-                let icons = iced::font::Family::Name(ICONS);
-                let content = if t.font.or(font).is_some_and(|f| f.family == icons) {
-                    t.content
-                        .chars()
-                        .map(crate::direction::mirrored_icon)
-                        .collect()
-                } else {
-                    crate::direction::rtl_text(&t.content).into_owned()
-                };
-                let align = flip_x(true, t.align_x.unwrap_or(Horizontal::Left));
-                (content, Some(align))
-            } else {
-                (t.content.clone(), t.align_x)
-            };
-            let (align_y, width, height, wrap) = (t.align_y, t.width, t.height, t.wrap);
-            let make = move |size: Option<f32>| {
-                let mut w = text(content.clone());
-                if let Some(size) = size {
-                    w = w.size(size);
-                }
-                if let Some(color) = color {
-                    w = w.style(move |_| text::Style {
-                        color: Some(crate::animation::fade(color)),
-                    });
-                }
-                if let Some(font) = font {
-                    w = w.font(font);
-                }
-                if let Some(lh) = line_height {
-                    w = w.line_height(LineHeight::Relative(lh));
-                }
-                if let Some(a) = align_x {
-                    w = w.align_x(a);
-                }
-                if let Some(a) = align_y {
-                    w = w.align_y(a);
-                }
-                if let Some(width) = width {
-                    w = w.width(width);
-                }
-                if let Some(height) = height {
-                    w = w.height(height);
-                }
-                if !wrap {
-                    w = w.wrapping(Wrapping::None);
-                }
-                w
-            };
-            if ctx.font_slot {
-                crate::animation::SizedText::new(size, make).into()
-            } else {
-                make(size).into()
-            }
-        }
+        Kind::Text(t) => build_text(t, ctx),
         Kind::Column {
             children,
             spacing,
@@ -891,9 +965,8 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             clip,
             wrap,
         } => {
-            let mut r = row(children.iter().map(|c| build(py, c, ctx)))
-                .spacing(*spacing)
-                .clip(*clip);
+            let (elements, roles) = build_row(py, children, wrap.is_some(), ctx);
+            let mut r = row(elements).spacing(*spacing).clip(*clip);
             if let Some(w) = layout.width {
                 r = r.width(w);
             }
@@ -906,9 +979,13 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             if let Some(a) = align {
                 r = r.align_y(*a);
             }
-            match wrap {
-                Some(line_spacing) => r.wrap().vertical_spacing(*line_spacing).into(),
-                None => r.into(),
+            match (wrap, roles) {
+                (Some(line_spacing), _) => r.wrap().vertical_spacing(*line_spacing).into(),
+                (None, Some(roles)) => {
+                    let padding = layout.padding.map_or(0.0, |p| p.x());
+                    crate::ellipsis::GiveWay::new(r, roles, *spacing, padding).into()
+                }
+                (None, None) => r.into(),
             }
         }
         Kind::Container { .. } | Kind::Button { .. } => build_box(py, node_ref, ctx, None),

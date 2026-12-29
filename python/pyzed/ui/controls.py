@@ -396,7 +396,7 @@ def _chip(t: Theme, content: Any, on_press: Any, on_remove: Any, selected: bool,
     color = t.text_disabled if disabled else (t.text if selected else t.text_muted)
     parts = [
         _icon(icon, size=12, color=color) if icon else None,
-        _core.text(content, size=12, color=color, wrap=False),
+        _core.text(content, size=12, color=color, ellipsis=True),
         _core.button(
             _icon("x", size=11),
             on_remove,
@@ -517,7 +517,7 @@ def accordion(
                 [
                     _icon("chevron-down" if shown else "chevron-right", size=14, color=t.icon_muted),
                     _icon(icon_name, size=14, color=t.icon_muted) if icon_name else None,
-                    label(section.title, size="sm", weight="semibold", wrap=False, theme=t),
+                    label(section.title, size="sm", weight="semibold", ellipsis=True, theme=t),
                     _core.space(width="fill"),
                 ],
                 spacing=8,

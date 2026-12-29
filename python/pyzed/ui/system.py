@@ -342,7 +342,7 @@ class DropZone(Component):
         if self.show_files and self.files:
             parts.append(_core.column([
                 _core.row([_icon("file", size=12, color=t.icon_muted),
-                           _core.text(Path(str(p)).name, size=12, color=t.text, wrap=False, width="fill"),
+                           _core.text(Path(str(p)).name, size=12, color=t.text, ellipsis=True, width="fill"),
                            _core.button(_icon("x", size=11), lambda p=p: self.remove(p), padding=3, bg="transparent",
                                         color=t.icon_muted, hover_color=t.icon, hover_bg=t.element_active, radius=999,
                                         focus_color=t.border_focused)],

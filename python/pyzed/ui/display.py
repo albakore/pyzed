@@ -12,6 +12,7 @@ from .. import draw
 from ..icons import icon as _icon
 from ..theme import Theme, alpha, mix
 from .base import _theme, avatar, hover_on, icon_button, ink, kbd, label, on_color, selected_on
+from .strings import text as _string
 
 _CALLOUT_ICONS = {"info": "info", "success": "circle-check", "warning": "triangle-alert", "error": "circle-x",
                   "hint": "lightbulb", "accent": "info"}
@@ -48,7 +49,7 @@ def callout(
     )
     close = None
     if on_dismiss is not None:
-        close = icon_button("x", on_dismiss, size="sm", theme=t)
+        close = icon_button("x", on_dismiss, size="sm", tooltip=_string("close"), theme=t)
     return _core.container(
         _core.row(
             [_icon(icon or _CALLOUT_ICONS.get(tint, "info"), size=16, color=base), text, *actions, close],
@@ -353,14 +354,14 @@ def table(
 
     def cell(content: Any, col: Column, color: str, weight=None):
         widget = content if isinstance(content, _core.Widget) else _core.text(
-            "" if content is None else content, size=13, color=color, weight=weight, wrap=False)
+            "" if content is None else content, size=13, color=color, weight=weight, ellipsis=True)
         return _core.container(widget, width=col.width, align_x=col.align, padding=(0, 10), clip=True)
 
     header_cells = []
     for col in cols:
         current = col is sorted_col
         arrow = _icon("arrow-down" if descending else "arrow-up", size=12) if current else None
-        title = _core.row([_core.text(col.title, size=12, weight="semibold", wrap=False), arrow],
+        title = _core.row([_core.text(col.title, size=12, weight="semibold", ellipsis=True), arrow],
                           spacing=4, align="center")
         color = t.text if current else t.text_muted
         if on_sort is not None and col.sortable:
@@ -700,7 +701,7 @@ def line_chart(
         return chart
     keys = _core.row([
         _core.row([_core.container(None, width=10, height=3, radius=2, bg=t.color(palette[n % len(palette)])),
-                   label(name, size="sm", color="text_muted", wrap=False, theme=t)], spacing=5, align="center")
+                   label(name, size="sm", color="text_muted", ellipsis=True, theme=t)], spacing=5, align="center")
         for n, name in enumerate(names[:len(lines)])
     ], spacing=14, wrap=True, padding=(0, 0, 0, left))
     return _core.column([chart, keys], spacing=6)
@@ -875,7 +876,7 @@ def timeline(
             None if last else _core.container(None, width=2, height="fill", bg=t.border_variant, radius=1),
         ], spacing=2 if dense else 4, align="center", width=dot_size, height="fill")
         text = _core.column([
-            _core.row([label(item.title, weight="medium", wrap=False, theme=t), _core.space(width="fill"),
+            _core.row([label(item.title, weight="medium", ellipsis=True, theme=t), _core.space(width="fill"),
                        label(item.time, size="sm", color="text_muted", wrap=False, theme=t)
                        if item.time else None], spacing=8, align="center", width="fill"),
             label(item.description, size="sm", color="text_muted", theme=t) if item.description else None,
@@ -915,7 +916,7 @@ def description_list(
         else:
             shown = label("—" if value is None else str(value), mono=mono_values, theme=t,
                           selectable="description_list" if selectable else False)
-        title = label(name, size="sm", color="text_muted", wrap=False, theme=t)
+        title = label(name, size="sm", color="text_muted", theme=t)
         if vertical:
             row = _core.column([title, shown], spacing=2, width="fill")
         else:
@@ -972,7 +973,7 @@ def stat(title: str, value: Any, *, delta: Optional[float] = None, trend: Option
     body = _core.column(
         [
             heading,
-            _core.row([_core.text(value, size=24, weight="semibold", color=t.text, wrap=False), change],
+            _core.row([_core.text(value, size=24, weight="semibold", color=t.text, ellipsis=True), change],
                       spacing=8, align="end"),
             sparkline(trend, width=160, height=28, theme=t) if trend else None,
         ],

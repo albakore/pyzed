@@ -188,3 +188,91 @@ def test_a_layer_covers_the_page_only_inside_its_area():
 
     at = _pixels(view, ("advance", 0.5), ("snap",))
     assert at(0, 175, 35) == (255, 0, 0) and at(0, 10, 10) == (0, 255, 0) and at(0, 195, 65) == (0, 0, 255)
+
+
+def test_the_file_dialog_filters_follow_the_language():
+    from pyzed import i18n
+    from pyzed.ui.inputs import _named
+
+    before = i18n.language()
+    try:
+        i18n.set_language("es")
+        assert _named("image")[0][0] == "Imágenes"
+        assert _named(None) is None
+    finally:
+        i18n.set_language(before)
+
+
+# --- Texts that do not fit ------------------------------------------------------------------------
+
+LONG = "A very long text that does not fit in the space it is given at all"
+
+
+def _ink(at, xs, y=10, background=(0, 0, 0)):
+    """The columns among ``xs`` painted at the height ``y``."""
+    return [x for x in xs if max(abs(a - b) for a, b in zip(at(0, x, y), background)) > 24]
+
+
+def _line(*children, width=120):
+    return lambda: pz.container(pz.container(pz.row(list(children)), width=width), width="fill", height="fill",
+                                bg="#000000")
+
+
+def test_a_text_that_does_not_fit_gives_way_to_what_follows_it():
+    text = pz.text(LONG, ellipsis=True, color="#ffffff", size=14)
+    at = _pixels(_line(text, _box("#ff0000", width=20, height=20)), ("snap",))
+    red = [x for x in range(200) if at(0, x, 10) == (255, 0, 0)]
+    assert len(red) >= 18 and 80 <= red[0] <= 100
+    assert not _ink(at, range(121, 200))
+    short = _pixels(_line(pz.text("Hi", ellipsis=True, size=14), _box("#ff0000", width=20, height=20)), ("snap",))
+    assert short(0, 30, 10) == (255, 0, 0) and short(0, 60, 10) == (0, 0, 0)
+
+
+def test_the_texts_of_buttons_and_boxes_give_way_too():
+    button = pz.button(pz.text(LONG, ellipsis=True), print, bg="#00ff00")
+    at = _pixels(_line(button, _box("#ff0000", width=20, height=20), pz.space(width="fill")), ("snap",))
+    row = [at(0, x, 2) for x in range(200)]
+    assert row.count((255, 0, 0)) >= 18 and 60 < row.count((0, 255, 0)) <= 100
+
+
+def test_long_texts_share_the_row_and_short_ones_stay_whole():
+    def part(text, color):
+        return pz.container(pz.text(text, ellipsis=True, size=14), bg=color, height=20)
+
+    at = _pixels(_line(part(LONG, "#ff0000"), part("Hi", "#00ff00"), part(LONG, "#0000ff"), width=180), ("snap",))
+    row = [at(0, x, 1) for x in range(200)]
+    red, green, blue = row.count((255, 0, 0)), row.count((0, 255, 0)), row.count((0, 0, 255))
+    assert abs(red - blue) <= 12 and red > 60 and 8 < green < 20
+
+
+NARROW = {
+    "badge": lambda: ui.badge(LONG),
+    "breadcrumbs": lambda: ui.breadcrumbs(["Home", LONG, "Last"], on_press=print),
+    "button": lambda: ui.button(LONG, print, icon="save"),
+    "chip": lambda: ui.chip(LONG, on_remove=print),
+    "accordion": lambda: ui.accordion([ui.AccordionSection("a", LONG, pz.text("x"))]),
+    "description list": lambda: ui.description_list([(LONG, LONG)], label_width=80),
+    "list header": lambda: ui.list_header(LONG, end=ui.badge("3")),
+    "list item": lambda: ui.list_item(LONG, print, description=LONG, end=ui.badge("3")),
+    "panel header": lambda: ui.panel_header(LONG, [ui.icon_button("x", print)]),
+    "select": lambda: ui.select([LONG, "b"], LONG, print),
+    "segmented": lambda: ui.segmented(["One option", "Another option", "A third one"], "One option", print),
+    "split button": lambda: ui.split_button(LONG, print, print),
+    "stat": lambda: ui.stat(LONG, "1,234,567,890,123.00", delta=12.3),
+    "status item": lambda: ui.status_item(LONG, icon="git-branch"),
+    "tag input": lambda: ui.tag_input([LONG], print),
+    "timeline": lambda: ui.timeline([ui.TimelineItem(LONG, time="10:30", description=LONG)]),
+    "tree": lambda: ui.tree([ui.TreeNode(LONG, [ui.TreeNode(LONG)], id="a")], expanded={"a"}),
+}
+
+
+@pytest.mark.parametrize("name", NARROW)
+def test_long_texts_never_stick_out_of_their_component(name):
+    with pz.themes.PYZED_DARK as t:
+        def view():
+            return pz.container(pz.container(NARROW[name](), width=200), width="fill", height="fill", bg=t.surface)
+
+        at = _pixels(view, ("snap",), size=(320, 120))
+        background = tuple(int(t.surface[i:i + 2], 16) for i in (1, 3, 5))
+        for y in range(4, 80, 3):
+            assert not _ink(at, range(203, 320), y, background), y

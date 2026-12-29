@@ -125,6 +125,12 @@ PATH_FILTERS = {
 }
 
 
+def _named(kind: Optional[str]) -> Optional[Sequence[Tuple[str, Sequence[str]]]]:
+    """The filters of ``kind``, with their names in the app's language."""
+    filters = PATH_FILTERS.get(kind or "")
+    return filters and [(_string(name.lower()), extensions) for name, extensions in filters]
+
+
 def path_input(
     value: Any,
     on_change: Any = None,
@@ -158,7 +164,7 @@ def path_input(
     text = "" if value is None else str(value)
     handler = None if disabled else on_change
     browse = None if handler is None else (lambda: browse_path(
-        handler, folder=folder, save=save, filters=filters if filters is not None else PATH_FILTERS.get(kind or ""),
+        handler, folder=folder, save=save, filters=filters if filters is not None else _named(kind),
         directory=directory or _start_folder(text, relative_to), relative_to=relative_to, title=title,
         file_name=text.replace("\\", "/").rsplit("/", 1)[-1] if save else None))
     choose = _string("choose_folder" if folder else "choose_file")
@@ -577,7 +583,7 @@ def segmented(
         color = "text_disabled" if off else ("text" if is_selected else "text_muted")
         content = _core.row([
             _icon(icon_name, size=13, color=t.color(color)) if icon_name else None,
-            label(text, size=text_size, color=color, wrap=False, theme=t) if text else None,
+            label(text, size=text_size, color=color, ellipsis=True, theme=t) if text else None,
         ], spacing=5, align="center")
         buttons.append(
             _core.button(

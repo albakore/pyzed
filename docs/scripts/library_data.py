@@ -4733,6 +4733,22 @@ VARIANTS = {
             ('italic=True', 'ui.label("Italic", italic=True, size="lg")'),
             ('mono=True', 'ui.label("def mono(): ...", mono=True)'),
         ]),
+        V(T("Long texts", "Textos largos"), [
+            ('wrap=True', """pz.container(
+    ui.label("Quarterly report for the northern region.pdf"),
+    width=220,
+)"""),
+            ('ellipsis=True', """pz.container(
+    pz.row([
+        ui.label("Quarterly report for the northern region.pdf", ellipsis=True),
+        ui.badge("PDF"),
+    ], spacing=8, align="center"),
+    width=220,
+)"""),
+        ], T("A text wraps when it does not fit. With `ellipsis=True` it stays in one line and ends in “…”, and "
+             "what follows it in the row keeps its size.",
+             "Un texto salta de línea cuando no cabe. Con `ellipsis=True` se queda en una línea y termina en «…», y "
+             "lo que va detrás en la fila conserva su tamaño.")),
     ],
     "heading": [
         V(T("Level", "Nivel"), [

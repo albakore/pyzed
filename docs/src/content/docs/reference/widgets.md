@@ -858,6 +858,7 @@ text(
     width=None,
     height=None,
     wrap=True,
+    ellipsis=False,
     selectable=None,
     selection_color=None,
 )
@@ -879,6 +880,7 @@ A piece of text.
 | `width` | Width: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
 | `height` | Height: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
 | `wrap` | Line wrapping. With `False` the text doesn't wrap. |
+| `ellipsis` | `True` keeps the text in one line and ends it in `…` where it doesn't fit. In a row it gives way to the other children, so the icons and buttons after it keep their size. |
 | `selectable` | `True` lets the mouse select the text (drag, double-click a word, triple-click a block) and Ctrl+C copy it. A string names a selection group: the texts and Markdown of one group form a single selection, in the order they are drawn (the lines of a log, the messages of a chat). |
 | `selection_color` | Color behind the selected text. |
 

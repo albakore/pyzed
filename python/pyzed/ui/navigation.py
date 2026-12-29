@@ -12,6 +12,10 @@ from ..theme import Theme, alpha, mix
 from .base import _theme, ghost_on_any, hover_on, icon_button, indicator, ink, on_color
 
 
+#: The widest a tab's name gets before it ends in "…": wider, one tab would hide its own close button.
+TAB_LABEL = 240
+
+
 @dataclass
 class Tab:
     id: str
@@ -76,7 +80,8 @@ def tab(
                   color=t.color(item.icon_color) if item.icon_color else t.icon_muted)
             if item.icon or item.pinned else None,
             None if item.pinned and item.icon else
-            _core.text(item.label, size=13.5, color=text_color, italic=item.preview, wrap=False),
+            _core.container(_core.text(item.label, size=13.5, color=text_color, italic=item.preview, ellipsis=True),
+                            max_width=TAB_LABEL),
             None if item.pinned else end,
         ],
         spacing=6,
@@ -283,7 +288,7 @@ def breadcrumbs(
         is_last = i == len(parts) - 1
         content = _core.row(
             [_icon(icon_name, size=13, color=t.icon_muted) if icon_name else None,
-             _core.text(text, size=13, color=t.text if is_last else t.text_muted, wrap=False)],
+             _core.text(text, size=13, color=t.text if is_last else t.text_muted, ellipsis=True)],
             spacing=4,
             align="center",
         )
@@ -362,7 +367,7 @@ def stepper(
                               bg=color if done or wrong else (alpha(accent, 0.14) if active else t.element),
                               border_color=color if done or active or wrong else t.border, border_width=1.5)
         words = _core.column([
-            _core.text(title, size=13, wrap=False, weight="medium" if active else None,
+            _core.text(title, size=13, ellipsis=True, weight="medium" if active else None,
                        color=ink(t, "error") if wrong else (t.text if done or active else t.text_muted)),
             _core.text(description, size=12, color=t.text_muted) if description and vertical else None,
         ], spacing=1)
