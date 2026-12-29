@@ -71,6 +71,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from .project import Project, Result, _uv, execute, iter_python_files, linux_path, module_name
+from . import _platform
 from . import rendering as _rendering
 
 PYINSTALLER = "pyinstaller>=6.10"
@@ -875,7 +876,7 @@ def finish(plan: Plan) -> List[str]:
         if archive.exists():
             archive.unlink()
         base = str(archive)[: -len("." + opts.archive)] if opts.archive else str(archive)
-        if opts.archive == "zip" and target.os == "macos" and shutil.which("ditto"):
+        if opts.archive == "zip" and target.os == "macos" and _platform.program("ditto"):
             # keeps the bundle's symlinks and signature, which a plain zip would break
             execute(["ditto", "-c", "-k", "--keepParent", str(plan.output), str(archive)])
         else:
@@ -967,7 +968,8 @@ def build_android(project: Project, opts: Optional[BuildOptions] = None, abis: O
     try:
         signing = (android.Signing.release(project.root / settings.keystore, settings.key_alias)
                    if settings.keystore else None)
-        app = android.project_app(project, project.root / "build" / "pyzed" / "android" / "app")
+        app = android.project_app(project, project.root / "build" / "pyzed" / "android" / "app",
+                                  include=opts.include, report=report)
         android.package(app, out, name=app_name(project, opts),
                         package=android.package_name(settings.package or app_identifier(project, opts)),
                         version=app_version(project, opts), code=settings.version_code, icon=icon,

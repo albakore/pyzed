@@ -27,6 +27,9 @@ CSV and TSV fields are read as if typed: numbers, percentages, currencies and da
 values, and quoted fields can contain delimiters and line breaks. The sheet is named after
 the file.
 
+Files from other people are safe to open: macros are not run, links to other workbooks are not followed, and a file that
+unpacks into far more than it weighs (a *zip bomb*) raises an error instead of filling the memory.
+
 ## Saving
 
 ```python

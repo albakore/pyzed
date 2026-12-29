@@ -44,6 +44,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from .. import _http
 from .providers import ACPAgentConfig
 
 REGISTRY_URL = "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json"
@@ -148,12 +149,19 @@ def _distribution(raw: Any) -> Dict[str, Any]:
             if not (isinstance(target, str) and isinstance(entry, dict)):
                 continue
             archive, cmd = _text(entry.get("archive")), _text(entry.get("cmd"))
-            if archive.startswith(("https://", "http://")) and cmd and _relative_cmd(cmd) is not None:
+            if _safe_download(archive) and cmd and _relative_cmd(cmd) is not None:
                 targets[target] = {"archive": archive, "cmd": cmd, "args": _strings(entry.get("args")),
                                    "env": _env(entry.get("env")), "sha256": _text(entry.get("sha256")).lower()}
         if targets:
             out["binary"] = targets
     return out
+
+
+def _safe_download(url: str) -> bool:
+    """Whether a program can come from ``url``: over https, or from this computer. Nobody on the network can swap
+    what arrives; its SHA-256 comes in the same registry and is not always there."""
+    parts = urllib.parse.urlsplit(url)
+    return _http.is_web(url) and (parts.scheme == "https" or parts.hostname in ("127.0.0.1", "::1", "localhost"))
 
 
 def _entry(agent: RegistryAgent) -> Optional[Dict[str, Any]]:
@@ -225,7 +233,7 @@ def _write_atomic(path: Path, data: bytes) -> None:
 
 def _open(url: str, timeout: float) -> Any:
     request = urllib.request.Request(url, headers={"User-Agent": "pyzed", "Accept": "*/*"})
-    return urllib.request.urlopen(request, timeout=timeout)
+    return _http.urlopen(request, timeout=timeout)
 
 
 def fetch(*, url: str = REGISTRY_URL, cache: Optional[Path] = None, max_age: float = 3600.0,
@@ -381,6 +389,8 @@ def _download(url: str, dest: Path, report: ProgressCallback, name: str, timeout
     report(f"Downloading {name}…")
     try:
         with _open(url, timeout) as response, dest.open("wb") as out:
+            if not _safe_download(response.geturl()):
+                raise OSError(f"the server redirected to {response.geturl()}, which is not https")
             total = int(response.headers.get("Content-Length") or 0)
             done, shown = 0, -1
             while True:

@@ -79,7 +79,7 @@ _SYSTEM32 = "/mnt/c/Windows/System32"
 
 def windows_command(name: str) -> Optional[str]:
     """The path of a Windows program (``"rundll32.exe"``...) as seen from WSL, or ``None``."""
-    found = shutil.which(name)
+    found = program(name)
     if found:
         return found
     for folder in (_SYSTEM32, _SYSTEM32 + "/WindowsPowerShell/v1.0"):
@@ -95,7 +95,7 @@ def windows_open_commands(url: str) -> List[List[str]]:
     rundll = windows_command("rundll32.exe")
     if rundll:  # the URL goes as one argument: no shell parses its & or %
         commands.append([rundll, "url.dll,FileProtocolHandler", url])
-    wslview = shutil.which("wslview")
+    wslview = program("wslview")
     if wslview:
         commands.append([wslview, url])
     powershell = windows_command("powershell.exe")
@@ -111,10 +111,20 @@ def browser_env() -> Dict[str, str]:
     browser), so they open Windows' default browser too; empty elsewhere or when ``BROWSER`` is set."""
     if not is_wsl() or os.environ.get("BROWSER"):
         return {}
-    if shutil.which("wslview"):
+    if program("wslview"):
         return {"BROWSER": "wslview"}
     rundll = windows_command("rundll32.exe")
     return {"BROWSER": f"{shlex.quote(rundll)} url.dll,FileProtocolHandler %s"} if rundll else {}
+
+
+def open_link(url: str) -> bool:
+    """Opens a link of some content (release notes, a document, an answer of a server) in the web browser: only
+    http, https and mailto ones. With any other, ``webbrowser`` hands the system a file or a program to open."""
+    from . import _http
+
+    if not _http.is_web(url) and not re.match(r"mailto:[^\s]+$", url, re.IGNORECASE):
+        return False
+    return webbrowser.open(url)
 
 
 class WindowsBrowser(webbrowser.BaseBrowser):
@@ -152,7 +162,7 @@ def desktop_notification_command(title: str, body: str) -> Optional[List[str]]:
         return ["osascript", "-e", f"display notification {quote(body)} with title {quote(title)}"]
     if sys.platform == "win32":
         return ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", _WINDOWS_TOAST]
-    found = shutil.which("notify-send")
+    found = program("notify-send")
     if found:
         return [found, "--app-name=Pyzed", title, body]
     shell = windows_command("powershell.exe") if is_wsl() else None
@@ -435,6 +445,37 @@ def _windows_started(pid: int) -> Optional[int]:
         kernel32.CloseHandle(handle)
 
 
+def program(name: str, path: Optional[str] = None) -> Optional[str]:
+    """``shutil.which``, but never a file of the current folder: Windows looks there before the ``PATH``, so a
+    ``git.exe`` left in the folder of a project would run in place of the real one. Folders of the ``PATH`` that
+    are relative to the current one (``.``, an empty entry) are skipped for the same reason."""
+    found = shutil.which(name) if path is None else shutil.which(name, path=path)
+    if found is None or os.path.isabs(found):
+        return found
+    suffixes = [""]
+    if os.name == "nt":
+        known = [e for e in os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").lower().split(";") if e]
+        if not name.lower().endswith(tuple(known)):
+            suffixes = known
+    for folder in (os.environ.get("PATH", "") if path is None else path).split(os.pathsep):
+        if os.path.isabs(folder):
+            for suffix in suffixes:
+                file = os.path.join(folder, name + suffix)
+                if os.path.isfile(file) and os.access(file, os.X_OK):
+                    return file
+    return None
+
+
 def which(name: str) -> Optional[str]:
-    """``shutil.which``, also looking in the user's shell ``PATH`` and the usual tool folders."""
-    return shutil.which(name) or shutil.which(name, path=user_path())
+    """``program``, also looking in the user's shell ``PATH`` and the usual tool folders."""
+    return program(name) or program(name, user_path())
+
+
+#: The variable that makes Windows look for programs in the ``PATH`` only, not in the current folder first.
+NO_CURRENT_FOLDER = "NoDefaultCurrentDirectoryInExePath"
+
+
+def ignore_current_folder() -> None:
+    """On Windows, a program started by name (``powershell``, ``cmd``...) is never one of the current folder."""
+    if os.name == "nt":
+        os.environ.setdefault(NO_CURRENT_FOLDER, "1")

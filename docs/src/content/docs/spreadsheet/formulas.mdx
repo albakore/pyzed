@@ -105,6 +105,10 @@ book["F1"] = "=UNIQUE(Sales!B2:B9)"                # each region once
 Errors travel: a formula that uses a cell with an error shows the same error. `IFERROR` and
 `IFNA` catch them: `=IFERROR(B2/C2, 0)`.
 
+A formula also has limits, so that one in a file you were sent cannot freeze the app: 100 levels of nested functions and
+parentheses and 4,096 operators (`#ERROR!`), texts of 50,000 characters (`#VALUE!`) and results of 4 million cells
+(`#NUM!`).
+
 ## Dates and times
 
 Dates are numbers of days, like in every spreadsheet, so you can subtract them (`=B2-A2` is

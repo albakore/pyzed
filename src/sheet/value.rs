@@ -155,7 +155,10 @@ impl Value {
     /// Sort order: numbers, then text (case-insensitive), booleans, errors and blanks last.
     pub fn sort_cmp(&self, other: &Value) -> Ordering {
         match (self, other) {
-            (Value::Number(a), Value::Number(b)) => a.partial_cmp(b).unwrap_or(Ordering::Equal),
+            // (NaN has a place too: sorting needs one order for all)
+            (Value::Number(a), Value::Number(b)) => {
+                a.partial_cmp(b).unwrap_or_else(|| a.total_cmp(b))
+            }
             (Value::Text(a), Value::Text(b)) => cmp_text(a, b),
             (Value::Bool(a), Value::Bool(b)) => a.cmp(b),
             _ => self.rank().cmp(&other.rank()),
@@ -364,9 +367,13 @@ pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
 
 /// 1970-01-01 as a serial number.
 const UNIX_EPOCH: i64 = 25569;
+/// Dates stop at this many years, months or days: `DATE(1E300,1,1)` must not overflow.
+const FAR_DATE: i64 = 1_000_000_000_000;
 
 /// The serial number of a date, normalising out-of-range months and days like `DATE` does.
 pub fn date_serial(year: i64, month: i64, day: i64) -> f64 {
+    let far = |n: i64| n.clamp(-FAR_DATE, FAR_DATE);
+    let (year, month, day) = (far(year), far(month), far(day));
     let total = year * 12 + (month - 1);
     let (y, m) = (total.div_euclid(12), total.rem_euclid(12) + 1);
     (days_from_civil(y, m as u32, 1) + UNIX_EPOCH + day - 1) as f64
@@ -374,7 +381,7 @@ pub fn date_serial(year: i64, month: i64, day: i64) -> f64 {
 
 /// `(year, month, day)` of a serial number.
 pub fn serial_date(serial: f64) -> (i64, u32, u32) {
-    civil_from_days(serial.floor() as i64 - UNIX_EPOCH)
+    civil_from_days((serial.floor() as i64).clamp(-FAR_DATE, FAR_DATE) - UNIX_EPOCH)
 }
 
 /// `(hour, minute, second)` of a serial number's fraction.
@@ -386,7 +393,7 @@ pub fn serial_time(serial: f64) -> (u32, u32, u32) {
 
 /// Weekday of a serial number, 0 = Sunday.
 pub fn weekday(serial: f64) -> u32 {
-    ((serial.floor() as i64 - 1).rem_euclid(7)) as u32
+    ((serial.floor() as i64).saturating_sub(1).rem_euclid(7)) as u32
 }
 
 pub fn days_in_month(year: i64, month: u32) -> u32 {

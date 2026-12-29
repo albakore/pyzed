@@ -379,7 +379,7 @@ class LogCenter:
         """Opens the folder with the log files in the file manager."""
         folder = logs_dir()
         folder.mkdir(parents=True, exist_ok=True)
-        self.d.open_url(folder.as_uri())
+        self.d.open_outside(folder)
 
     # -- the line menu of the Console and Logs panels ---------------------------------------
     def views(self) -> Dict[str, Any]:

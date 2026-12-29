@@ -14,7 +14,7 @@ from typing import Any, Dict, Mapping, Optional, Sequence, Tuple, Union
 from urllib.parse import urlsplit
 
 from ..services import Handler
-from ._base import Connection, bytes_of
+from ._base import MAX_SIZE, Connection, bytes_of
 
 __all__ = ["WebSocket", "WebSocketError"]
 
@@ -55,7 +55,8 @@ class WebSocket(Connection):
     ones as ``bytes``; with ``json=True`` text messages are parsed as JSON first (falling
     back to the text). ``headers`` go with the handshake (a token...), ``protocols`` names
     the subprotocols to offer. A ping goes every ``ping_interval`` milliseconds to keep the
-    connection open through routers::
+    connection open through routers. A message longer than ``max_size`` bytes (64 MB; 0: no
+    limit) ends the connection, so a server cannot fill the memory::
 
         socket = pz.WebSocket("ws://esp32.local/ws", json=True, on_message=self.reading)
         socket.connect()
@@ -73,7 +74,7 @@ class WebSocket(Connection):
 
     def __init__(self, url: str = "", *, headers: Union[str, Mapping[str, str], None] = None,
                  protocols: Union[str, Sequence[str], None] = None, json: bool = False, ping_interval: float = 20000,
-                 timeout: float = 10, insecure: bool = False, reconnect: float = 0,
+                 timeout: float = 10, insecure: bool = False, max_size: int = MAX_SIZE, reconnect: float = 0,
                  on_connected: Optional[Handler] = None, on_disconnected: Optional[Handler] = None,
                  on_failed: Optional[Handler] = None, on_message: Optional[Handler] = None) -> None:
         super().__init__(reconnect=reconnect, on_connected=on_connected, on_disconnected=on_disconnected,
@@ -86,13 +87,14 @@ class WebSocket(Connection):
         self.timeout = timeout
         #: With ``wss://``, accept any certificate (a device with a self-signed one).
         self.insecure = insecure
+        self.max_size = max_size
         #: The subprotocol the server chose (``""`` when none).
         self.protocol = ""
         #: The last message received.
         self.last: Any = None
         self._sock: Optional[socket.socket] = None
         self._send_lock = threading.Lock()
-        self._buffer = b""
+        self._buffer = bytearray()
 
     # -- the handshake -----------------------------------------------------------------------------------------
     def _open(self) -> None:
@@ -113,7 +115,7 @@ class WebSocket(Connection):
                 context.check_hostname = False
                 context.verify_mode = ssl.CERT_NONE
             sock = context.wrap_socket(sock, server_hostname=host)
-        self._sock, self._buffer = sock, b""
+        self._sock, self._buffer = sock, bytearray()
         key = base64.b64encode(os.urandom(16)).decode()
         path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
         lines = [f"GET {path} HTTP/1.1", f"Host: {parts.netloc.rsplit('@', 1)[-1]}", "Upgrade: websocket",
@@ -127,6 +129,8 @@ class WebSocket(Connection):
         if protocols:
             lines.append(f"Sec-WebSocket-Protocol: {', '.join(protocols)}")
         lines += [f"{k}: {v}" for k, v in _headers(self.headers).items()]
+        if any("\r" in line or "\n" in line for line in lines):
+            raise WebSocketError("a header cannot have a line break")
         sock.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
         while b"\r\n\r\n" not in self._buffer:
             chunk = sock.recv(4096)
@@ -177,8 +181,13 @@ class WebSocket(Connection):
             if not chunk:
                 raise WebSocketError("the server closed the connection")
             self._buffer += chunk
-        out, self._buffer = self._buffer[:size], self._buffer[size:]
+        out = bytes(self._buffer[:size])
+        del self._buffer[:size]
         return out
+
+    def _check_size(self, size: int) -> None:
+        if self.max_size and size > int(self.max_size):
+            raise WebSocketError(f"the server sent a message of more than {int(self.max_size)} bytes (max_size)")
 
     def _read_frame(self) -> Tuple[bool, int, bytes]:
         first, second = self._recv(2, idle=True)
@@ -187,14 +196,13 @@ class WebSocket(Connection):
             size = struct.unpack("!H", self._recv(2))[0]
         elif size == 127:
             size = struct.unpack("!Q", self._recv(8))[0]
-        key = self._recv(4) if second & 0x80 else b""
-        data = self._recv(size) if size else b""
-        if key:
-            data = bytes(b ^ key[i % 4] for i, b in enumerate(data))
-        return bool(first & 0x80), first & 0x0F, data
+        if second & 0x80:
+            raise WebSocketError("the server broke the protocol: only clients mask their messages")
+        self._check_size(size)
+        return bool(first & 0x80), first & 0x0F, self._recv(size) if size else b""
 
     def _serve(self) -> None:
-        pieces, kind, last_ping = [], TEXT, time.monotonic()
+        message, kind, last_ping = bytearray(), TEXT, time.monotonic()
         while not self._stop.is_set():
             try:
                 fin, opcode, data = self._read_frame()
@@ -218,11 +226,12 @@ class WebSocket(Connection):
                 return
             elif opcode in (TEXT, BINARY, CONT):
                 if opcode != CONT:
-                    pieces, kind = [], opcode
-                pieces.append(data)
+                    message, kind = bytearray(), opcode
+                self._check_size(len(message) + len(data))
+                message += data
                 if fin:
-                    self._message(kind, b"".join(pieces))
-                    pieces = []
+                    self._message(kind, bytes(message))
+                    message = bytearray()
 
     def _message(self, kind: int, data: bytes) -> None:
         value: Any = data

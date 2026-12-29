@@ -13,6 +13,212 @@ fn rgba(c: &calamine::Color) -> u32 {
     ((c.red as u32) << 24) | ((c.green as u32) << 16) | ((c.blue as u32) << 8) | 0xFF
 }
 
+/// The cells a file can have in all its sheets.
+const MAX_FILE_CELLS: usize = 50_000_000;
+/// The bytes an .xlsx or .ods file can take once unpacked, unless it is that big already packed.
+const MAX_UNPACKED: u64 = 256 << 20;
+/// How much smaller than its content a real file can be: the XML of a sheet packs 10 or 20 times.
+const MAX_RATIO: u64 = 100;
+
+/// Refuses a file made to fill the memory: a few kilobytes that unpack into gigabytes.
+fn check_archive(bytes: &[u8]) -> Result<(), String> {
+    let Ok(mut zip) = zip::ZipArchive::new(Cursor::new(bytes)) else {
+        return Ok(()); // an .xls file, which is not packed
+    };
+    let mut unpacked = 0u64;
+    for i in 0..zip.len() {
+        if let Ok(file) = zip.by_index_raw(i) {
+            unpacked = unpacked.saturating_add(file.size());
+        }
+    }
+    if unpacked > MAX_UNPACKED && unpacked / MAX_RATIO > bytes.len() as u64 {
+        return Err("the file unpacks into much more than a real workbook would".into());
+    }
+    Ok(())
+}
+
+fn inside((r, c): (u32, u32)) -> bool {
+    r < MAX_ROWS && c < MAX_COLS
+}
+
+/// What a sheet of a file has, cell by cell: a table of everything between two cells a million
+/// rows apart would not fit in memory.
+#[derive(Default)]
+struct Content {
+    values: Vec<(u32, u32, Value)>,
+    formulas: Vec<(u32, u32, String)>,
+    /// The cells with a style, as its position in `palette`.
+    styles: Vec<(u32, u32, usize)>,
+    palette: Vec<calamine::Style>,
+}
+
+impl Content {
+    fn value(&mut self, pos: (u32, u32), data: &Data, left: &mut usize) -> Result<(), String> {
+        if *left == 0 {
+            return Err(format!("the file has more than {MAX_FILE_CELLS} cells"));
+        }
+        *left -= 1;
+        if inside(pos) && *data != Data::Empty {
+            self.values.push((pos.0, pos.1, value_of(data)));
+        }
+        Ok(())
+    }
+
+    fn formula(&mut self, pos: (u32, u32), src: String) {
+        if inside(pos) && !src.is_empty() {
+            self.formulas.push((pos.0, pos.1, src));
+        }
+    }
+}
+
+fn read_sheet<RS: std::io::Read + std::io::Seek>(
+    wb: &mut calamine::Sheets<RS>,
+    name: &str,
+    left: &mut usize,
+) -> Result<Content, String> {
+    use calamine::{Sheets, XlsxError, XlsxFormulaMetadata as Formula};
+    let mut out = Content::default();
+    match wb {
+        Sheets::Xlsx(x) => {
+            let mut cells = match x.worksheet_cells_reader(name) {
+                Ok(cells) => cells,
+                Err(XlsxError::NotAWorksheet(_)) => return Ok(out), // a chart
+                Err(e) => return Err(e.to_string()),
+            };
+            out.palette = cells.styles().to_vec();
+            while let Some(cell) = cells.next_cell().map_err(|e| e.to_string())? {
+                out.value(cell.get_position(), &cell.get_value().clone().into(), left)?;
+            }
+            drop(cells);
+            // A formula that fills a range (Ctrl+Shift+Enter) is only taken from its first cell: it
+            // spills from there.
+            let mut own = std::collections::HashSet::new();
+            let mut shared = false;
+            if let Ok(mut cells) = x.worksheet_cells_reader(name) {
+                while let Ok(Some(cell)) = cells.next_cell_with_formula_metadata() {
+                    match cell.formula {
+                        Some(Formula::Normal { formula } | Formula::Shared { formula, .. }) => {
+                            out.formula(cell.pos, formula)
+                        }
+                        Some(Formula::SharedDerived { .. }) => {
+                            shared = true;
+                            own.insert(cell.pos);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            if shared && let Ok(mut cells) = x.worksheet_cells_reader(name) {
+                while let Ok(Some(cell)) = cells.next_formula() {
+                    if own.contains(&cell.get_position()) {
+                        out.formula(cell.get_position(), cell.get_value().clone());
+                    }
+                }
+            }
+            if let Ok(mut cells) = x.worksheet_cells_reader(name) {
+                while let Ok(Some((r, c, id))) = cells.next_style_id() {
+                    if inside((r, c)) {
+                        out.styles.push((r, c, id));
+                    }
+                }
+            }
+        }
+        Sheets::Xlsb(x) => {
+            let mut cells = x.worksheet_cells_reader(name).map_err(|e| e.to_string())?;
+            while let Some(cell) = cells.next_cell().map_err(|e| e.to_string())? {
+                out.value(cell.get_position(), &cell.get_value().clone().into(), left)?;
+            }
+            drop(cells);
+            if let Ok(mut cells) = x.worksheet_cells_reader(name) {
+                while let Ok(Some(cell)) = cells.next_formula() {
+                    out.formula(cell.get_position(), cell.get_value().clone());
+                }
+            }
+        }
+        _ => {
+            let range = wb.worksheet_range(name).map_err(|e| e.to_string())?;
+            let (r0, c0) = range.start().unwrap_or((0, 0));
+            for (r, c, data) in range.used_cells() {
+                out.value((r0 + r as u32, c0 + c as u32), data, left)?;
+            }
+            if let Ok(range) = wb.worksheet_formula(name) {
+                let (r0, c0) = range.start().unwrap_or((0, 0));
+                for (r, c, src) in range.used_cells() {
+                    out.formula((r0 + r as u32, c0 + c as u32), src.clone());
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn value_of(data: &Data) -> Value {
+    match data {
+        Data::Int(i) => Value::Number(*i as f64),
+        Data::Float(f) => Value::Number(*f),
+        Data::String(s) => Value::text(s.as_str()),
+        Data::Bool(b) => Value::Bool(*b),
+        Data::DateTime(d) => Value::Number(d.as_f64()),
+        Data::DateTimeIso(s) | Data::DurationIso(s) => Value::text(s.as_str()),
+        Data::Error(e) => Value::Error(Error::parse(&e.to_string()).unwrap_or(Error::Value)),
+        Data::Empty => Value::Empty,
+    }
+}
+
+fn style_of(st: &calamine::Style) -> Style {
+    let mut out = Style::default();
+    if let Some(font) = &st.font {
+        out.bold = matches!(font.weight, calamine::FontWeight::Bold);
+        out.italic = matches!(font.style, calamine::FontStyle::Italic);
+        out.underline = !matches!(font.underline, calamine::UnderlineStyle::None);
+        out.strike = font.strikethrough;
+        out.color = font.color.as_ref().map(rgba).filter(|&c| c != 0x000000FF);
+        out.size = font
+            .size
+            .map(|s| s.round().clamp(1.0, 409.0) as u16)
+            .filter(|&s| s != 11 && s != 10);
+    }
+    if let Some(fill) = &st.fill
+        && matches!(fill.pattern, calamine::FillPattern::Solid)
+    {
+        out.fill = fill
+            .foreground_color
+            .as_ref()
+            .or(fill.background_color.as_ref())
+            .map(rgba);
+    }
+    if let Some(al) = &st.alignment {
+        out.align = match al.horizontal {
+            calamine::HorizontalAlignment::Left => Some(HAlign::Left),
+            calamine::HorizontalAlignment::Center
+            | calamine::HorizontalAlignment::CenterContinuous => Some(HAlign::Center),
+            calamine::HorizontalAlignment::Right => Some(HAlign::Right),
+            _ => None,
+        };
+        out.valign = match al.vertical {
+            calamine::VerticalAlignment::Top => Some(VAlign::Top),
+            calamine::VerticalAlignment::Center => Some(VAlign::Middle),
+            _ => None,
+        };
+        out.wrap = al.wrap_text;
+    }
+    if let Some(nf) = &st.number_format {
+        let code = nf.format_code.trim();
+        if !code.is_empty() && !code.eq_ignore_ascii_case("general") {
+            out.format = Some(code.replace("\\-", "-").replace("\\ ", " ").into());
+        }
+    }
+    if let Some(b) = &st.borders {
+        let on = |x: &calamine::Border| !matches!(x.style, calamine::BorderStyle::None);
+        out.borders = [on(&b.top), on(&b.right), on(&b.bottom), on(&b.left)];
+        out.border_color = [&b.top, &b.right, &b.bottom, &b.left]
+            .iter()
+            .find_map(|x| x.color.as_ref())
+            .map(rgba);
+    }
+    out
+}
+
 impl Book {
     /// Reads delimited text into a sheet, typing each field as if entered by hand.
     pub fn load_delimited(&mut self, sheet: usize, text: &str, delim: char) {
@@ -90,32 +296,18 @@ impl Book {
 
     /// Reads an Excel or OpenDocument workbook (from its bytes).
     pub fn load_excel(bytes: Vec<u8>) -> Result<Book, String> {
+        check_archive(&bytes)?;
         let layout = xlsx_layout(&bytes);
         let mut wb =
             calamine::open_workbook_auto_from_rs(Cursor::new(bytes)).map_err(|e| e.to_string())?;
         let names = wb.sheet_names();
         let mut book = Book::new();
         book.sheets.clear();
+        let mut left = MAX_FILE_CELLS;
         for name in &names {
             let mut sheet = Sheet::new(name);
-            let range = wb.worksheet_range(name).map_err(|e| e.to_string())?;
-            let formulas = wb.worksheet_formula(name).ok();
-            let styles = wb.worksheet_style(name).ok();
-            let (r0, c0) = range.start().unwrap_or((0, 0));
-            for (r, c, data) in range.used_cells() {
-                let (r, c) = (r0 + r as u32, c0 + c as u32);
-                let value = match data {
-                    Data::Int(i) => Value::Number(*i as f64),
-                    Data::Float(f) => Value::Number(*f),
-                    Data::String(s) => Value::text(s.as_str()),
-                    Data::Bool(b) => Value::Bool(*b),
-                    Data::DateTime(d) => Value::Number(d.as_f64()),
-                    Data::DateTimeIso(s) | Data::DurationIso(s) => Value::text(s.as_str()),
-                    Data::Error(e) => {
-                        Value::Error(Error::parse(&e.to_string()).unwrap_or(Error::Value))
-                    }
-                    Data::Empty => Value::Empty,
-                };
+            let content = read_sheet(&mut wb, name, &mut left)?;
+            for (r, c, value) in content.values {
                 sheet.put(
                     r,
                     c,
@@ -127,107 +319,49 @@ impl Book {
                     }),
                 );
             }
-            if let Some(f) = formulas {
-                let (fr0, fc0) = f.start().unwrap_or((0, 0));
-                for (r, c, src) in f.used_cells() {
-                    if src.is_empty() {
-                        continue;
-                    }
-                    let (r, c) = (fr0 + r as u32, fc0 + c as u32);
-                    let src = src.strip_prefix('=').unwrap_or(src);
-                    let (input, _) = parse_input(&format!("={src}"), true);
-                    let old = sheet.cell(r, c).cloned().unwrap_or_default();
-                    sheet.put(
-                        r,
-                        c,
-                        Some(Cell {
-                            input,
-                            value: old.value,
-                            style: old.style,
-                            note: None,
-                        }),
-                    );
-                }
+            for (r, c, src) in content.formulas {
+                let src = src.strip_prefix('=').unwrap_or(&src);
+                let (input, _) = parse_input(&format!("={src}"), true);
+                let old = sheet.cell(r, c).cloned().unwrap_or_default();
+                sheet.put(
+                    r,
+                    c,
+                    Some(Cell {
+                        input,
+                        value: old.value,
+                        style: old.style,
+                        note: None,
+                    }),
+                );
             }
             book.sheets.push(sheet);
             let si = book.sheets.len() - 1;
-            if let Some(styles) = styles {
-                let mut cells = Vec::new();
-                for (r, c, st) in styles.cells() {
-                    let mut out = Style::default();
-                    if let Some(font) = &st.font {
-                        out.bold = matches!(font.weight, calamine::FontWeight::Bold);
-                        out.italic = matches!(font.style, calamine::FontStyle::Italic);
-                        out.underline = !matches!(font.underline, calamine::UnderlineStyle::None);
-                        out.strike = font.strikethrough;
-                        out.color = font.color.as_ref().map(rgba).filter(|&c| c != 0x000000FF);
-                        out.size = font
-                            .size
-                            .map(|s| s.round() as u16)
-                            .filter(|&s| s != 11 && s != 10);
-                    }
-                    if let Some(fill) = &st.fill
-                        && matches!(fill.pattern, calamine::FillPattern::Solid)
-                    {
-                        out.fill = fill
-                            .foreground_color
-                            .as_ref()
-                            .or(fill.background_color.as_ref())
-                            .map(rgba);
-                    }
-                    if let Some(al) = &st.alignment {
-                        out.align = match al.horizontal {
-                            calamine::HorizontalAlignment::Left => Some(HAlign::Left),
-                            calamine::HorizontalAlignment::Center
-                            | calamine::HorizontalAlignment::CenterContinuous => {
-                                Some(HAlign::Center)
-                            }
-                            calamine::HorizontalAlignment::Right => Some(HAlign::Right),
-                            _ => None,
-                        };
-                        out.valign = match al.vertical {
-                            calamine::VerticalAlignment::Top => Some(VAlign::Top),
-                            calamine::VerticalAlignment::Center => Some(VAlign::Middle),
-                            _ => None,
-                        };
-                        out.wrap = al.wrap_text;
-                    }
-                    if let Some(nf) = &st.number_format {
-                        let code = nf.format_code.trim();
-                        if !code.is_empty() && !code.eq_ignore_ascii_case("general") {
-                            out.format = Some(code.replace("\\-", "-").replace("\\ ", " ").into());
-                        }
-                    }
-                    if let Some(b) = &st.borders {
-                        let on =
-                            |x: &calamine::Border| !matches!(x.style, calamine::BorderStyle::None);
-                        out.borders = [on(&b.top), on(&b.right), on(&b.bottom), on(&b.left)];
-                        out.border_color = [&b.top, &b.right, &b.bottom, &b.left]
-                            .iter()
-                            .find_map(|x| x.color.as_ref())
-                            .map(rgba);
-                    }
-                    if out != Style::default() {
-                        cells.push((r, c, out));
-                    }
+            // Many cells share each style of the file: it is read once.
+            let palette: Vec<Option<u32>> = content
+                .palette
+                .iter()
+                .map(style_of)
+                .map(|st| (st != Style::default()).then(|| book.intern(st)))
+                .collect();
+            for (r, c, id) in content.styles {
+                if let Some(Some(id)) = palette.get(id) {
+                    book.sheets[si].cell_mut(r, c).style = *id;
                 }
-                for (r, c, st) in cells {
-                    let id = book.intern(st);
-                    book.sheets[si].cell_mut(r, c).style = id;
-                }
-                // Cells created only for their style.
-                for m in &mut book.sheets[si].cols {
-                    m.retain(|_, cell| !cell.is_blank());
-                }
+            }
+            // Cells created only for their style.
+            for m in &mut book.sheets[si].cols {
+                m.retain(|_, cell| !cell.is_blank());
             }
             if let calamine::Sheets::Xlsx(x) = &mut wb {
                 for dim in x.merge_cells_by_sheet_name(name).unwrap_or_default() {
-                    book.sheets[si].merges.push(Area::new(
-                        dim.start.0,
-                        dim.start.1,
-                        dim.end.0,
-                        dim.end.1,
-                    ));
+                    if inside(dim.start) && inside(dim.end) {
+                        book.sheets[si].merges.push(Area::new(
+                            dim.start.0,
+                            dim.start.1,
+                            dim.end.0,
+                            dim.end.1,
+                        ));
+                    }
                 }
             }
             let (rows, cols) = book.sheets[si].extent();
@@ -708,8 +842,9 @@ struct Layout {
 
 impl Layout {
     fn apply(self, s: &mut Sheet) {
-        for (c0, c1, w, hidden) in self.cols {
-            for c in c0..=c1.min(c0 + 16_384).min(MAX_COLS - 1) {
+        // (a sheet has at most one of these for each column)
+        for (c0, c1, w, hidden) in self.cols.into_iter().take(MAX_COLS as usize) {
+            for c in c0..=c1.min(MAX_COLS - 1) {
                 if let Some(w) = w {
                     s.col_axis.sizes.insert(c, w);
                 }
@@ -774,6 +909,7 @@ fn tags<'a>(xml: &'a str, name: &str) -> Vec<(&'a str, &'a str)> {
     let close = format!("</{name}>");
     let mut out = Vec::new();
     let mut i = 0;
+    let mut closed = true; // looked for once: without any, each tag would read the whole text
     while let Some(k) = xml[i..].find(&open) {
         let start = i + k;
         let after = xml[start + open.len()..].chars().next();
@@ -785,14 +921,14 @@ fn tags<'a>(xml: &'a str, name: &str) -> Vec<(&'a str, &'a str)> {
             break;
         };
         let tag = &xml[start..start + end + 1];
-        let body = if tag.ends_with("/>") {
+        let from = start + end + 1;
+        let body = if tag.ends_with("/>") || !closed {
             ""
+        } else if let Some(e) = xml[from..].find(&close) {
+            &xml[from..from + e]
         } else {
-            let from = start + end + 1;
-            match xml[from..].find(&close) {
-                Some(e) => &xml[from..from + e],
-                None => "",
-            }
+            closed = false;
+            ""
         };
         out.push((tag, body));
         i = start + end + 1;
@@ -817,9 +953,10 @@ fn xlsx_layout(bytes: &[u8]) -> Vec<(String, Layout)> {
         return Vec::new();
     };
     let mut read = |path: &str| -> Option<String> {
-        let mut f = zip.by_name(path).ok()?;
+        let f = zip.by_name(path).ok()?;
+        let size = f.size();
         let mut s = String::new();
-        f.read_to_string(&mut s).ok()?;
+        f.take(size).read_to_string(&mut s).ok()?;
         Some(s)
     };
     let (Some(workbook), Some(rels)) =
@@ -865,21 +1002,21 @@ fn sheet_layout(xml: &str) -> Layout {
             continue;
         }
         // Excel stores widths in characters of the default font (7 px each), padding included.
-        let width = if on(t, "customWidth") || attr(t, "width").is_some() {
-            num(t, "width").map(|w| (w * 7.0 + 0.5).floor() as f32)
-        } else {
-            None
-        };
+        let width = num(t, "width")
+            .filter(|w| w.is_finite())
+            .map(|w| (w * 7.0 + 0.5).floor().clamp(0.0, 2000.0) as f32);
         l.cols
             .push((min as u32 - 1, max as u32 - 1, width, on(t, "hidden")));
     }
     for (t, _) in tags(xml, "row") {
         let Some(r) = num(t, "r") else { continue };
-        if r < 1.0 {
+        if r < 1.0 || r > MAX_ROWS as f64 {
             continue;
         }
         let height = if on(t, "customHeight") {
-            num(t, "ht").map(|h| (h * 4.0 / 3.0).round() as f32)
+            num(t, "ht")
+                .filter(|h| h.is_finite())
+                .map(|h| (h * 4.0 / 3.0).round().clamp(0.0, 1000.0) as f32)
         } else {
             None
         };
@@ -892,8 +1029,8 @@ fn sheet_layout(xml: &str) -> Layout {
         && attr(t, "state").is_some_and(|s| s.starts_with("frozen"))
     {
         l.freeze = (
-            num(t, "ySplit").unwrap_or(0.0) as u32,
-            num(t, "xSplit").unwrap_or(0.0) as u32,
+            (num(t, "ySplit").unwrap_or(0.0) as u32).min(MAX_ROWS - 1),
+            (num(t, "xSplit").unwrap_or(0.0) as u32).min(MAX_COLS - 1),
         );
     }
     if let Some((t, _)) = tags(xml, "sheetView").first() {

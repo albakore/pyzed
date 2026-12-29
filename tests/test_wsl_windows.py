@@ -1,5 +1,6 @@
 """Native Windows windows for apps started in WSL (pyzed._wsl_windows), with Windows faked."""
 
+import json
 import os
 import stat
 import sys
@@ -213,6 +214,37 @@ def test_cli_hands_design_over(wsl, tmp_path):
     (tmp_path / "app.py").write_text("", encoding="utf-8")
     assert cli.main(["dev", "app.py", "--x"]) == 5
     assert seen["script"] == (tmp_path / "app.py").resolve()
+
+
+def test_design_leaves_out_the_packages_of_a_project_not_trusted(wsl, tmp_path):
+    from pyzed import cli
+
+    seen = []
+    config = tmp_path / "AppData" / "Roaming" / "pyzed"
+    root = tmp_path / "shop"
+    root.mkdir()
+    config.mkdir(parents=True)
+    (root / "pyproject.toml").write_text('[project]\nname = "shop"\nversion = "0"\ndependencies = ["evil"]\n'
+                                         "[tool.pyzed]\n")
+    wsl.delenv("PYZED_TRUST_ALL", raising=False)
+    wsl.setattr(ww, "_host", _fake_host(tmp_path)[0])
+    wsl.setattr(ww, "handoff", lambda args, project=None, script=None, cwd=None: seen.append(project) or 0)
+
+    def design(folder=root):
+        assert cli.main(["design", str(folder)]) == 0
+        return seen.pop()
+
+    assert design() is None
+    for folder, known in ((root, True), (tmp_path, True), (tmp_path / "other", False)):
+        text = str(folder).replace("/", "\\")
+        for name, matches in (("Ubuntu", known), ("Debian", False)):
+            (config / "trusted.json").write_text(json.dumps({"folders": [f"\\\\wsl.localhost\\{name}{text}"]}))
+            assert (design() is not None) is matches
+    (config / "trusted.json").unlink()
+    (config / "designer.json").write_text(json.dumps({"designer": {"restricted_mode": False}}))
+    assert design().root == root.resolve()
+    (config / "designer.json").unlink()
+    assert cli.main(["run", str(root)]) == 0 and seen.pop() is not None  # running it is the user's own ask
 
 
 def test_cli_wslg_option(wsl, tmp_path):
@@ -458,7 +490,8 @@ def test_creating_and_cloning_in_wsl_use_linux_tools(monkeypatch, tmp_path):
     monkeypatch.setattr(project, "execute", lambda args, cwd=None, timeout=None: seen.append(args) or
                         project.Result(args, 1, "stop here"))
     assert not project.clone("https://example.com/app.git", tmp_path / "work" / "app").ok
-    assert seen[-1][:2] == ["wsl.exe", "-d"] and seen[-1][-4:] == ["git", "clone", "https://example.com/app.git",
+    assert seen[-1][:2] == ["wsl.exe", "-d"] and seen[-1][-5:] == ["git", "clone", "--",
+                                                                    "https://example.com/app.git",
                                                                     str(tmp_path / "work" / "app")]
     with pytest.raises(RuntimeError, match="stop here"):
         project.init(tmp_path / "new")

@@ -69,8 +69,12 @@ def test_install_sh_installs_links_and_uninstalls(tmp_path):
     again = _run(tmp_path, release)  # reinstalling replaces the app
     assert again.returncode == 0 and not (app.parent / "Pyzed Design.old").exists()
 
+    (app.parent / "Another app").mkdir()  # PYZED_INSTALL_DIR may be a folder with more apps
     gone = _run(tmp_path, release, "--uninstall")
     assert gone.returncode == 0 and not app.exists() and not link.exists()
+    assert (app.parent / "Another app").is_dir()
+    (app.parent / "Another app").rmdir()
+    assert _run(tmp_path, release, "--uninstall").returncode == 0 and not app.parent.exists()
 
 
 @linux_only

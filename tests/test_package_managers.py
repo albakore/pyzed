@@ -25,7 +25,7 @@ def uvs(tmp_path, monkeypatch):
         exe.write_text("")
         paths[name] = str(exe)
     monkeypatch.setattr(project, "_bundled", lambda name: paths["bundled"])
-    monkeypatch.setattr(pm.shutil, "which", lambda name: paths["system"])
+    monkeypatch.setattr(pm._platform, "program", lambda name: paths["system"])
     return paths
 
 
@@ -62,7 +62,7 @@ def test_the_chosen_uv_runs_the_projects(uvs, monkeypatch):
     # one that isn't there falls back to this computer's, else the included one
     pm.configure("uv", path=uvs["custom"] + ".missing")
     assert project.find_uv() == uvs["system"]
-    monkeypatch.setattr(pm.shutil, "which", lambda name: None)
+    monkeypatch.setattr(pm._platform, "program", lambda name: None)
     monkeypatch.setattr(project, "_installed_uv", lambda: None)
     pm.configure("uv", source="system")
     assert project.find_uv() == uvs["bundled"] and pm.UV.system() is None
@@ -70,7 +70,7 @@ def test_the_chosen_uv_runs_the_projects(uvs, monkeypatch):
 
 
 def test_the_included_uv_on_path_is_not_this_computers(uvs, monkeypatch):
-    monkeypatch.setattr(pm.shutil, "which", lambda name: uvs["bundled"])
+    monkeypatch.setattr(pm._platform, "program", lambda name: uvs["bundled"])
     monkeypatch.setattr(project, "_installed_uv", lambda: None)
     assert pm.UV.system() is None and pm.source_of(uvs["bundled"]) == "bundled"
 

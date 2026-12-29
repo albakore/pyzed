@@ -85,7 +85,7 @@ The profile says what Pyzed Agent may do, like Zed's profiles:
 | Profile | What the agent may do |
 | --- | --- |
 | **Write** | Edits forms, code and files and runs the app. Edits to the open form never ask (every change can be undone); with **Ask before writing files** on (the default, in the same menu) it asks before creating documents or writing files. |
-| **Ask** | Reads only: answers questions and suggests code without changing anything. |
+| **Ask** | Reads only: answers questions and suggests code without changing anything, not even the open form. Looking at a form runs its code, so it asks first. |
 | **Minimal** | No tools: a plain conversation with the model. |
 
 ### Editing a message and checkpoints
@@ -162,6 +162,12 @@ Tools that **create or write files** ask first while **Ask before writing files*
 **Always allow**, **Allow** and **Reject**. **Always allow** is remembered: **Settings → Permissions** lists those
 tools, and **Ask again** undoes it. Turning **Ask before writing files** off skips the question. Changes to the open document never ask, since
 they can be undone.
+
+Code the agent wrote runs only with your OK. `screenshot_form` runs the form to look at it, so it asks while the
+form has code of the agent that has not run yet; once you allow it, run the form or keep the changes, it stops
+asking. A [component running on the canvas](/pyzed/editor/component-designer/) (**Live**) goes back to **Design**
+when the agent changes its code. In a project in [restricted mode](/pyzed/editor/projects/#restricted-mode) the
+agent runs nothing, and the project's own rules and skills are left out.
 
 ## Images
 

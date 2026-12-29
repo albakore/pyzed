@@ -1,10 +1,10 @@
 //! The functions formulas can call (`SUM`, `IF`, `VLOOKUP`, `TEXT`...).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use super::addr::{self, Area};
-use super::eval::{Ctx, Val, num};
+use super::addr::{self, Area, MAX_COLS, MAX_ROWS};
+use super::eval::{Ctx, MAX_TEXT, Val, num, text};
 use super::formula::Expr;
 use super::value::{self, Error, Value, compare};
 
@@ -452,6 +452,21 @@ fn numbers(ctx: &Ctx, args: &[Expr]) -> Result<Vec<f64>, Error> {
     Ok(out)
 }
 
+/// Stops a text that grows past what a formula's text can have (see `text`), before it fills
+/// the memory.
+fn fits(text: &str) -> Result<(), Error> {
+    if text.len() > MAX_TEXT * 4 {
+        Err(Error::Value)
+    } else {
+        Ok(())
+    }
+}
+
+/// A number as a map key (0 and -0 are the same).
+fn key_of(n: f64) -> u64 {
+    (if n == 0.0 { 0.0 } else { n }).to_bits()
+}
+
 fn round_to(n: f64, places: i32, mode: i8) -> f64 {
     let f = 10f64.powi(places);
     let x = n * f;
@@ -754,7 +769,7 @@ fn percentile(mut xs: Vec<f64>, k: f64) -> Result<f64, Error> {
     if xs.is_empty() || !(0.0..=1.0).contains(&k) {
         return Err(Error::Num);
     }
-    xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    xs.sort_by(f64::total_cmp);
     let pos = k * (xs.len() - 1) as f64;
     let lo = pos.floor() as usize;
     let hi = pos.ceil() as usize;
@@ -773,7 +788,7 @@ fn gcd(a: f64, b: f64) -> f64 {
 
 fn add_months(serial: f64, months: i64, end: bool) -> f64 {
     let (y, m, d) = value::serial_date(serial);
-    let total = y * 12 + m as i64 - 1 + months;
+    let total = (y * 12 + m as i64 - 1).saturating_add(months);
     let (ny, nm) = (total.div_euclid(12), (total.rem_euclid(12) + 1) as u32);
     let last = value::days_in_month(ny, nm);
     let day = if end { last } else { d.min(last) };
@@ -805,14 +820,15 @@ pub fn call(ctx: &Ctx, name: &str, args: &[Expr]) -> Val {
 
 fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
     let a = args;
-    let n = |i: usize| -> Result<f64, Error> { ctx.number(&a[i]) };
+    let arg = |i: usize| a.get(i).ok_or(Error::Value);
+    let n = |i: usize| -> Result<f64, Error> { ctx.number(arg(i)?) };
     let opt_n = |i: usize, d: f64| -> Result<f64, Error> {
         match a.get(i) {
             None | Some(Expr::Missing) => Ok(d),
             Some(e) => ctx.number(e),
         }
     };
-    let t = |i: usize| -> Result<String, Error> { ctx.text(&a[i]) };
+    let t = |i: usize| -> Result<String, Error> { ctx.text(arg(i)?) };
     let math1 = |f: fn(f64) -> f64| -> R {
         need(a, 1, 1)?;
         Ok(num(f(n(0)?)).into())
@@ -1034,16 +1050,17 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
         }
         "MODE" | "MODE.SNGL" => {
             let xs = numbers(ctx, a)?;
-            let mut best = None;
-            let mut count = 1;
-            for (i, x) in xs.iter().enumerate() {
-                let c = xs[i..].iter().filter(|y| *y == x).count();
-                if c > count {
-                    count = c;
-                    best = Some(*x);
-                }
+            let mut counts = HashMap::new();
+            for x in &xs {
+                *counts.entry(key_of(*x)).or_insert(0) += 1;
             }
-            best.ok_or(Error::NA)?.into()
+            // The first of the most repeated.
+            let most = counts.values().copied().max().unwrap_or(0);
+            if most < 2 {
+                return Err(Error::NA);
+            }
+            let first = xs.into_iter().find(|x| counts[&key_of(*x)] == most);
+            first.ok_or(Error::NA)?.into()
         }
         "STDEV" | "STDEV.S" => stats(&numbers(ctx, a)?, true)?.sqrt().into(),
         "STDEV.P" | "STDEVP" => stats(&numbers(ctx, a)?, false)?.sqrt().into(),
@@ -1056,7 +1073,7 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
             if k == 0 || k > xs.len() {
                 return Err(Error::Num);
             }
-            xs.sort_by(|x, y| x.partial_cmp(y).unwrap());
+            xs.sort_by(f64::total_cmp);
             if name == "LARGE" {
                 xs[xs.len() - k]
             } else {
@@ -1308,26 +1325,26 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
             ctx.eval(&a[i])
         }
         // --- Information -------------------------------------------------
-        "ISBLANK" => matches!(ctx.scalar(&a[0]), Value::Empty).into(),
-        "ISNUMBER" => matches!(ctx.scalar(&a[0]), Value::Number(_)).into(),
-        "ISTEXT" => matches!(ctx.scalar(&a[0]), Value::Text(_)).into(),
-        "ISLOGICAL" => matches!(ctx.scalar(&a[0]), Value::Bool(_)).into(),
-        "ISERROR" => matches!(ctx.scalar(&a[0]), Value::Error(_)).into(),
-        "ISERR" => matches!(ctx.scalar(&a[0]), Value::Error(e) if e != Error::NA).into(),
-        "ISNA" => matches!(ctx.scalar(&a[0]), Value::Error(Error::NA)).into(),
+        "ISBLANK" => matches!(ctx.scalar(arg(0)?), Value::Empty).into(),
+        "ISNUMBER" => matches!(ctx.scalar(arg(0)?), Value::Number(_)).into(),
+        "ISTEXT" => matches!(ctx.scalar(arg(0)?), Value::Text(_)).into(),
+        "ISLOGICAL" => matches!(ctx.scalar(arg(0)?), Value::Bool(_)).into(),
+        "ISERROR" => matches!(ctx.scalar(arg(0)?), Value::Error(_)).into(),
+        "ISERR" => matches!(ctx.scalar(arg(0)?), Value::Error(e) if e != Error::NA).into(),
+        "ISNA" => matches!(ctx.scalar(arg(0)?), Value::Error(Error::NA)).into(),
         "ISEVEN" => (n(0)?.trunc() % 2.0 == 0.0).into(),
         "ISODD" => (n(0)?.trunc() % 2.0 != 0.0).into(),
-        "ISFORMULA" => match ctx.eval(&a[0]) {
+        "ISFORMULA" => match ctx.eval(arg(0)?) {
             Val::R(s, ar) => ctx.grid.is_formula(s, ar.r0, ar.c0).into(),
             _ => return Err(Error::Value),
         },
-        "N" => match ctx.scalar(&a[0]) {
+        "N" => match ctx.scalar(arg(0)?) {
             Value::Number(x) => x.into(),
             Value::Bool(b) => (b as i32 as f64).into(),
             Value::Error(e) => return Err(e),
             _ => 0.0.into(),
         },
-        "T" => match ctx.scalar(&a[0]) {
+        "T" => match ctx.scalar(arg(0)?) {
             Value::Text(t) => Val::V(Value::Text(t)),
             Value::Error(e) => return Err(e),
             _ => Val::V(Value::text("")),
@@ -1407,16 +1424,16 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
                 return Err(Error::Value);
             }
             let st = (start as usize - 1).min(s.len());
-            let en = (st + len as usize).min(s.len());
+            let en = st.saturating_add(len as usize).min(s.len());
             Val::V(Value::text(s[st..en].iter().collect::<String>()))
         }
         "CONCAT" | "CONCATENATE" => {
             let mut out = String::new();
             each(ctx, a, &mut |v, _| {
                 out += &v.as_text()?;
-                Ok(())
+                fits(&out)
             })?;
-            Val::V(Value::text(out))
+            Val::V(text(out))
         }
         "TEXTJOIN" => {
             if a.len() < 3 {
@@ -1424,15 +1441,25 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
             }
             let delim = t(0)?;
             let skip = ctx.boolean(&a[1])?;
-            let mut parts = Vec::new();
+            let mut out: Option<String> = None;
             each(ctx, &a[2..], &mut |v, _| {
                 let s = v.as_text()?;
-                if !(skip && s.is_empty()) {
-                    parts.push(s);
+                if skip && s.is_empty() {
+                    return Ok(());
                 }
-                Ok(())
+                match &mut out {
+                    Some(out) => {
+                        *out += &delim;
+                        *out += &s;
+                        fits(out)
+                    }
+                    None => {
+                        out = Some(s);
+                        Ok(())
+                    }
+                }
             })?;
-            Val::V(Value::text(parts.join(&delim)))
+            Val::V(text(out.unwrap_or_default()))
         }
         "SUBSTITUTE" => {
             need(a, 3, 4)?;
@@ -1447,16 +1474,18 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
                         return Err(Error::Value);
                     }
                     match s.match_indices(&old).nth(k - 1) {
-                        Some((i, _)) => Val::V(Value::text(format!(
-                            "{}{}{}",
-                            &s[..i],
-                            new,
-                            &s[i + old.len()..]
-                        ))),
+                        Some((i, _)) => {
+                            Val::V(text(format!("{}{}{}", &s[..i], new, &s[i + old.len()..])))
+                        }
                         None => Val::V(Value::text(s)),
                     }
                 }
-                _ => Val::V(Value::text(s.replace(&old, &new))),
+                _ => {
+                    if s.matches(&old).count() * new.chars().count() > MAX_TEXT {
+                        return Err(Error::Value);
+                    }
+                    Val::V(text(s.replace(&old, &new)))
+                }
             }
         }
         "REPLACE" => {
@@ -1465,11 +1494,11 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
             let start = (n(1)? as usize).max(1) - 1;
             let len = n(2)?.max(0.0) as usize;
             let st = start.min(s.len());
-            let en = (st + len).min(s.len());
+            let en = st.saturating_add(len).min(s.len());
             let mut out: String = s[..st].iter().collect();
             out += &t(3)?;
             out.extend(&s[en..]);
-            Val::V(Value::text(out))
+            Val::V(text(out))
         }
         "FIND" | "SEARCH" => {
             need(a, 2, 3)?;
@@ -1502,7 +1531,11 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
             if !(0.0..=32767.0).contains(&k) {
                 return Err(Error::Value);
             }
-            Val::V(Value::text(t(0)?.repeat(k as usize)))
+            let s = t(0)?;
+            if s.chars().count() * k as usize > MAX_TEXT {
+                return Err(Error::Value);
+            }
+            Val::V(Value::text(s.repeat(k as usize)))
         }
         "EXACT" => (t(0)? == t(1)?).into(),
         "CHAR" => {
@@ -1511,7 +1544,7 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
         }
         "CODE" => (t(0)?.chars().next().ok_or(Error::Value)? as u32 as f64).into(),
         "VALUE" => {
-            let v = ctx.scalar(&a[0]);
+            let v = ctx.scalar(arg(0)?);
             match v {
                 Value::Number(x) => x.into(),
                 Value::Text(s) => {
@@ -1652,9 +1685,11 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
             need(a, 2, 2)?;
             let (s, e) = (n(0)?.floor() as i64, n(1)?.floor() as i64);
             let (lo, hi, sign) = if s <= e { (s, e, 1.0) } else { (e, s, -1.0) };
-            let mut count = 0;
-            for d in lo..=hi {
-                let wd = value::weekday(d as f64);
+            // Whole weeks have five each; the days left over are looked at one by one.
+            let days = hi.saturating_sub(lo).saturating_add(1);
+            let mut count = days / 7 * 5;
+            for d in 0..days % 7 {
+                let wd = value::weekday(lo.saturating_add(d) as f64);
                 if wd != 0 && wd != 6 {
                     count += 1;
                 }
@@ -1790,11 +1825,14 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
             let Val::R(s, ar) = ctx.eval(&a[0]) else {
                 return Err(Error::Value);
             };
-            let r0 = ar.r0 as i64 + n(1)? as i64;
-            let c0 = ar.c0 as i64 + n(2)? as i64;
+            let r0 = (ar.r0 as i64).saturating_add(n(1)? as i64);
+            let c0 = (ar.c0 as i64).saturating_add(n(2)? as i64);
             let h = opt_n(3, ar.rows() as f64)? as i64;
             let w = opt_n(4, ar.cols() as f64)? as i64;
-            if r0 < 0 || c0 < 0 || h < 1 || w < 1 {
+            let inside = |from: i64, size: i64, max: u32| {
+                from >= 0 && size >= 1 && size <= max as i64 && from <= max as i64 - size
+            };
+            if !inside(r0, h, MAX_ROWS) || !inside(c0, w, MAX_COLS) {
                 return Err(Error::Ref);
             }
             Val::R(
@@ -1830,7 +1868,7 @@ fn call_inner(ctx: &Ctx, name: &str, args: &[Expr]) -> R {
             let cols = opt_n(1, 1.0)? as i64;
             let start = opt_n(2, 1.0)?;
             let step = opt_n(3, 1.0)?;
-            if rows < 1 || cols < 1 || rows * cols > 1_000_000 {
+            if rows < 1 || cols < 1 || rows.saturating_mul(cols) > 1_000_000 {
                 return Err(Error::Value);
             }
             arr((0..rows)

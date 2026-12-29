@@ -35,7 +35,9 @@ refresh_menus() {
 }
 
 uninstall() {
-    rm -rf "$INSTALL_DIR"
+    # only what this script and the app's updater put there: PYZED_INSTALL_DIR may be a folder with other apps
+    rm -rf "$INSTALL_DIR/$APP" "$INSTALL_DIR/$APP".old*
+    rmdir "$INSTALL_DIR" 2>/dev/null || true
     rm -f "$BIN_DIR/pyzed-design" "$DESKTOP_FILE" "$MIME_FILE" "$ICON_FILE"
     refresh_menus
     say "Removed $APP (your projects and settings in ~/.config/pyzed are kept)."
@@ -43,7 +45,7 @@ uninstall() {
 
 fetch() { # url file
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL --retry 3 -o "$2" "$1"
+        curl -fsSL --proto-redir =https --retry 3 -o "$2" "$1"
     elif command -v wget >/dev/null 2>&1; then
         wget -q -O "$2" "$1"
     else
@@ -93,7 +95,8 @@ main() {
     fi
 
     tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' EXIT INT TERM
+    trap 'rm -rf "$tmp"' EXIT
+    trap 'exit 1' INT TERM
     say "Downloading $asset..."
     fetch "$base/$asset" "$tmp/$asset" || die "could not download $base/$asset"
     fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not download the release's SHA256SUMS"

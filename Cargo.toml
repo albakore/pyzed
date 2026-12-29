@@ -2,7 +2,7 @@
 name = "pyzed"
 version = "1.16.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 description = "Fast, modern GUIs for Python powered by Iced"
 license = "MIT"
 repository = "https://github.com/albakore/pyzed"
@@ -55,7 +55,7 @@ rustfft = "6.4"
 hound = "3.5"
 rtrb = "0.4"
 # Spreadsheets (pz.Workbook): reading .xlsx/.xls/.ods files and writing .xlsx files.
-calamine = { version = "0.38", default-features = false }
+calamine = { version = "0.41", default-features = false }
 rust_xlsxwriter = { version = "0.104", default-features = false }
 # Reading the parts of .xlsx files that calamine skips (column widths, frozen panes, validation).
 zip = { version = "9", default-features = false, features = ["deflate"] }
@@ -124,20 +124,20 @@ strip = true
 # `iced_winit::quiet`, the Android handoff) and the community pull requests listed in its PYZED.md.
 # To update it, push to the `pyzed-0.14` branch of albakore/iced and bump `rev` here.
 [patch.crates-io]
-iced = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_core = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_debug = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_futures = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_graphics = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_program = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_renderer = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_runtime = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_selector = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_test = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_tiny_skia = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_wgpu = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_widget = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
-iced_winit = { git = "https://github.com/albakore/iced", rev = "a188e41f9d6bedccfbb33118f393191f349a91ac" }
+iced = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_core = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_debug = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_futures = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_graphics = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_program = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_renderer = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_runtime = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_selector = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_test = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_tiny_skia = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_wgpu = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_widget = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
+iced_winit = { git = "https://github.com/albakore/iced", rev = "7d20c7e8a4a29dda8afff5d5710d5618ddbacdf3" }
 
 # Code that runs once (parsing shaders, SVG files and syntax definitions, D-Bus for the tray and
 # the system theme, the clipboard) is optimized for size: the hot paths keep opt-level 3.

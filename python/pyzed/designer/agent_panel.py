@@ -9,7 +9,6 @@ run there too, so every change is an ordinary undo step.
 
 from __future__ import annotations
 
-import fnmatch
 import queue
 import re
 import threading
@@ -278,6 +277,8 @@ class AgentController:
         #: (document, form copy, code) before the agent's first change, for "Reject"
         self.snapshot: List[Tuple[Any, Any, str]] = []
         self.changed = False
+        #: the documents with code the agent wrote that has not run with your OK yet (see ``wrote_code``)
+        self.unseen: List[Any] = []
         self.inline: Optional[InlineAssist] = None
         # settings dialog
         self.provider_open: Optional[str] = None
@@ -500,12 +501,38 @@ class AgentController:
     def _confirm(self, tool: _agents.Tool, args: Dict[str, Any]) -> bool:
         if tool.name in self.always_allow or tool.name in self.settings.allowed_tools:
             return True
+        if tool.runs and not tool.writes and self.settings.profile == "write" \
+                and not self.on_ui(lambda: any(doc is self.d.doc for doc in self.unseen)):
+            return True  # it runs the form as you wrote it, or as you already let it run
         box = _Box()
         self._queue.put(("confirm", tool, args, box))
         box.done.wait()
         return bool(box.value)
 
+    def _confirm_shared(self, tool: _agents.Tool, args: Dict[str, Any]) -> bool:
+        """The question for a tool an external agent uses: it already asked (or not) through its permission
+        request, but in the read-only mode what runs code still asks here."""
+        return self._confirm(tool, args) if self.settings.profile != "write" else True
+
     # -- the UI thread's side ------------------------------------------------------------------------
+    def wrote_code(self, doc: Any) -> None:
+        """The agent changed the code of ``doc``: ``screenshot_form`` asks before running it, and a component
+        that was running on the canvas (Live) goes back to Design, unless the agent works without asking."""
+        if not any(entry is doc for entry in self.unseen):
+            self.unseen.append(doc)
+        if self.settings.confirm_writes and getattr(doc, "is_scene", False):
+            from . import component_view as _component_view
+
+            state = _component_view.state(doc)
+            if state.live:
+                state.live = False
+                self.d.notify(tr("The agent changed the component's code"),
+                              tr("Look at it and turn Live on again to run it"), kind="info", seconds=6)
+
+    def saw_code(self, doc: Any) -> None:
+        """The code of ``doc`` is fine to run: you ran it, allowed it or kept the agent's changes."""
+        self.unseen = [entry for entry in self.unseen if entry is not doc]
+
     def poll(self) -> Any:
         """Applies what the worker sent: streamed text, tool calls to run, confirmations, the end. While
         signing in by copying a key, it also reads the clipboard about once a second.
@@ -760,6 +787,17 @@ class AgentController:
         key = self.project_key()
         return [th for th in self.store.list() if not th.project or th.project == key]
 
+    def system_text(self) -> str:
+        """What the built-in agent is told before the conversation: how the designer works, the skills and the
+        project's rules (not those of a project in restricted mode, which anyone could have written)."""
+        from ..agents import rules as _rules
+        from ..agents import skills as _skills
+
+        found = _skills.enabled(self.skills(), self.settings)
+        rules = self.project_rules() if self.d.trust.trusted(self.project_root()) else None
+        return "\n\n".join(part for part in (agent_tools.system_prompt(self.d), _skills.prompt(found) if found
+                                               else "", _rules.prompt(rules)) if part)
+
     def project_rules(self) -> Any:
         """The active project's rules file (``AGENTS.md``, ``CLAUDE.md``, ``.rules``...), or ``None``."""
         from ..agents import rules as _rules
@@ -921,13 +959,9 @@ class AgentController:
         else:
             from ..agents import skills as _skills
 
-            from ..agents import rules as _rules
-
             found = _skills.enabled(self.skills(), self.settings)
-            system = "\n\n".join(part for part in (agent_tools.system_prompt(self.d), _skills.prompt(found) if found
-                                                    else "", _rules.prompt(self.project_rules())) if part)
             agent = _agents.Agent(model, tools=[*agent_tools.designer_tools(self.d), *_skills.tools(found)],
-                                  system=system,
+                                  system=self.system_text(),
                                   settings=self.settings,
                                   confirm=self._confirm, executor=self._execute, messages=self.thread.messages,
                                   max_turns=MAX_TURNS, stream=self._stream)
@@ -980,7 +1014,7 @@ class AgentController:
             own_files = {t.name for t in file_tools(self.project_root())}
             tools = [t for t in agent_tools.designer_tools(self.d) if t.name not in own_files]
             # the external agent already asked (or not) through its permission request
-            runner = _agents.Agent(tools=tools, settings=self.settings, confirm=lambda tool, args: True,
+            runner = _agents.Agent(tools=tools, settings=self.settings, confirm=self._confirm_shared,
                                    executor=self._execute)
             self._editor_server = mcp_host.ToolServer(runner, name="pyzed_editor",
                                                       instructions=agent_tools.external_prompt(self.d))
@@ -1013,6 +1047,8 @@ class AgentController:
             if pending.tool.name not in self.settings.allowed_tools:
                 self.settings.allowed_tools.append(pending.tool.name)
                 self.save_settings()
+        if allow and getattr(pending.tool, "runs", False):
+            self.saw_code(self.d.doc)
         pending.box.value = allow
         pending.box.done.set()
 
@@ -1281,12 +1317,10 @@ class AgentController:
 
     def open_markdown(self) -> None:
         """Opens the thread as Markdown in the code editor (Zed's "Open Thread as Markdown")."""
-        import tempfile
-
         self.menu = None
-        folder = Path(tempfile.gettempdir()) / "pyzed-threads"
+        folder = self.store.folder / "markdown"  # private, like the threads: not the shared temporary folder
         try:
-            folder.mkdir(parents=True, exist_ok=True)
+            folder.mkdir(parents=True, exist_ok=True, mode=0o700)
             path = folder / f"{self.thread.id}.md"
             path.write_text(self.thread_markdown(), encoding="utf-8")
         except OSError as err:
@@ -1396,12 +1430,14 @@ class AgentController:
 
     def keep(self) -> None:
         """Keeps the agent's changes."""
+        self.unseen = []
         self.snapshot = []
         self.changed = False
 
     def reject(self, notify: bool = True) -> None:
         """Puts every document the agent changed back as it was before its changes (since the last Keep)."""
         for doc, form, code in self.snapshot:
+            self.saw_code(doc)
             doc.form = form
             doc.code = code
             doc.selection = []
@@ -1546,14 +1582,13 @@ class AgentController:
 
     def project_files(self) -> List[str]:
         """Files of the project the @ popup offers (no hidden, build or secret files), read in the background."""
-        from ..agents.tools import SECRET_FILES
+        from ..agents.tools import is_secret
 
         root = self.project_root()
         found = file_scan.files(root, _FILE_SUFFIXES, 300)
         if self._files is not None and self._files[0] is found:  # the same list as last time
             return self._files[1]
-        out = [p.relative_to(root).as_posix() for p in found
-               if not any(fnmatch.fnmatch(p.name, pattern) for pattern in SECRET_FILES)]
+        out = [p.relative_to(root).as_posix() for p in found if not is_secret(p)]
         self._files = (found, out)
         return out
 
@@ -1594,6 +1629,8 @@ class AgentController:
         """The text of every @ mention, as hidden context blocks of the message."""
         import json
 
+        from ..agents.tools import inside
+
         doc = self.d.doc
         blocks = []
         for m in self.mentions:
@@ -1611,9 +1648,11 @@ class AgentController:
                 continue
             if m.kind == "file":
                 try:
-                    path = self.project_root() / m.key
+                    path = inside(self.project_root(), m.key)  # not a link that leads out of it
                     body = path.read_bytes()[:40_000].decode("utf-8", "replace")
-                except OSError:
+                except OSError as err:
+                    self.d.notify(tr("{name} was not attached: {error}", name=m.label, error=str(err)),
+                                  kind="error", seconds=6)
                     continue
             elif m.kind == "form":
                 body = json.dumps({"form": doc.form.name, "controls": [agent_tools._control_info(c)
@@ -1689,7 +1728,7 @@ class AgentController:
         self.menu = None
         try:
             render = agent_tools.screenshot_job(self.d)
-        except ValueError as err:
+        except (ValueError, PermissionError) as err:
             self.d.notify(str(err), kind="warning", seconds=5)
             return
         self.busy_provider = "screenshot"
@@ -2458,6 +2497,7 @@ class AgentController:
 
     def keep_file(self, name: str) -> None:
         """Keeps the agent's changes to one document."""
+        self.unseen = [doc for doc in self.unseen if doc.display_name != name]
         self.snapshot = [e for e in self.snapshot if e[0].display_name != name]
         self.changed = bool(self.snapshot)
 
@@ -2591,7 +2631,8 @@ class AgentController:
             from ..agents import skills
 
             try:
-                self._skills = skills.discover(self.project_root())
+                root = self.project_root()
+                self._skills = skills.discover(root if self.d.trust.trusted(root) else None)
             except OSError:
                 self._skills = []
         return self._skills
@@ -2734,6 +2775,8 @@ def _kind_of(name: str, tool_: Optional[_agents.Tool]) -> str:
     for prefixes, kind in _KIND_PREFIXES:
         if name.startswith(prefixes):
             return kind
+    if tool_ is not None and tool_.runs:
+        return "execute"
     if tool_ is not None and (tool_.writes or tool_.ui):
         return "edit"
     return "other"

@@ -1,0 +1,5 @@
+# What the release builds the standalone Pyzed Design with (scripts/build_designer.py).
+anthropic
+keyring
+pyinstaller
+uv

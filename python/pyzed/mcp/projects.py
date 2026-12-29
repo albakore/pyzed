@@ -28,21 +28,12 @@ WRITE_LIMIT = 1_000_000
 OUTPUT_LIMIT = 6000
 
 
-def _secret_patterns() -> Sequence[str]:
-    from ..agents.tools import SECRET_FILES
-
-    return SECRET_FILES
-
-
 def resolve(root: Path, path: str = ".") -> Path:
-    """``path`` under ``root``; raises ``PermissionError`` when it points outside it or at a secret file."""
-    root = Path(root).resolve()
-    target = (root / (path or ".")).resolve()
-    if target != root and root not in target.parents:
-        raise PermissionError(f"{path} is outside the folder this server works in ({root})")
-    if any(fnmatch.fnmatch(target.name, p) for p in _secret_patterns()):
-        raise PermissionError(f"{path} may hold secrets, so it is out of reach")
-    return target
+    """``path`` under ``root``; raises ``PermissionError`` when it points outside it, at a secret file or into
+    ``.git``."""
+    from ..agents.tools import inside
+
+    return inside(root, path or ".")
 
 
 def _rel(root: Path, path: Path) -> str:
@@ -50,16 +41,9 @@ def _rel(root: Path, path: Path) -> str:
 
 
 def _walk(base: Path) -> List[Path]:
-    hidden = _secret_patterns()
-    out = []
-    for path in sorted(base.rglob("*")):
-        rel = path.relative_to(base)
-        if any(part in SKIP_DIRS for part in rel.parts) or not path.is_file():
-            continue
-        if any(fnmatch.fnmatch(path.name, p) for p in hidden):
-            continue
-        out.append(path)
-    return out
+    from ..agents.tools import walk
+
+    return list(walk(base, skip=SKIP_DIRS))
 
 
 def _clip(text: str) -> str:

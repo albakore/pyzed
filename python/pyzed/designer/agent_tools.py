@@ -2,8 +2,10 @@
 
 Every tool here runs on the designer's UI thread (``ui=True``), so it changes the document exactly
 like a click would: each change is one undo step, and "Reject" in the agent panel puts the form and
-its code back as they were before the agent started. Tools that write files on disk are marked
-``writes=True`` and ask first (Settings → AI agents → Ask before writing files).
+its code back as they were before the agent started (``edits=True``: they never ask, and the read-only
+profile leaves them out). Tools that write files on disk are marked ``writes=True`` and ask first (Settings →
+AI agents → Ask before writing files), and so does ``screenshot_form`` (``runs=True``) while the form has code
+of the agent that you have not seen run.
 """
 
 from __future__ import annotations
@@ -231,7 +233,7 @@ def designer_tools(d: "Designer") -> List[Tool]:
             "open_tabs": [x.display_name for x in d.panes.all_docs()],
         }
 
-    @tool(ui=True, title="Adding a control")
+    @tool(ui=True, edits=True, title="Adding a control")
     def add_control(type: str, name: str = "", parent: str = "", x: float = 16, y: float = 16,  # noqa: A002
                     width: float = 0, height: float = 0, props: Optional[Dict[str, Any]] = None,
                     style: Optional[Dict[str, Any]] = None) -> Any:
@@ -272,7 +274,7 @@ def designer_tools(d: "Designer") -> List[Tool]:
             doc.rename(control.name, name)
         return _control_info(doc.form[doc.selection[0]] if doc.selection else control)
 
-    @tool(ui=True, title="Adding controls")
+    @tool(ui=True, edits=True, title="Adding controls")
     def add_controls(controls: List[Dict[str, Any]]) -> Any:
         """Places several controls at once (a whole form or group in one call, in order, so a container can be
         the parent of the controls after it) and returns them. One undo step; when one of them is wrong,
@@ -316,7 +318,7 @@ def designer_tools(d: "Designer") -> List[Tool]:
                        "x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"},
                        "height": {"type": "number"}, "props": {"type": "object"}, "style": {"type": "object"}}}
 
-    @tool(ui=True, title="Changing a control")
+    @tool(ui=True, edits=True, title="Changing a control")
     def update_control(name: str, props: Optional[Dict[str, Any]] = None, style: Optional[Dict[str, Any]] = None,
                        x: Optional[float] = None, y: Optional[float] = None, width: Optional[float] = None,
                        height: Optional[float] = None, new_name: str = "", parent: Optional[str] = None,
@@ -355,7 +357,7 @@ def designer_tools(d: "Designer") -> List[Tool]:
         d._selection_changed()
         return _control_info(doc.form[name])
 
-    @tool(ui=True, title="Removing controls")
+    @tool(ui=True, edits=True, title="Removing controls")
     def remove_controls(names: List[str]) -> Any:
         """Deletes controls (and what is inside them)."""
         doc = _doc(d)
@@ -367,7 +369,7 @@ def designer_tools(d: "Designer") -> List[Tool]:
         d._selection_changed()
         return {"removed": removed}
 
-    @tool(ui=True, title="Changing the form")
+    @tool(ui=True, edits=True, title="Changing the form")
     def set_form(title: Optional[str] = None, width: Optional[float] = None, height: Optional[float] = None,
                  theme: Optional[str] = None, resizable: Optional[bool] = None,
                  style: Optional[Dict[str, Any]] = None, direction: Optional[str] = None) -> Any:
@@ -392,7 +394,7 @@ def designer_tools(d: "Designer") -> List[Tool]:
         d._selection_changed()
         return {"selection": list(doc.selection)}
 
-    @tool(ui=True, title="Wiring an event")
+    @tool(ui=True, edits=True, title="Wiring an event")
     def wire_event(event: str, control: str = "") -> Any:
         """Connects an event of a control (or of the form when control is "") to a handler, creating the stub,
         and returns the handler's name and code. Set its code with set_handler.
@@ -410,20 +412,23 @@ def designer_tools(d: "Designer") -> List[Tool]:
         d.code_revision += 1
         return {"handler": handler, "code": doc.handler_source(handler)}
 
-    @tool(ui=True, title="Writing a handler")
+    @tool(ui=True, edits=True, title="Writing a handler")
     def set_handler(handler: str, code: str) -> Any:
         """Replaces one handler function in the form's module with code (a complete def, with its decorators
         and docstring)."""
         doc = _doc(d)
         doc.set_handler_source(handler, code)  # raises SyntaxError and changes nothing when invalid
+        d.agent.wrote_code(doc)
         _sync_editor(d)
         return {"handler": handler, "ok": True}
 
-    @tool(ui=True, title="Writing the module")
+    @tool(ui=True, edits=True, title="Writing the module")
     def set_code(code: str) -> Any:
         """Replaces the whole handlers module of the open form (imports, helpers and every handler)."""
         ast.parse(code)
-        _doc(d).set_code(code)
+        doc = _doc(d)
+        doc.set_code(code)
+        d.agent.wrote_code(doc)
         _sync_editor(d)
         return {"ok": True, "lines": code.count("\n") + 1}
 
@@ -446,7 +451,7 @@ def designer_tools(d: "Designer") -> List[Tool]:
         d.save()
         return {"saved": str(doc.path)}
 
-    @tool(title="Looking at the form")
+    @tool(runs=True, title="Looking at the form")
     def screenshot_form() -> Any:
         """A picture of the open form as it looks when it runs (its handlers' load event runs too)."""
         return [f"Screenshot of {d.doc.display_name}.", Image(d.agent.on_ui(lambda: screenshot_job(d))(),
@@ -478,7 +483,11 @@ def designer_tools(d: "Designer") -> List[Tool]:
         problem = _workspace.check_writable(target)
         if problem is not None:
             raise PermissionError(problem)
-        created = _project.init(target, package=package)
+        if (target / "pyproject.toml").exists():
+            d.trust.need(target)  # someone's project is there already
+        from . import trust as _trust
+
+        created = _trust.create(target, lambda: _project.init(target, package=package))
         d.agent.on_ui(lambda: d.projects.open(str(created.root)))
         return d.agent.on_ui(lambda: project_info(d))
 
@@ -491,6 +500,7 @@ def designer_tools(d: "Designer") -> List[Tool]:
         project = d.agent.on_ui(lambda: d.projects.project)
         if project is None:
             raise ValueError("no project is open; create one with create_project")
+        d.trust.need(project.root)
         result = project.add(spec, dev=dev)
         d.agent.on_ui(d.projects.refresh)
         return {"ok": result.ok, "output": result.output[-3000:]}
@@ -501,6 +511,7 @@ def designer_tools(d: "Designer") -> List[Tool]:
         project = d.agent.on_ui(lambda: d.projects.project)
         if project is None:
             raise ValueError("no project is open")
+        d.trust.need(project.root)
         result = project.check()
         return {"ok": result.ok, "output": result.output[-6000:]}
 
@@ -565,11 +576,11 @@ def project_info(d: "Designer") -> Dict[str, Any]:
     root = Path(project.root)
     files = []
     try:
-        from ..agents.tools import SKIP_DIRS
+        from ..agents.tools import walk
 
-        for path in sorted(root.rglob("*")):
+        for path in walk(root):
             rel = path.relative_to(root)
-            if any(part in SKIP_DIRS or part.startswith(".") for part in rel.parts) or not path.is_file():
+            if any(part.startswith(".") for part in rel.parts):
                 continue
             files.append(rel.as_posix())
             if len(files) >= 200:
@@ -646,6 +657,9 @@ def _run_target(d: "Designer", form: str) -> Tuple[Path, Any, str]:
     else:
         raise ValueError("there is no saved form or script to run: save the open form (save_document), give the "
                          "script that opens the app (form=\"main.py\") or create a project")
+    d.trust.need(d.trust.root_of(target))
+    if project is not None:
+        d.trust.need(project.root)
     unsaved = [x.display_name for x in d.panes.all_docs() if getattr(x, "dirty", False)]
     note = f"Not saved (not included): {', '.join(unsaved)}; save_document saves the open one." if unsaved else ""
     return target, project, note
@@ -711,6 +725,7 @@ def screenshot_job(d: "Designer") -> Callable[[], bytes]:
     doc = d.doc
     if getattr(doc, "is_scene", False):
         raise ValueError("Screenshots show forms; this tab is a component")
+    d.trust.need()  # its code runs
     form = doc.form.copy()
     form.code = None
     data, code = form.to_json(), doc.code

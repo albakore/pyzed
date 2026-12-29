@@ -28,6 +28,10 @@ Los campos de un CSV o TSV se leen como si se escribieran: los números, porcent
 y fechas se convierten en valores, y un campo entre comillas puede tener separadores y saltos
 de línea. La hoja toma el nombre del archivo.
 
+Los archivos de otras personas se pueden abrir sin riesgo: no se ejecutan macros, no se siguen los enlaces a otros
+libros, y un archivo que al descomprimirse ocupa muchísimo más de lo que pesa (una *bomba zip*) da un error en vez de
+llenar la memoria.
+
 ## Guardar
 
 ```python

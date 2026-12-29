@@ -198,13 +198,23 @@ Las herramientas de archivos del agente se niegan a listar, leer, buscar o escri
 credenciales, para que una inyección de prompt escondida en una página web o en un archivo no consiga que se las
 envíe al modelo:
 
-`.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ecdsa*`, `id_ed25519*`, `.netrc`, `.pypirc`,
-`.npmrc` y `.git-credentials`.
+`.env`, `.env.*`, `.envrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `*.ppk`, `*.kdbx`, `id_rsa*`,
+`id_dsa*`, `id_ecdsa*`, `id_ed25519*`, `.netrc`, `_netrc`, `.pypirc`, `.npmrc`, `.pgpass`, `.htpasswd`,
+`.git-credentials`, `credentials.json`, `client_secret*.json`, `service_account*.json` y `service-account*.json`.
+
+Las mayúsculas y minúsculas cuentan igual. La carpeta `.git` también queda fuera de su alcance (su configuración puede
+tener un token, y git ejecuta los programas y hooks escritos ahí), y lo mismo un enlace que lleva fuera de la carpeta.
 
 Tampoco se ofrecen en el menú de <kbd>@</kbd>, y los agentes externos siguen la misma regla cuando piden archivos a
 Pyzed. La lista es `pyzed.agents.tools.SECRET_FILES`; pasa la tuya a `file_tools(carpeta, hidden=...)` en tu app.
 Las claves tampoco se escriben nunca en las conversaciones ni en los ajustes, y el campo solo muestra una vista
 enmascarada.
+
+## A dónde se envía una clave
+
+Una clave solo viaja a la dirección configurada para su proveedor. Si ese servidor redirige a otro sitio, Pyzed quita
+la clave y cualquier otra cabecera que pueda identificarte, y se rechazan las direcciones que no sean `http://` o
+`https://`.
 
 ## Buenas prácticas
 
