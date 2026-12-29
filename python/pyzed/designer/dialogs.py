@@ -21,6 +21,7 @@ from . import keymap as _keymap
 from . import new as _new
 from . import panels as _panels
 from . import telemetry as _telemetry
+from . import thumbnails as _thumbnails
 from .locale import tr
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -119,13 +120,19 @@ KINDS = (
 )
 
 
-def _choice_card(title: str, description: str, selected: bool, on_press: Any, t: Theme, icon: Optional[str] = None) -> Any:
+def _choice_card(title: str, description: str, selected: bool, on_press: Any, t: Theme, icon: Optional[str] = None,
+                 *, picture: Any = None, height: Optional[float] = None) -> Any:
+    """A card to choose one of several: what it is and, over it, a ``picture``. The cards of a row take the same
+    ``height``."""
     head = ui.label(title, weight="semibold", size="sm", theme=t)
     if icon:
         head = _core.row([_icon(icon, size=14, color=t.accent if selected else t.text_muted), head], spacing=6,
                          align="center")
+    text = _core.column([head, ui.label(description, size="xs", color="text_muted", theme=t)], spacing=2, width="fill")
+    if picture is not None:
+        text = _core.column([picture, text], spacing=8, width="fill")
     return _core.button(
-        _core.column([head, ui.label(description, size="xs", color="text_muted", theme=t)], spacing=2, width="fill"),
+        _core.container(text, width="fill", height=height),
         on_press, padding=(8, 10), width="fill", bg=t.element_selected if selected else t.surface,
         hover_bg=t.element_hover, border_color=t.border_selected if selected else t.border_variant,
         border_width=1, radius=t.radius)
@@ -136,38 +143,38 @@ def new_form(d: "Designer", t: Theme) -> Any:
     s = d.new_state
     component = s.get("kind") == "component"
     kinds = _core.grid([_choice_card(tr(label), tr(text), s.get("kind", "form") == key,
-                                     lambda k=key: d.set_new("kind", k), t, icon=icon)
+                                     lambda k=key: d.set_new("kind", k), t, icon=icon, height=62)
                         for key, label, icon, text in KINDS], columns="1fr 1fr 1fr", spacing=8)
     if component:
         return _new_component(d, t, kinds)
     if s.get("kind") == "shader":
         return _new_shader(d, t, kinds)
     cards = [_choice_card(tr(template.label), tr(template.description), template.name == s["template"],
-                          lambda name=template.name: d.set_new("template", name), t)
+                          lambda name=template.name: d.set_new("template", name), t,
+                          picture=_thumbnails.template(template.name, t), height=156)
              for template in _new.templates()]
-    grid = _core.grid(cards, columns="1fr 1fr", spacing=8)
+    grid = _core.grid(cards, columns="1fr 1fr 1fr", spacing=8)
     folder = Path(s["folder"] or ".")
     path = folder / f"{s['name'] or 'form1'}.pzform"
     exists = path.exists()
     body = _core.column([
         kinds,
-        ui.field(tr("Name"), ui.input(s["name"], lambda v: d.set_new("name", v), mono=True, width=240,
+        ui.field(tr("Name"), ui.input(s["name"], lambda v: d.set_new("name", v), mono=True, width=320,
                                   on_submit=d.create_new_form, id="new-form-name", theme=t),
                  description=tr("File name and handler prefix"), theme=t),
         ui.field(tr("Title"), ui.input(s["title"], lambda v: d.set_new("title", v), placeholder=tr("Same as the name"),
-                                   width=240, theme=t), theme=t),
+                                   width=320, theme=t), theme=t),
         ui.field(tr("Folder"), _core.container(ui.path_input(
             s["folder"], lambda v: d.set_new("folder", v), folder=True, relative_to=_panels.path_base(d),
-            title=tr("Folder"), theme=t), width=240),
+            title=tr("Folder"), theme=t), width=320),
                  description=tr("Creates {path}", path=path), theme=t),
         ui.label(tr("Template"), size="sm", weight="medium", theme=t),
         grid,
         ui.callout(tr("{name} already exists", name=path.name), tr("Pick another name or folder."), tint="warning", theme=t)
         if exists else None,
     ], spacing=10)
-    return ui.modal(body, title=tr("New form"), on_close=d.close_dialog, width=560, theme=t, footer=[
+    return ui.modal(body, title=tr("New form"), on_close=d.close_dialog, width=680, theme=t, footer=[
         ui.button(tr("Unsaved form"), d.create_untitled_form, variant="ghost", theme=t),
-        _core.space(width="fill"),
         ui.button(tr("Cancel"), d.close_dialog, variant="ghost", theme=t),
         ui.button(tr("Create"), d.create_new_form, variant="solid", disabled=exists, theme=t),
     ])
@@ -187,21 +194,21 @@ def _new_component(d: "Designer", t: Theme, kinds: Any) -> Any:
     chosen = next((label for label, p in bases.items() if p == s.get("extends")), none)
     body = _core.column([
         kinds,
-        ui.field(tr("Name"), ui.input(name, lambda v: d.set_new("name", v), mono=True, width=240,
+        ui.field(tr("Name"), ui.input(name, lambda v: d.set_new("name", v), mono=True, width=320,
                                   on_submit=d.create_new_component, id="new-form-name", theme=t),
                  description=tr("Class {name}", name=_scene_code.class_identifier(name)), theme=t),
         ui.field(tr("Folder"), _core.container(ui.path_input(
             s["folder"], lambda v: d.set_new("folder", v), folder=True, relative_to=_panels.path_base(d),
-            title=tr("Folder"), theme=t), width=240),
+            title=tr("Folder"), theme=t), width=320),
                  description=tr("Creates {path}", path=path), theme=t),
         ui.field(tr("Inherits from"),
-                 ui.select([none, *bases], chosen, lambda v: d.set_new("extends", bases.get(v, "")), width=240,
+                 ui.select([none, *bases], chosen, lambda v: d.set_new("extends", bases.get(v, "")), width=320,
                            theme=t),
                  description=tr("Starts with its controls, properties, events and methods"), theme=t),
         ui.callout(tr("{name} already exists", name=path.name), tr("Pick another name or folder."), tint="warning", theme=t)
         if exists else None,
     ], spacing=10)
-    return ui.modal(body, title=tr("New component"), on_close=d.close_dialog, width=560, theme=t, footer=[
+    return ui.modal(body, title=tr("New component"), on_close=d.close_dialog, width=680, theme=t, footer=[
         _core.space(width="fill"),
         ui.button(tr("Cancel"), d.close_dialog, variant="ghost", theme=t),
         ui.button(tr("Create component"), d.create_new_component, variant="solid", icon="component",
@@ -222,19 +229,19 @@ def _new_shader(d: "Designer", t: Theme, kinds: Any) -> Any:
              for key, title, text in shader_doc.templates()]
     body = _core.column([
         kinds,
-        ui.field(tr("Name"), ui.input(name, lambda v: d.set_new("name", v), mono=True, width=240,
+        ui.field(tr("Name"), ui.input(name, lambda v: d.set_new("name", v), mono=True, width=320,
                                   on_submit=d.create_new_shader, id="new-form-name", theme=t),
                  description=tr("The file name, and how code loads it"), theme=t),
         ui.field(tr("Folder"), _core.container(ui.path_input(
             s["folder"], lambda v: d.set_new("folder", v), folder=True, relative_to=_panels.path_base(d),
-            title=tr("Folder"), theme=t), width=240),
+            title=tr("Folder"), theme=t), width=320),
                  description=tr("Creates {path}", path=path), theme=t),
         ui.label(tr("Template"), size="sm", weight="medium", theme=t),
         _core.grid(cards, columns="1fr 1fr", spacing=8),
         ui.callout(tr("{name} already exists", name=path.name), tr("Pick another name or folder."), tint="warning", theme=t)
         if exists else None,
     ], spacing=10)
-    return ui.modal(body, title=tr("New shader"), on_close=d.close_dialog, width=560, theme=t, footer=[
+    return ui.modal(body, title=tr("New shader"), on_close=d.close_dialog, width=680, theme=t, footer=[
         _core.space(width="fill"),
         ui.button(tr("Cancel"), d.close_dialog, variant="ghost", theme=t),
         ui.button(tr("Create shader"), d.create_new_shader, variant="solid", icon="blend", disabled=exists, theme=t),

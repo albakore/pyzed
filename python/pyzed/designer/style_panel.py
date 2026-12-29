@@ -41,7 +41,7 @@ def sections(d: "Designer", name: Optional[str], style: dict, t: Theme, prop_row
              group: Callable[[str], Any], *, keys: Optional[Collection[str]] = None) -> List[Any]:
     """The style sections of control ``name`` (the form's global style when ``None``), each started with
     ``group(title)``. ``keys`` limits them to some style properties (the global style edits fewer)."""
-    from .panels import _background_rows, _color_editor
+    from .panels import _background_rows, _color_editor, style_state
 
     def wanted(key: str) -> bool:
         return keys is None or key in keys
@@ -49,30 +49,34 @@ def sections(d: "Designer", name: Optional[str], style: dict, t: Theme, prop_row
     def setter(key: str) -> Callable[[Any], None]:
         return lambda v: d.set_style(name, key, v)
 
-    def num(key: str, **kwargs: Any) -> Any:
-        value = style.get(key)
-        return prop_editors.number(float(value) if isinstance(value, (int, float)) else 0.0, setter(key), t,
-                                   **kwargs)
+    def num(key: str, *, unset: str = "Auto", **kwargs: Any) -> Any:
+        return prop_editors.number(style.get(key), setter(key), t, placeholder=tr(unset), **kwargs)
+
+    def row(title: str, editor: Any, *keys: str, **kwargs: Any) -> Any:
+        """The row that edits the style properties ``keys``, marked when they are set."""
+        return prop_row(title, editor, t, state=style_state(d, name, keys), **kwargs)
 
     rows: List[Any] = []
     # -- Text
     text: List[Any] = []
     if wanted("font") or wanted("weight"):
-        text.append(prop_row("Font", prop_editors.pair(_choice("font", style.get("font"), setter("font"), t),
-                                                       _choice("weight", style.get("weight"), setter("weight"), t)),
-                             t, tip=tr("Family and weight (Default keeps the component's)")))
+        text.append(row("Font", prop_editors.pair(_choice("font", style.get("font"), setter("font"), t),
+                                                  _choice("weight", style.get("weight"), setter("weight"), t)),
+                        "font", "weight", tip=tr("Family and weight (Default keeps the component's)")))
     if wanted("size") or wanted("line_height"):
-        text.append(prop_row("Size", prop_editors.pair(
-            num("size", min=0, max=96, suffix="px", tip="Font size; 0 keeps the component's own size"),
-            num("line_height", min=0, max=4, step=0.1, suffix="×", tip="Line height, a multiple of the font size")),
-            t, tip=tr("Font size and line height")))
+        text.append(row("Size", prop_editors.pair(
+            num("size", min=0, max=96, suffix="px", start=d.doc.form.font_size,
+                tip="Font size; 0 keeps the component's own size"),
+            num("line_height", min=0, max=4, step=0.1, suffix="×", start=1.3,
+                tip="Line height, a multiple of the font size")),
+            "size", "line_height", tip=tr("Font size and line height")))
     if wanted("color"):
-        text.append(prop_row("Color", _color_editor(d, name, "color", style.get("color"), setter("color"), t), t,
-                             tip=tr("Text color: a theme token (accent, text_muted...) or #rrggbb")))
+        text.append(row("Color", _color_editor(d, name, "color", style.get("color"), setter("color"), t), "color",
+                        tip=tr("Text color: a theme token (accent, text_muted...) or #rrggbb")))
     if wanted("italic"):
-        text.append(prop_row("Italic", prop_editors.segmented(
-            [(c, prop_editors.choice_label(c), None) for c in styling.TRISTATE],
-            styling.choice_of("italic", style.get("italic")), setter("italic"), t), t))
+        text.append(row("Italic", prop_editors.segmented(
+            [(c, prop_editors.segment_label(c), None) for c in styling.TRISTATE],
+            styling.choice_of("italic", style.get("italic")), setter("italic"), t), "italic"))
     if text:
         rows += [group("Text"), *text]
     # -- Fill
@@ -81,17 +85,17 @@ def sections(d: "Designer", name: Optional[str], style: dict, t: Theme, prop_row
     # -- Border
     border: List[Any] = []
     if wanted("border_color"):
-        border.append(prop_row("Color", _color_editor(d, name, "border_color", style.get("border_color"),
-                                                      setter("border_color"), t, "none"), t))
+        border.append(row("Color", _color_editor(d, name, "border_color", style.get("border_color"),
+                                                 setter("border_color"), t, "none"), "border_color"))
     if wanted("border_width"):
-        border.append(prop_row("Width", num("border_width", min=0, max=32, suffix="px"), t))
+        border.append(row("Width", num("border_width", min=0, max=32, suffix="px"), "border_width"))
     if wanted("radius"):
         box_key = f"{name}:radius"
         value = style.get("radius")
-        border.append(prop_row("Corners", prop_editors.box_editor(d, box_key, value, setter("radius"), t,
-                                                                  corners=True), t,
-                               tip=tr("Corner radius: one for all, or one per corner"),
-                               lines=2 if prop_editors.is_split(d, box_key, value) else 1))
+        border.append(row("Corners", prop_editors.box_editor(d, box_key, value, setter("radius"), t,
+                                                             corners=True), "radius",
+                          tip=tr("Corner radius: one for all, or one per corner"),
+                          lines=2 if prop_editors.is_split(d, box_key, value) else 1))
     if border:
         rows += [group("Border"), *border]
     # -- Spacing
@@ -103,9 +107,9 @@ def sections(d: "Designer", name: Optional[str], style: dict, t: Theme, prop_row
     elif wanted("padding"):
         box_key = f"{name}:padding"
         value = style.get("padding")
-        spacing.append(prop_row("Padding", prop_editors.box_editor(d, box_key, value, setter("padding"), t), t,
-                                lines=2 if prop_editors.is_split(d, box_key, value) else 1,
-                                tip=tr("Space inside the box, between its border and its content")))
+        spacing.append(row("Padding", prop_editors.box_editor(d, box_key, value, setter("padding"), t), "padding",
+                           lines=2 if prop_editors.is_split(d, box_key, value) else 1,
+                           tip=tr("Space inside the box, between its border and its content")))
     if wanted("align_x") and wanted("align_y"):
         ax = styling.choice_of("align_x", style.get("align_x"))
         ay = styling.choice_of("align_y", style.get("align_y"))
@@ -116,20 +120,21 @@ def sections(d: "Designer", name: Optional[str], style: dict, t: Theme, prop_row
 
         reset = ui.button(tr("Default"), lambda: place("", ""), variant="ghost", size="xs", theme=t) \
             if ax or ay else None
-        spacing.append(prop_row("Align content", _core.row([
+        spacing.append(row("Align content", _core.row([
             prop_editors.align_box(ax, ay, place, t),
             _core.container(_core.column([
                 ui.label(tr("Where the content sits inside the box"), size="xs", color="text_muted", theme=t),
-                reset], spacing=4), width="fill", padding=(0, 0, 0, 8))], align="center"), t, lines=3))
+                reset], spacing=4), width="fill", padding=(0, 0, 0, 8))], align="center"), "align_x", "align_y",
+            lines=3))
     if wanted("max_width") and wanted("max_height"):
-        spacing.append(prop_row("Max size", prop_editors.pair(
-            num("max_width", min=0, max=4096, step=8, tag="W", drag_step=1, tip="0 means no limit"),
-            num("max_height", min=0, max=4096, step=8, tag="H", drag_step=1, tip="0 means no limit")), t,
-            tip=tr("The most room the content takes (0: no limit)")))
+        spacing.append(row("Max size", prop_editors.pair(
+            num("max_width", unset="none", min=0, max=4096, step=8, tag="W", drag_step=1, tip="0 means no limit"),
+            num("max_height", unset="none", min=0, max=4096, step=8, tag="H", drag_step=1, tip="0 means no limit")),
+            "max_width", "max_height", tip=tr("The most room the content takes (0: no limit)")))
     if wanted("clip"):
-        spacing.append(prop_row("Clip content", prop_editors.segmented(
-            [(c, prop_editors.choice_label(c), None) for c in styling.TRISTATE],
-            styling.choice_of("clip", style.get("clip")), setter("clip"), t), t,
+        spacing.append(row("Clip content", prop_editors.segmented(
+            [(c, prop_editors.segment_label(c), None) for c in styling.TRISTATE],
+            styling.choice_of("clip", style.get("clip")), setter("clip"), t), "clip",
             tip=tr("Cut what overflows the box")))
     if spacing:
         rows += [group("Spacing"), *spacing]

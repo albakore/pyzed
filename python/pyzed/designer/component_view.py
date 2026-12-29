@@ -268,6 +268,7 @@ def live_surface(d: "Designer", t: Theme) -> Any:
         except Exception as err:  # noqa: BLE001 - e.g. a prop of the wrong type
             body = ui.callout(tr("Cannot render {name}", name=scene.name), f"{type(err).__name__}: {err}",
                               tint="error", theme=t)
+    from . import surface
     from .runtime import theme_for
 
     ft = theme_for(scene, d.preview_theme)
@@ -294,7 +295,7 @@ def live_surface(d: "Designer", t: Theme) -> Any:
     hint = ui.label(tr("Change the values in the inspector: the component runs with them."), size="xs",
                     color="text_muted", theme=t)
     content = _core.column([frame, log, hint], spacing=10)
-    return _core.scrollable(_core.container(content, padding=48), direction="both", width="fill", height="fill")
+    return surface.board(d, content, t)
 
 
 # -- the Members panel -----------------------------------------------------------------------

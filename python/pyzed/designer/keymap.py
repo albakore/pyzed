@@ -93,6 +93,10 @@ _CANVAS: Tuple[Tuple[str, str, Tuple[str, ...]], ...] = (
     ("nudge_grid_up", "Move up by one grid step", ("shift-up",)),
     ("nudge_grid_down", "Move down by one grid step", ("shift-down",)),
     ("open_main_event", "Open the main event", ("enter",)),
+    ("rename", "Rename", ("f2",)),
+    ("select_next", "Select the next control", ("alt-right",)),
+    ("select_previous", "Select the previous control", ("alt-left",)),
+    ("select_parent", "Select the container", ("shift-enter",)),
 )
 #: Commands that also have a second key on the canvas.
 _CANVAS_EXTRA = (("ctrl-y", "workspace::redo"), ("backspace", "workspace::delete"))

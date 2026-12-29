@@ -178,7 +178,7 @@ def _scrubber(value: float, on_change: Any, clamp: Any, step: float, drag_step: 
 
 
 def number_field(
-    value: float,
+    value: Optional[float],
     on_change: Any = None,
     *,
     min: Optional[float] = None,  # noqa: A002
@@ -196,6 +196,8 @@ def number_field(
     steppers: bool = True,
     drag: bool = True,
     drag_step: Optional[float] = None,
+    placeholder: Optional[str] = None,
+    start: Optional[float] = None,
     theme: Optional[Theme] = None,
 ) -> _core.Widget:
     """A numeric input with −/+ buttons (Zed's ``NumericStepper``) that you can also drag, like Figma's.
@@ -209,6 +211,8 @@ def number_field(
     ``decimals`` fixes how many decimals it shows (by default, as many as ``step``).
     ``steppers=False`` leaves out the −/+ buttons (a compact field, as in a property grid)
     and ``drag=False`` makes it a plain text field.
+    ``value=None`` is a number not set yet: the field shows ``placeholder`` (``"Auto"``) and dragging or
+    stepping it begins from ``start`` (by default ``min``, or 0).
 
     Events:
         ``on_change(value)``: Callable that receives the new value.
@@ -217,6 +221,10 @@ def number_field(
     t = _theme(theme)
     if disabled:
         on_change = None
+
+    unset = value is None
+    if value is None:
+        value = start if start is not None else min if min is not None else 0
 
     def clamp(v: float) -> float:
         if min is not None:
@@ -263,10 +271,12 @@ def number_field(
             return on_change(max)
         return None
 
-    text = f"{value:.{decimals}f}" if decimals is not None else _format(value, step)
+    text = "" if unset else f"{value:.{decimals}f}" if decimals is not None else _format(value, step)
     muted = "text_disabled" if disabled else "text_muted"
     field = _core.text_input(
         text,
+        placeholder=placeholder or "",
+        placeholder_color=t.text_placeholder,
         on_input=typed if on_change else None,
         on_submit=None if disabled else on_submit,
         id=id,
@@ -285,10 +295,11 @@ def number_field(
     box = _core.container(
         _core.row(
             [
-                side("minus", -step, disabled or (min is not None and value <= min)) if steppers else None,
+                side("minus", -step, disabled or (min is not None and value <= min and not unset))
+                if steppers else None,
                 label(prefix, size="sm", color=muted, theme=t) if prefix else None,
                 field,
-                label(suffix, size="sm", color=muted, theme=t) if suffix else None,
+                label(suffix, size="sm", color=muted, theme=t) if suffix and not unset else None,
                 side("plus", step, disabled or (max is not None and value >= max)) if steppers else None,
             ],
             align="center",

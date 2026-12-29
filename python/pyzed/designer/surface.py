@@ -11,15 +11,18 @@ Layers, bottom to top (one ``stack`` sized like the form):
 
 Hidden controls (dialogs, drawers, pages that code shows) are left out, so they do not pile up on the
 form. Selecting one, here or in the outline, draws it in front of the dimmed form with a chip that
-names it (``hidden_chip``); Esc or a click outside goes back. **View → Show all hidden controls** draws
+names it (``hidden_chip``); Esc or a click outside goes back. **View → Canvas → Show all hidden controls** draws
 them all, dimmed, as before.
 
 Non-visual components (timers, file watchers, processes...) are not drawn on the form: they sit in
 the component tray under it, as in Visual Basic and Qt Designer (``tray``).
 
 The stack sits in a ``mouse_area`` whose ``on_move`` reports the pointer in form
-coordinates (where a click lands); the scroll view around it has another one that
-reports view coordinates, whose deltas drive drags even past the form's edges.
+coordinates (where a click lands); the board around it (``_core.board``), which scrolls and zooms, reports
+the pointer in its content's coordinates, whose deltas drive drags even past the form's edges.
+
+Handles, tags and guides are drawn inside the form, so they are measured in ``u``: one pixel of the screen in
+form coordinates (``CanvasView.unit``). They keep their size whatever the zoom.
 """
 
 from __future__ import annotations
@@ -27,15 +30,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from .. import _core, draw, ui
+from ..ui import frame as _frame
 from ..icons import icon as _icon
 from ..theme import Theme, alpha
+from . import canvas as _canvas
 from . import component_view as _component_view
 from . import components as _components
 from . import layout as _layout
 from . import roles as _roles
 from . import styling
 from . import tab_order as _tab_order
-from .geometry import HANDLES
+from .geometry import HANDLES, intersects
 from .locale import tr
 from .model import Control
 from .binding import translate
@@ -45,8 +50,13 @@ if TYPE_CHECKING:  # pragma: no cover
     from .app import Designer
 
 CHROME_HEIGHT = 30.0
-MARGIN = 48.0
-HANDLE = 7.0
+#: The soft outline around the form's window.
+FRAME = 3.0
+#: Space left around the form when it is fitted to the canvas.
+MARGIN = 40.0
+HANDLE = 8.0
+#: The width of a character of the tags' monospaced font, for a font size of 1.
+MONO_WIDTH = 0.6
 GRIP_HEIGHT = 16.0
 #: The height of the name and size tag over the selected control.
 TAG_HEIGHT = 17.0
@@ -90,34 +100,102 @@ def _chrome(title: str, width: float, t: Theme, component: bool = False, style: 
     return ui.window_title_bar(title, style=style, width=width, theme=t)
 
 
-def _handles(d: "Designer", rect: Tuple[float, float, float, float], t: Theme) -> List[Any]:
+def form_origin(d: "Designer") -> Tuple[float, float]:
+    """Where the form's client area starts inside what the board shows: past the frame's outline and the title
+    bar."""
+    bar = CHROME_HEIGHT if getattr(d.doc, "is_scene", False) else _frame.HEIGHTS.get(frame_style(d), 32.0)
+    return (FRAME, FRAME + bar)
+
+
+#: The cursor over each handle: along the side it moves, or the diagonal of its corner.
+CURSORS = {"n": "resize-vertical", "s": "resize-vertical", "e": "resize-horizontal", "w": "resize-horizontal",
+           "nw": "resize-diagonal-down", "se": "resize-diagonal-down", "ne": "resize-diagonal-up",
+           "sw": "resize-diagonal-up"}
+
+
+def _handles(d: "Designer", rect: Tuple[float, float, float, float], t: Theme, u: float = 1.0) -> List[Any]:
+    """The squares that resize the selected control. The ones in the middle of a side are left out where they
+    would cover the control, but the whole side can still be dragged."""
     x, y, w, h = rect
+    size = HANDLE * u
+    out = []
+    # the sides: invisible strips, under the squares
+    for name, (sx, sy, sw, sh) in {"n": (x, y - size / 2, w, size), "s": (x, y + h - size / 2, w, size),
+                                   "w": (x - size / 2, y, size, h), "e": (x + w - size / 2, y, size, h)}.items():
+        out.append(_core.pin(_core.mouse_area(_core.container(width=max(sw, 1), height=max(sh, 1)),
+                                              on_press=lambda n=name: d.press_handle(n), cursor=CURSORS[name]),
+                             x=sx, y=sy))
     spots = {
         "nw": (x, y), "n": (x + w / 2, y), "ne": (x + w, y), "e": (x + w, y + h / 2),
         "se": (x + w, y + h), "s": (x + w / 2, y + h), "sw": (x, y + h), "w": (x, y + h / 2),
     }
-    cursors = {"n": "resize-vertical", "s": "resize-vertical", "e": "resize-horizontal", "w": "resize-horizontal"}
-    out = []
+    roomy = {"n": w >= 4 * size, "s": w >= 4 * size, "e": h >= 4 * size, "w": h >= 4 * size}
     for name in HANDLES:
+        if not roomy.get(name, True):
+            continue
         hx, hy = spots[name]
-        box = _core.container(width=HANDLE, height=HANDLE, bg=t.background, border_color=t.accent,
-                              border_width=1.5, radius=1.5)
+        box = _core.container(width=size, height=size, bg="#ffffff", border_color=t.accent,
+                              border_width=1.5 * u, radius=2 * u)
         out.append(_core.pin(_core.mouse_area(box, on_press=lambda n=name: d.press_handle(n),
-                                              cursor=cursors.get(name, "crosshair")),
-                             x=hx - HANDLE / 2, y=hy - HANDLE / 2))
+                                              cursor=CURSORS[name]),
+                             x=hx - size / 2, y=hy - size / 2))
     return out
 
 
-def size_tag(c: Any, rect: Tuple[float, float, float, float], t: Theme, *, right: bool = False) -> Any:
-    """The tag over the selected control with its name and size (``sign_in · 344 × 32``), above its top-left
-    corner (top-right with ``right``, where a container's grip tab sits on the left) or, at the top of the form,
-    below its bottom edge."""
+def _tag(text: str, t: Theme, u: float, bg: Optional[str] = None) -> Tuple[Any, float]:
+    """A small label over the canvas and its width in form coordinates (``pin`` places its corner)."""
+    size = 10.5 * u
+    width = len(text) * size * MONO_WIDTH + 12 * u
+    return _core.container(_core.text(text, size=size, font="mono", weight="medium", color=t.on_accent, wrap=False),
+                           width=width, height=TAG_HEIGHT * u, center=True, radius=t.radius_sm * u,
+                           bg=bg or t.accent), width
+
+
+def tag_spot(rect: Tuple[float, float, float, float], width: float, others: List[Tuple[float, float, float, float]],
+             size: Tuple[float, float], u: float = 1.0) -> Tuple[float, float]:
+    """Where the size tag of the control at ``rect`` goes: centered under it, or over it when there it would
+    cover another control (``others``) and above it would not. It always stays inside the form."""
     x, y, w, h = rect
-    text = f"{c.name} · {w:g} × {h:g}"
-    tag = _core.container(_core.text(text, size=10, font="mono", weight="medium", color=t.on_accent, wrap=False),
-                          padding=(2, 6), radius=t.radius_sm, bg=t.accent)
-    left = x + w - (len(text) * 6.0 + 12) if right else x - 1  # pin places a point: the width is a guess
-    return _core.pin(tag, x=max(left, 0), y=y - TAG_HEIGHT - HANDLE if y >= TAG_HEIGHT + HANDLE else y + h + HANDLE)
+    height, gap = TAG_HEIGHT * u, (HANDLE / 2 + 4) * u
+    left = min(max(x + (w - width) / 2, 0.0), max(size[0] - width, 0.0))
+    below, above = y + h + gap, y - gap - height
+
+    def covers(top: float) -> bool:
+        return any(intersects((left, top, width, height), r) for r in others)
+
+    fits_below, fits_above = below + height <= size[1], above >= 0
+    if fits_below and (not fits_above or not covers(below) or covers(above)):
+        return left, below
+    if fits_above:
+        return left, above
+    return left, max(y + h - height - gap, 0.0)  # as tall as the form: inside it
+
+
+def size_tag(d: "Designer", c: Any, rects: Dict[str, Tuple[float, float, float, float]], t: Theme,
+             u: float = 1.0) -> Any:
+    """The tag next to the selected control with its size (``344 × 32``), clear of the controls around it."""
+    rect = rects.get(c.name, c.rect)
+    form = d.doc.form
+    around = {a.name for a in form.ancestors(c.name)} | {x.name for x in form.descendants(c.name)} | {c.name}
+    others = [rects[o.name] for o in form.controls
+              if o.name in rects and o.name not in around and _components.spec(o.type).visual and d.on_canvas(o)]
+    tag, width = _tag(f"{rect[2]:g} × {rect[3]:g}", t, u)
+    x, y = tag_spot(rect, width, others, (form.width, form.height), u)
+    return _core.pin(tag, x=x, y=y)
+
+
+def measure_layers(d: "Designer", t: Theme, u: float = 1.0) -> List[Any]:
+    """The distances of ``canvas.measures``: a line for each and its length in the middle."""
+    out = []
+    for (x1, y1, x2, y2), length in d.measures:
+        out.append(_core.pin(_core.container(width=max(x2 - x1, u), height=max(y2 - y1, u), bg=t.guide),
+                             x=x1, y=y1))
+        tag, width = _tag(f"{length:g}", t, u, t.guide)
+        across = y2 - y1 > x2 - x1  # a vertical line: its length at its right
+        at = ((x1 + 4 * u, (y1 + y2 - TAG_HEIGHT * u) / 2) if across else
+              ((x1 + x2 - width) / 2, y1 + 4 * u))
+        out.append(_core.pin(tag, x=max(at[0], 0), y=max(at[1], 0)))
+    return out
 
 
 def grips(d: "Designer", rects: Optional[Dict[str, Tuple[float, float, float, float]]] = None) -> List[Tuple[str, float, float]]:
@@ -130,6 +208,8 @@ def grips(d: "Designer", rects: Optional[Dict[str, Tuple[float, float, float, fl
     if d.tool or (d.drag is not None and d.drag.mode != "band") or d.carry is not None:
         return []
     rects = rects if rects is not None else d.rects
+    u = _canvas.view(doc).unit
+    height = GRIP_HEIGHT * u
     wanted = set()
     for c in doc.selected:
         wanted.add(c.name)
@@ -137,7 +217,7 @@ def grips(d: "Designer", rects: Optional[Dict[str, Tuple[float, float, float, fl
     if d.over_form:
         px, py = d.pointer
         for name, (x, y, w, h) in rects.items():
-            if x <= px <= x + w and y - GRIP_HEIGHT <= py <= y + h:
+            if x <= px <= x + w and y - height <= py <= y + h:
                 wanted.add(name)
     out = []
     for c, _depth in form.walk():
@@ -146,18 +226,18 @@ def grips(d: "Designer", rects: Optional[Dict[str, Tuple[float, float, float, fl
         if not d.on_canvas(c):
             continue
         x, y, _w, _h = rects[c.name]
-        out.append((c.name, x + HANDLE, y - GRIP_HEIGHT - 1 if y >= GRIP_HEIGHT + 1 else y + 1))
+        out.append((c.name, x + HANDLE * u, y - height - u if y >= height + u else y + u))
     return out
 
 
-def _grip(d: "Designer", name: str, t: Theme) -> Any:
+def _grip(d: "Designer", name: str, t: Theme, u: float = 1.0) -> Any:
     selected = d.doc.is_selected(name)
+    color = t.on_accent if selected else t.accent
     chip = _core.container(
-        _core.row([_icon("grip-vertical", size=11, color=t.background if selected else t.accent),
-                   ui.label(name, size="xs", color=t.background if selected else t.accent, theme=t, wrap=False)],
-                  spacing=3, align="center"),
-        height=GRIP_HEIGHT, padding=(0, 5, 0, 3), align_y="center", radius=3,
-        bg=t.accent if selected else t.background, border_color=t.accent, border_width=1,
+        _core.row([_icon("grip-vertical", size=11 * u, color=color),
+                   _core.text(name, size=11 * u, color=color, wrap=False)], spacing=3 * u, align="center"),
+        height=GRIP_HEIGHT * u, padding=(0, 5 * u, 0, 3 * u), align_y="center", radius=3 * u,
+        bg=t.accent if selected else t.background, border_color=t.accent, border_width=u,
     )
     return _core.mouse_area(chip, on_press=lambda: d.press_control(name),
                             on_right_press=lambda: d.open_context_menu(name), cursor="move")
@@ -186,6 +266,7 @@ def form_surface(d: "Designer", t: Theme) -> Any:
     ctx.language = d.preview_language
     ctx.form = form
     w, h = form.width, form.height
+    u = _canvas.view(doc).unit
 
     layers: List[Any] = [_core.container(width="fill", height="fill", bg=ft.background)]
     painted = styling.background_layer(form.style, ft)
@@ -246,7 +327,7 @@ def form_surface(d: "Designer", t: Theme) -> Any:
     if target is not None and target.name in rects:
         tx, ty, tw, th = rects[target.name]
         layers.append(_core.pin(_core.container(width=tw, height=th, bg=alpha(t.accent, 0.06),
-                                                border_color=t.accent, border_width=2, radius=2), x=tx, y=ty))
+                                                border_color=t.accent, border_width=2 * u, radius=2 * u), x=tx, y=ty))
 
     # 3. hit boxes: select, drag, double-click to open the default event, right-click menu
     for c in shown:
@@ -266,37 +347,44 @@ def form_surface(d: "Designer", t: Theme) -> Any:
         primary = c is doc.primary
         x, y, cw, ch = rects.get(c.name, c.rect)
         layers.append(_core.pin(_core.container(
-            width=cw + 2, height=ch + 2,
-            border_color=t.accent if primary else alpha(t.accent, 0.6), border_width=1.5 if primary else 1,
-        ), x=x - 1, y=y - 1))
+            width=cw + 2 * u, height=ch + 2 * u,
+            border_color=t.accent if primary else alpha(t.accent, 0.6), border_width=(1.5 if primary else 1) * u,
+        ), x=x - u, y=y - u))
         if c.locked:
-            layers.append(_core.pin(_icon("lock", size=11, color=t.accent), x=x + cw - 12, y=y - 14))
+            layers.append(_core.pin(_icon("lock", size=11 * u, color=t.accent), x=x + cw - 12 * u, y=y - 14 * u))
     for name in bound:  # a link on the controls that follow the component's properties
         if name in rects and any(c.name == name for c in shown):
             x, y, cw, _ch = rects[name]
             layers.append(_core.pin(link_badge(t), x=x + cw - 9, y=y - 7))
     if len(selected) == 1 and selected[0] is doc.primary and not doc.primary.locked \
             and not d.tab_order_mode:  # type: ignore[union-attr]
-        layers.extend(_handles(d, rects.get(doc.primary.name, doc.primary.rect), t))  # type: ignore[union-attr]
-    if len(selected) == 1 and not d.tab_order_mode:
-        gripped = any(name == selected[0].name for name, _x, _y in grips(d, rects))
-        layers.append(size_tag(selected[0], rects.get(selected[0].name, selected[0].rect), t, right=gripped))
+        layers.extend(_handles(d, rects.get(doc.primary.name, doc.primary.rect), t, u))  # type: ignore[union-attr]
+    if len(selected) == 1 and not d.tab_order_mode and not d.measures:
+        layers.append(size_tag(d, selected[0], rects, t, u))
     # 5. grip tabs on containers, above everything they hold
     shown_grips = d.shown_grips[id(doc)] = grips(d, rects)
     for name, gx, gy in shown_grips:
-        layers.append(_core.pin(_grip(d, name, t), x=gx, y=gy))
+        layers.append(_core.pin(_grip(d, name, t, u), x=gx, y=gy))
     band = d.band_rect
-    if band is not None:
+    marquee = None
+    if band is not None and d.drag is not None and d.drag.mode == "band":
+        ox, oy = form_origin(d)  # drawn by the board: it can start and end outside the form
+        marquee = (band[0] + ox, band[1] + oy, band[2], band[3])
+    elif band is not None:  # the control being placed, with the size it will have
         bx, by, bw, bh = band
-        creating = d.drag is not None and d.drag.mode == "create"
         layers.append(_core.pin(_core.container(
-            width=max(bw, 1), height=max(bh, 1), bg=alpha(t.accent, 0.08 if creating else 0.12),
-            border_color=t.accent, border_width=1,
+            width=max(bw, 1), height=max(bh, 1), bg=alpha(t.accent, 0.08),
+            border_color=t.accent, border_width=u,
         ), x=bx, y=by))
+        tag, tag_width = _tag(f"{bw:g} × {bh:g}", t, u)
+        tx, ty = tag_spot(band, tag_width, [], (w, h), u)
+        layers.append(_core.pin(tag, x=tx, y=ty))
     for guide in d.guides:
         gx1, gy1, gx2, gy2 = guide
-        layers.append(_core.pin(_core.container(width=max(gx2 - gx1, 1), height=max(gy2 - gy1, 1),
-                                                bg=t.guide), x=gx1, y=gy1))
+        layers.append(_core.pin(_core.container(
+            width=u if gx2 - gx1 <= 1 else gx2 - gx1, height=u if gy2 - gy1 <= 1 else gy2 - gy1, bg=t.guide),
+            x=gx1, y=gy1))
+    layers.extend(measure_layers(d, t, u))
     if raised:  # centered at the top of the form (the width is a guess: pin needs a point)
         text = len(front) + len(tr("hidden until code shows it"))
         layers.append(_core.pin(hidden_chip(d, front, t), x=max((w - (text * 6.5 + 64)) / 2, 4), y=6))
@@ -322,19 +410,31 @@ def form_surface(d: "Designer", t: Theme) -> Any:
                                               getattr(d.doc, "is_scene", False), frame_style(d)), client]),
                         border_color=t.accent if getattr(d.doc, "is_scene", False) else t.border, border_width=1,
                         radius=t.radius, clip=True),
-        padding=3, radius=t.radius + 3, border_color=alpha(t.shadow, 0.5), border_width=3,
+        padding=FRAME, radius=t.radius + FRAME, border_color=alpha(t.shadow, 0.5), border_width=FRAME,
     )
     # A size grip under the bottom-right corner resizes the form itself.
     grip = _core.mouse_area(
         _core.container(_icon("move-diagonal-2", size=12, color=t.icon_muted), width=16, height=16, center=True),
-        on_press=d.press_form_grip, cursor="crosshair",
+        on_press=d.press_form_grip, cursor="resize-diagonal-down",
     )
     sized = _core.column([frame, _core.row([_core.space(width=w + 2), grip]), tray(d, w, t)], spacing=0)
-    return _core.mouse_area(
-        _core.scrollable(_core.container(sized, padding=MARGIN), direction="both", width="fill", height="fill"),
-        on_release=d.release,
-        on_move=d.pointer_moved_view,
-    )
+    return board(d, sized, t, marquee=marquee, marquee_color=t.accent, on_press=d.press_canvas, on_right_press=lambda _x, _y: d.close_menu(),
+                 on_move=d.pointer_moved_view, on_release=d.release)
+
+
+def board(d: "Designer", content: Any, t: Theme, **options: Any) -> Any:
+    """``content`` on the canvas of the document in front: centered, and scrolled and zoomed with the mouse.
+    ``options`` are the events and the ``marquee`` of ``_core.board``."""
+    doc = d.doc
+    shown = _canvas.view(doc)
+    area = None
+    if shown.area is not None:  # form coordinates: past the frame and the title bar
+        ox, oy = form_origin(d)
+        area = (shown.area[0] + ox, shown.area[1] + oy, shown.area[2], shown.area[3])
+    return _core.board(content, id=shown.id, zoom=shown.zoom, fit=shown.fit, fit_area=area,
+                       fit_max=1.0 if area is None else _canvas.SELECTION_ZOOM, min_zoom=_canvas.MIN_ZOOM,
+                       max_zoom=_canvas.MAX_ZOOM, margin=MARGIN, scrollbar_color=t.scrollbar,
+                       on_zoom=lambda zoom: d.canvas_zoomed(doc, zoom), **options)
 
 
 def link_badge(t: Theme) -> Any:
