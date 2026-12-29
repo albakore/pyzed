@@ -9,6 +9,7 @@ from pyzed.designer.model import Form
 from pyzed.designer.runtime import FormApp
 from pyzed.events import Event
 from pyzed.ui import controls, display, inputs, navigation
+from ui_tree import install
 
 NEW = ("rating", "range_slider", "tag_input", "stepper", "pagination", "skeleton", "progress_ring", "gauge",
        "line_chart", "timeline", "description_list")
@@ -112,7 +113,7 @@ def test_range_slider_moves_the_nearer_knob(monkeypatch):
 
 def test_tag_input_adds_on_enter_and_comma_and_removes(monkeypatch):
     fields = _captured(monkeypatch, inputs, "input")
-    chips = _captured(monkeypatch, controls, "chip")
+    chips, tags = _captured(monkeypatch, controls, "chip"), _captured(monkeypatch, controls, "_chip")
     got, typed = [], []
     ui.tag_input(["a"], got.append, text="b", on_input=typed.append, suggestions=["bee", "a"], id="tags")
     args, field = fields[-1]
@@ -126,7 +127,7 @@ def test_tag_input_adds_on_enter_and_comma_and_removes(monkeypatch):
     # the suggestion chips offer what matches and is not there yet
     offered = [args[0] for args, kwargs in chips if kwargs.get("icon") == "plus"]
     assert offered == ["bee"]
-    removable = [kwargs["on_remove"] for args, kwargs in chips if args[0] == "a"]
+    removable = [on_remove for (_t, tag, _press, on_remove, *_), _kwargs in tags if tag == "a"]
     removable[0]()
     assert got[-1] == []
 
@@ -179,18 +180,10 @@ def test_pagination_arrows_and_numbers(monkeypatch):
 
 
 def test_timeline_entries_are_clickable(monkeypatch):
-    attached = []
-    real_on = _core.Widget.on
-
-    def on(self, **events):
-        attached.append(events)
-        return real_on(self, **events)
-
-    monkeypatch.setattr(_core.Widget, "on", on)
+    install(monkeypatch)
     got = []
-    ui.timeline(["a", "b"], on_press=got.append)
-    for events in attached:
-        events["click"]()
+    for button in ui.timeline(["a", "b"], on_press=got.append).find_all("button"):
+        button.args[1]()
     assert got == [0, 1]
 
 

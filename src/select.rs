@@ -315,6 +315,8 @@ struct State {
     hovered_option: Option<usize>,
     options: Vec<paragraph::Plain<Paragraph>>,
     placeholder: paragraph::Plain<Paragraph>,
+    /// What the field shows when its label does not fit: the start of it and "…".
+    shown: Option<String>,
     typed: String,
     typed_at: Option<Instant>,
 }
@@ -407,6 +409,23 @@ impl Widget<Message, Theme, Renderer> for Select<'_> {
             .shrink(self.padding)
             .resolve(self.width, Length::Shrink, intrinsic)
             .expand(self.padding);
+        let arrow = self.handle.map_or(0.0, |(_, _, size)| size.0 + 4.0);
+        let room = size.width - self.padding.x() - arrow;
+        let of_option = self
+            .selected
+            .as_ref()
+            .and_then(|label| self.options.iter().position(|option| option == label));
+        state.shown = match (&self.selected, of_option) {
+            (Some(_), Some(i)) => crate::ellipsis::cut(&state.options[i], room),
+            (Some(label), None) => {
+                let label = paragraph::Plain::new(option_text.with_content(label.clone()));
+                crate::ellipsis::cut(&label, room)
+            }
+            (None, _) if self.placeholder.is_some() => {
+                crate::ellipsis::cut(&state.placeholder, room)
+            }
+            (None, _) => None,
+        };
         layout::Node::new(size)
     }
 
@@ -590,6 +609,7 @@ impl Widget<Message, Theme, Renderer> for Select<'_> {
             let text_size = self.text_size.unwrap_or_else(|| renderer.default_size());
             let line_height = text::LineHeight::default();
             let height = f32::from(line_height.to_absolute(text_size));
+            let label = state.shown.clone().unwrap_or(label);
             // Drawn from its top: the region redrawn when the label changes starts at the text's
             // position, and from the middle (`Vertical::Center`) the top half of the old label stayed.
             renderer.fill_text(

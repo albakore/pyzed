@@ -4,6 +4,8 @@ import pytest
 
 import pyzed as pz
 from pyzed import ui
+from pyzed.theme import contrast
+from pyzed.ui.base import ink
 from ui_tree import install
 
 T = pz.themes.ONE_DARK
@@ -25,7 +27,8 @@ def test_button_loading_and_tooltip(tree):
 def test_icon_button_tint_keys_loading_indicator(tree):
     tinted = ui.icon_button("trash", print, tint="error", tooltip="Delete", keys="ctrl-d", theme=T)
     assert tinted.kind == "tooltip"
-    assert tinted.find("button").props["color"] == T.error
+    color = tinted.find("button").props["color"]
+    assert color == ink(T, "error", 0.25) and contrast(color, T.surface) >= 4.5  # the tint, light enough to see
     assert "D" in tinted.texts()  # the key cap
     dot = ui.icon_button("bell", print, indicator="error", theme=T)
     assert any(n.props.get("bg") == T.error for n in dot.find_all("container"))
@@ -36,7 +39,7 @@ def test_badge_sizes_and_press(tree):
     small = ui.badge("new", size="sm", theme=T)
     assert small.props["padding"] == (0, 5)
     pressed = ui.badge("3", on_press=print, theme=T)
-    assert pressed.kind == "events" and pressed.props["click"] is print
+    assert pressed.kind == "button" and pressed.args[1] is print
 
 
 def test_avatar_image_status_and_tooltip(tree):
@@ -68,11 +71,12 @@ def test_tree_multi_select_open_and_context(tree):
     nodes = ui.TreeNode.from_paths(["src/a.py", "src/b.py"])
     widget = ui.tree(nodes, expanded={"src"}, selected={"src/a.py", "src/b.py"}, focused="src/a.py",
                      on_open=lambda i: got.append(("open", i)), on_context=lambda i: got.append(("menu", i)), theme=T)
-    buttons = widget.find_all("button")
+    rows = widget.rows()
+    buttons = [row.find("button") for row in rows]
     assert [b.props["bg"] for b in buttons[1:]] == [T.ghost_selected] * 2
     assert buttons[1].props["border_color"] == T.border_focused
-    widget.find_all("events")[0].props["double_click"]()
-    widget.find_all("mouse_area")[0].props["on_right_press"]()
+    rows[1].find("events").props["double_click"]()
+    rows[0].find("mouse_area").props["on_right_press"]()
     assert ("open", "src/a.py") in got and ("menu", "src") in got
 
 

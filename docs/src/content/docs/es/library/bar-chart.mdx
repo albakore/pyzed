@@ -85,6 +85,20 @@ ui.bar_chart([30, 12, 18], labels=["cpu", "io", "net"], width=240, height=120, t
 ```
 
 </Variant>
+<Variant name="bar-chart-v1-5" caption={"show_values="} alt={"Gráfico de barras: show_values="} code="Código" mono>
+
+```python
+ui.bar_chart([42, 68, 55], labels=["2024", "2025", "2026"], show_values=lambda v: f"{v:g}%", width=240, height=130)
+```
+
+</Variant>
+<Variant name="bar-chart-v1-6" caption={"colors="} alt={"Gráfico de barras: colors="} code="Código" mono>
+
+```python
+ui.bar_chart([8, -3, 5, -6], labels=["Q1", "Q2", "Q3", "Q4"], colors=["success", "error", "success", "error"], width=240, height=130)
+```
+
+</Variant>
 </VariantGrid>
 
 ## Eventos
@@ -96,7 +110,17 @@ Gráfico de barras no tiene eventos propios: muestra lo que le das. Como todo wi
 ### `ui.bar_chart`
 
 ```python
-bar_chart(values, *, labels=None, width=320, height=160, tint='accent', theme=None)
+bar_chart(
+    values,
+    *,
+    labels=None,
+    width=320,
+    height=160,
+    tint='accent',
+    colors=None,
+    show_values=False,
+    theme=None,
+)
 ```
 
 Un gráfico de barras vertical con etiquetas opcionales.
@@ -108,6 +132,8 @@ Un gráfico de barras vertical con etiquetas opcionales.
 | `width` | `320` | Ancho: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
 | `height` | `160` | Alto: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
 | `tint` | `"accent"` | Color semántico: `"accent"`, `"error"`, `"warning"`, `"success"`, `"info"` o un token. |
+| `colors` | `None` | Un color (o token del tema) por barra; `None` usa `tint`. |
+| `show_values` | `False` | Escribe cada valor sobre su barra; con una función, a tu manera (`lambda v: f"{v}%"`). |
 | `theme` | `None` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
 
 [Referencia completa →](/pyzed/es/reference/ui/#bar_chart)

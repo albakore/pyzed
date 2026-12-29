@@ -26,7 +26,8 @@ from __future__ import annotations
 import inspect
 import json
 import time
-from typing import Any, Dict, List, Mapping, Optional
+from functools import lru_cache
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from .. import _core
 from .. import i18n as _i18n
@@ -35,7 +36,7 @@ from ..i18n import t as _t
 from ..icons import icon as _icon
 from ..theme import Theme, alpha
 from ..theme import current as _current_theme
-from .base import button, icon_button, label, tooltip_text
+from .base import button, icon_button, ink, label, tooltip_text
 from .display import diff_stat, donut
 from .inputs import search_input, switch
 from .lists import MenuItem, list_item, menu
@@ -207,15 +208,16 @@ class ThreadHistory(Component):
             for item in groups[name]:
                 ident = str(_get(item, "id", ""))
                 detail = str(_get(item, "detail", "") or "")
-                rows.append(_core.row([
-                    _core.container(list_item(
-                        str(_get(item, "title", "") or ident), lambda i=ident: self.emit("open", i),
-                        selected=ident == self.selected, height=28,
-                        end=label(detail, size="xs", color="text_placeholder", wrap=False, theme=t) if detail else None,
-                        theme=t), width="fill"),
-                    icon_button("trash-2", lambda i=ident: self.emit("delete", i), size="sm",
-                                tooltip=_t("pyzed.agent.delete"), theme=t),
-                ], spacing=2, align="center"))
+                delete = icon_button("trash-2", lambda i=ident: self.emit("delete", i), size="sm",
+                                     tooltip=_t("pyzed.agent.delete"), theme=t)
+                # The trash can shows on the row under the pointer (or with the focus), in the room it always has.
+                rows.append(_core.hover(
+                    list_item(str(_get(item, "title", "") or ident), lambda i=ident: self.emit("open", i),
+                              selected=ident == self.selected, height=28,
+                              end=_core.row([label(detail, size="xs", color="text_muted", wrap=False, theme=t)
+                                             if detail else None, _core.space(width=22)], spacing=4), theme=t),
+                    _core.container(delete, width="fill", height=28, align_x="end", align_y="center",
+                                    padding=(0, 4))))
         return _core.column([search, _core.scrollable(_core.column(rows, spacing=1, width="fill", padding=(0, 6, 6, 6)),
                                                       height="fill", scrollbar_width=4)], width="fill", height="fill")
 
@@ -297,10 +299,10 @@ class ToolCall(Component):
 
     def _label(self, t: Theme, has_body: bool) -> Any:
         failed = self.status in ("failed", "rejected", "canceled")
-        detail = _core.container(label(self.detail, size="xs", mono=True, color="text_muted", wrap=False, theme=t),
+        detail = _core.container(label(self.detail, size="xs", mono=True, color="text_muted", ellipsis=True, theme=t),
                                  padding=(0, 4), bg=alpha(t.text, 0.06), radius=3) if self.detail else None
         # the title and what it acts on (a long command, a path) are cut at the card's edge
-        what = _core.container(_core.row([label(self.title, size="sm", color="text_muted", wrap=False, theme=t),
+        what = _core.container(_core.row([label(self.title, size="sm", color="text_muted", ellipsis=True, theme=t),
                                           detail], spacing=6, align="center"), width="fill", clip=True)
         return _core.row([
             self._lead(t),
@@ -415,15 +417,22 @@ def diff_view(diff: Mapping[str, Any], *, theme: Optional[Theme] = None, max_lin
     return _diff_view(diff, theme=theme, max_lines=max_lines, height=height)
 
 
+@lru_cache(maxsize=64)
+def _changes(old: str, new: str) -> Tuple[str, ...]:
+    """The lines of the unified diff, without the file headers. An agent's thread is drawn many times while
+    the answer arrives, always with the same edits."""
+    import difflib
+
+    return tuple(difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2))[2:]
+
+
 def _diff_view(diff: Mapping[str, Any], *, theme: Optional[Theme] = None, max_lines: int = 120,
                on_more: Any = None, on_less: Any = None, height: float = DIFF_HEIGHT) -> _core.Widget:
     """``diff_view`` where "… N more lines" (past ``max_lines``) calls ``on_more`` and ``on_less`` adds "Show
     less" at the end (a ``ToolCall`` unfolds and folds with them)."""
-    import difflib
-
     t = _th(theme)
-    old, new = str(diff.get("old") or "").splitlines(), str(diff.get("new") or "").splitlines()
-    lines = [line for line in difflib.unified_diff(old, new, lineterm="", n=2)][2:]  # without the file headers
+    added, removed = ink(t, "success", 0.14, t.editor), ink(t, "error", 0.14, t.editor)
+    lines = _changes(str(diff.get("old") or ""), str(diff.get("new") or ""))
     # the colored bands span the card under the text, which scrolls sideways on its own (a band as wide as
     # its text would stop short); both scroll down together
     rows: List[Any] = []
@@ -435,7 +444,7 @@ def _diff_view(diff: Mapping[str, Any], *, theme: Optional[Theme] = None, max_li
             continue
         sign = line[:1]
         bg = alpha(t.success, 0.14) if sign == "+" else alpha(t.error, 0.14) if sign == "-" else None
-        color = t.success if sign == "+" else t.error if sign == "-" else t.text_muted
+        color = added if sign == "+" else removed if sign == "-" else t.text_muted
         rows.append(_core.container(_core.text(line or " ", size=11, color=color, font="mono", wrap=False,
                                                line_height=1.4), padding=(0, 4)))
         bands.append(_core.container(None, width="fill", height=_DIFF_LINE, bg=bg) if bg else
@@ -549,7 +558,7 @@ class EditsBar(Component):
         head = _core.row([
             _core.button(_core.row([
                 _icon("chevron-down" if self.expanded else "chevron-right", size=12, color=t.text_placeholder),
-                label(_t("pyzed.agent.files_changed", count=len(files)), size="sm", weight="medium", wrap=False,
+                label(_t("pyzed.agent.files_changed", count=len(files)), size="sm", weight="medium", ellipsis=True,
                       theme=t),
                 diff_stat(added, removed, theme=t) if added or removed else None,
             ], spacing=6, align="center"), self.toggle, padding=(2, 4), bg=None, hover_bg=t.element_hover,
@@ -566,8 +575,8 @@ class EditsBar(Component):
                 rows.append(_core.row([
                     _core.button(_core.row([
                         _icon("file", size=12, color=t.text_muted),
-                        label(name or path, size="sm", wrap=False, theme=t),
-                        label(folder, size="xs", color="text_placeholder", wrap=False, theme=t) if folder else None,
+                        label(name or path, size="sm", ellipsis=True, theme=t),
+                        label(folder, size="xs", color="text_placeholder", ellipsis=True, theme=t) if folder else None,
                     ], spacing=6, align="center"), lambda p=path: self.emit("open", p), padding=(2, 4), bg=None,
                         hover_bg=t.element_hover, radius=t.radius),
                     _core.space(width="fill"),
@@ -714,13 +723,13 @@ class ServiceRow(Component):
                                theme=t)
         dimmed = self.enabled is False
         title = _core.row([
-            label(self.name, size="sm", weight="medium", color="text_muted" if dimmed else "text", wrap=False, theme=t),
+            label(self.name, size="sm", weight="medium", color="text_muted" if dimmed else "text", ellipsis=True, theme=t),
             label(self.version, size="xs", color="text_placeholder", wrap=False, theme=t) if self.version else None,
             dot,
         ], spacing=6, align="center")
         info = _core.container(_core.column([
             title,
-            label(self.detail[:90], size="xs", mono=True, color="text_placeholder", wrap=False, theme=t)
+            label(self.detail[:90], size="xs", mono=True, color="text_placeholder", ellipsis=True, theme=t)
             if self.detail else None,
             label(self.summary, size="xs", color="text_muted", theme=t) if self.summary else None,
             label(self.status_text, size="xs", color="error" if self.status == "error" else "text_muted", theme=t)
@@ -734,16 +743,19 @@ class ServiceRow(Component):
             button(self.primary, lambda: self.emit("primary"), variant="tinted", size="sm", disabled=self.busy,
                    theme=t) if self.primary else None,
             switch(bool(self.enabled), lambda v: self.emit("toggle", v), theme=t) if self.enabled is not None else None,
-            icon_button("ellipsis", self.toggle_menu, size="sm", selected=self.menu_open,
-                        tooltip=_t("pyzed.agent.more"), theme=t) if actions else None,
+            self._menu(t, actions) if actions else None,
         ], spacing=8, align="center")
-        if not (self.menu_open and actions):
-            return _core.container(row, padding=(4, 0), width="fill")
+        return _core.container(row, padding=(4, 0), width="fill")
+
+    def _menu(self, t: Theme, actions: List[Any]) -> Any:
+        """The ``⋯`` button, with its menu over the rest while it is open."""
+        more = icon_button("ellipsis", self.toggle_menu, size="sm", selected=self.menu_open,
+                           tooltip=None if self.menu_open else _t("pyzed.agent.more"), theme=t)
         items = [a if isinstance(a, str) else MenuItem(a.label, lambda a=a: self._run(a.on_press), icon=a.icon,
                                                        keys=a.keys, disabled=a.disabled, danger=a.danger,
                                                        checked=a.checked) for a in actions]
-        return _core.column([row, _core.container(menu(items, width=200, theme=t), width="fill", align_x="end")],
-                            spacing=2, width="fill", padding=(4, 0))
+        return _core.popup(more, menu(items, width=200, theme=t) if self.menu_open else None,
+                           on_dismiss=self.toggle_menu, align="end", modal=True)
 
 
 class Catalog(Component):
@@ -798,10 +810,10 @@ class Catalog(Component):
                              size="sm", disabled=bool(self.busy), theme=t)
             rows.append(_core.row([
                 _core.column([
-                    _core.row([label(str(_get(item, "name", "") or ident), size="sm", weight="medium", wrap=False,
+                    _core.row([label(str(_get(item, "name", "") or ident), size="sm", weight="medium", ellipsis=True,
                                      theme=t),
                                label(str(_get(item, "version", "") or ""), size="xs", color="text_placeholder",
-                                     wrap=False, theme=t)], spacing=6, align="center"),
+                                     ellipsis=True, theme=t)], spacing=6, align="center"),
                     label(str(_get(item, "description", "") or ""), size="xs", color="text_muted", theme=t),
                 ], spacing=2, width="fill"),
                 end,

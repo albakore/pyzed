@@ -335,6 +335,8 @@ icon_button(
     tint=None,
     loading=False,
     indicator=None,
+    focusable=True,
+    id=None,
     theme=None,
 )
 ```
@@ -354,6 +356,8 @@ A square button with just an icon.
 | `tint` | `None` | Colors it (`"error"`, `"accent"`…). |
 | `loading` | `False` | Swaps the icon for a spinner and ignores presses. |
 | `indicator` | `None` | Adds a small dot in this color at the top right (unread, changes…). |
+| `focusable` | `True` | `False` takes it out of the Tab order. |
+| `id` | `None` | Stable identifier used to focus or scroll it with a `Command`. |
 | `theme` | `None` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
 Events: `on_press` ([events](#events)).

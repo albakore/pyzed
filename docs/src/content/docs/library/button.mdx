@@ -453,6 +453,8 @@ def view(state, set_state):              # a pure function: state in, widgets ou
 
 :::tip
 To pass a value to the callback, bind it with a default argument: `ui.button(name, lambda n=name: self.open(n))`.
+
+A click or Tab gives it the keyboard focus; then Enter and Space press it.
 :::
 
 ## Properties and API
@@ -527,10 +529,14 @@ button(
     pressed_bg=None,
     disabled_color=None,
     clip=False,
+    id=None,
+    focusable=True,
+    focus_color=None,
+    focus_bg=None,
 )
 ```
 
-A button with no predefined style. For the themed button use `ui.button`.
+A button with no predefined style. For the themed button use `ui.button`. A click or Tab gives it the keyboard focus; then Enter and Space press it.
 
 | Property | Default | Description |
 | --- | --- | --- |
@@ -550,6 +556,10 @@ A button with no predefined style. For the themed button use `ui.button`.
 | `pressed_bg` | `None` | Background while pressed. |
 | `disabled_color` | `None` | Text color when disabled. |
 | `clip` | `False` | Clips content that overflows the bounds. |
+| `id` | `None` | Names it, so `Command.focus(id)` focuses it. |
+| `focusable` | `True` | `False` takes it out of the Tab order (a small x inside something that already takes keys). |
+| `focus_color` | `None` | Color of the ring around it while it has the keyboard focus. |
+| `focus_bg` | `None` | Background while it has the keyboard focus (menu items, list rows). |
 
 Events: `on_press` ([events](#events)).
 

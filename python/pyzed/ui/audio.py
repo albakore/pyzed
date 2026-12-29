@@ -28,6 +28,7 @@ from ..style import to_hex
 from ..theme import alpha as _alpha
 from ..theme import current as _current_theme
 from ..theme import mix as _mix
+from .base import key_focus, on_color
 
 __all__ = [
     "KEYBOARD",
@@ -166,6 +167,10 @@ def _db(level: float) -> float:
     return 20 * math.log10(level) if level > 1e-9 else -180.0
 
 
+_VALUE_KEYS = ("up", "down", "left", "right", "shift-up", "shift-down", "shift-left", "shift-right", "pageup", "pagedown",
+               "home", "end", "backspace", "delete")
+
+
 class _Valued(Component):
     """A control with a numeric ``value`` in ``min..max`` it can change by itself."""
 
@@ -248,6 +253,23 @@ class _Valued(Component):
         if self.step:
             return self.put(self.shown() + lines * self.step)
         return self.put_unit(self.unit_value() + lines * (0.002 if e.shift else 0.02))
+
+    def key(self, combo: str) -> Any:
+        """A key while it has the focus: the arrows move it (finely with Shift), Page Up/Down a tenth of the
+        range, Home and End go to the ends and Delete back to ``default``."""
+        if combo in ("backspace", "delete"):
+            return self.reset()
+        if combo in ("home", "end"):
+            return self.put_unit(0.0 if combo == "home" else 1.0)
+        way = -1 if combo.endswith(("down", "left")) else 1
+        if combo.startswith("page"):
+            return self.put_unit(self.unit_value() + way * 0.1)
+        if self.step:
+            return self.put(self.shown() + way * self.step)
+        return self.put_unit(self.unit_value() + way * (0.002 if combo.startswith("shift-") else 0.02))
+
+    def _keys(self, control: Any, radius: float) -> Any:
+        return key_focus(control, None if self.disabled else self.key, keys=_VALUE_KEYS, radius=radius)
 
     def _caption(self, width: float) -> List[Any]:
         t = _current_theme()
@@ -380,7 +402,7 @@ class Knob(_Valued):
             cursor="resize-vertical" if not self.disabled else "not-allowed",
         )
         width = max(d, 56) if self.caption or self.show_value else d
-        children = [dial, *self._caption(width)]
+        children = [self._keys(dial, d / 2), *self._caption(width)]
         if self.show_value and self.variant != "minimal":
             color = th.text if (self.active or self.hovered) else th.text_muted
             children.append(_core.text(self.display(), size=11, color=color, align_x="center", width=width,
@@ -497,7 +519,7 @@ class Fader(_Valued):
             cursor="grab" if not self.disabled else "not-allowed",
         )
         width = max(w, 48) if self.vertical else w
-        children = [track, *self._caption(width)]
+        children = [self._keys(track, 4), *self._caption(width)]
         if self.show_value:
             children.append(_core.text(self.display(), size=11, color=th.text_muted, align_x="center", width=width,
                                        font="mono"))
@@ -539,17 +561,22 @@ class Pad(Component):
         self.down = False
         return self.emit("release", None)
 
+    def key(self, _combo: str) -> Any:
+        """Enter or Space while it has the focus: a press and its release."""
+        return _results(self.emit("press", 100), self.emit("release", None))
+
     def render(self) -> Any:
         th = _current_theme()
         color = _color(self.color)
         on = self.down or self.lit
         bg = _mix(color, "#ffffff", 0.15) if self.down else color if self.lit else _mix(th.elevated, color, 0.12)
-        content = _core.text(self.text, size=11, weight="bold", color=th.on_accent if on else th.text_muted,
+        content = _core.text(self.text, size=11, weight="bold", color=on_color(th, bg) if on else th.text_muted,
                              align_x="center", align_y="center", width="fill", height="fill")
         pad = _core.container(content, width=self.width, height=self.height, bg=bg, radius=6,
                               border_color=_mix(color, "#000000", 0.35) if on else th.border, border_width=1,
                               shadow=(_alpha(color, 0.75), (0, 0), 14) if on else ("#00000066", (0, 2), 3))
-        return pad.on(mouse_down=self._press, mouse_up=self._release, mouse_leave=self._release, cursor="pointer")
+        pad = pad.on(mouse_down=self._press, mouse_up=self._release, mouse_leave=self._release, cursor="pointer")
+        return key_focus(pad, self.key, keys=("enter", "space"), radius=6)
 
 
 class LedButton(Component):
@@ -598,8 +625,11 @@ class LedButton(Component):
         self.down = False
         return self.emit("release", False)
 
+    def key(self, _combo: str) -> Any:
+        """Enter or Space while it has the focus: a press and its release."""
+        return _results(self._press(), self._release())
+
     def render(self) -> Any:
-        th = _current_theme()
         color = _color(self.color)
         lit = self.is_on()
         led_size = 8 if self.variant != "round" else 12
@@ -607,20 +637,22 @@ class LedButton(Component):
                               bg=color if lit else _mix(color, "#000000", 0.7),
                               border_color=_mix(color, "#000000", 0.5), border_width=1,
                               shadow=(_alpha(color, 0.9), (0, 0), 8) if lit else None)
+        ink = "#f1f3f5" if lit else "#a4abb5"  # its key is dark in every theme
         parts: List[Any] = [led]
         if self.icon_name:
             from ..icons import icon as _icon
 
-            parts.append(_icon(self.icon_name, size=13, color=th.text if lit else th.text_muted))
+            parts.append(_icon(self.icon_name, size=13, color=ink))
         if self.text:
-            parts.append(_core.text(self.text, size=11, weight="bold", color=th.text if lit else th.text_muted))
+            parts.append(_core.text(self.text, size=11, weight="bold", color=ink))
         body = _core.row(parts, spacing=6, align="center")
         radius = {"round": 14, "pill": 13}.get(self.variant, 3)
         face = "#2a2d32" if not self.down else "#202226"
         button = _core.container(body, padding=(5, 9), bg=face, radius=radius,
                                  border_color="#121316", border_width=1,
                                  shadow=("#00000080", (0, 1 if self.down else 2), 2))
-        return button.on(mouse_down=self._press, mouse_up=self._release, mouse_leave=self._release, cursor="pointer")
+        button = button.on(mouse_down=self._press, mouse_up=self._release, mouse_leave=self._release, cursor="pointer")
+        return key_focus(button, self.key, keys=("enter", "space"), radius=radius)
 
 
 def _steps(row: Any) -> List[Any]:
@@ -631,7 +663,8 @@ def _steps(row: Any) -> List[Any]:
 
 
 class StepSequencer(Component):
-    """A grid of steps like FL Studio's channel rack: click a step to switch it, drag to paint.
+    """A grid of steps like FL Studio's channel rack: click a step to switch it, drag to paint. With the
+    keyboard (Tab), the arrows move and Space switches the outlined step.
 
     ``pattern`` is a list of rows, each a list of booleans (or velocities 0..1); ``labels`` names
     the rows; ``current`` lights the step being played. ``change`` gives the whole new pattern.
@@ -655,6 +688,27 @@ class StepSequencer(Component):
         self._local: Optional[List[List[Any]]] = None
         self._prop = self.pattern
         self.paint: Optional[bool] = None
+        self.cursor: Optional[Tuple[int, int]] = None
+
+    def key(self, combo: str) -> Any:
+        """A key while it has the focus: the arrows move ``cursor`` and Space or Enter switches its step."""
+        rows = self.rows()
+        if self.cursor is None:
+            self.cursor = (0, 0)
+            return None
+        row, col = self.cursor
+        row = min(row, len(rows) - 1)
+        if combo in ("space", "enter"):
+            if col >= len(rows[row]):
+                return None
+            rows[row][col] = not bool(rows[row][col])
+            self._local = rows
+            return self.emit("change", rows)
+        row = min(max(row + {"up": -1, "down": 1}.get(combo, 0), 0), len(rows) - 1)
+        last = len(rows[row]) - 1
+        col = {"home": 0, "end": last}.get(combo, col + {"left": -1, "right": 1}.get(combo, 0))
+        self.cursor = (row, min(max(col, 0), last))
+        return None
 
     def rows(self) -> List[List[Any]]:
         """The pattern being shown (the user's edits until the parent passes a new one)."""
@@ -678,6 +732,7 @@ class StepSequencer(Component):
             return None
         row, col = hit
         rows = self.rows()
+        self.cursor = None
         if start or self.paint is None:
             self.paint = not bool(rows[row][col])
         if bool(rows[row][col]) == self.paint:
@@ -713,6 +768,8 @@ class StepSequencer(Component):
                     out.append(draw.rect(x + 2, y + 2, c - 4, c - 4, fill=shade, radius=3))
                 if i == self.current:
                     out.append(draw.rect(x + 2, y + 2, c - 4, c - 4, stroke=th.text, width=1.5, radius=3))
+                if (r, i) == self.cursor:
+                    out.append(draw.rect(x + 1, y + 1, c - 2, c - 2, stroke=th.border_focused, width=2, radius=4))
         if 0 <= self.current < max(len(r) for r in rows):
             x = left + self.current * c
             out.append(draw.rect(x + 1, 0, c - 2, len(rows) * c, fill=_alpha("#ffffff", 0.06), radius=3))
@@ -723,12 +780,13 @@ class StepSequencer(Component):
         left = self.LABEL_WIDTH if self.labels else 0
         w = left + max(len(r) for r in rows) * self.cell
         h = len(rows) * self.cell
-        return _core.canvas(self.shapes(), width=w, height=h).on(
+        grid = _core.canvas(self.shapes(), width=w, height=h).on(
             mouse_down=lambda e: self._put(e.x, e.y, True),
             drag=lambda e: self._put(e.x, e.y, False),
             drag_end=lambda: setattr(self, "paint", None),
             cursor="pointer",
         )
+        return key_focus(grid, self.key, keys=("up", "down", "left", "right", "home", "end", "space", "enter"))
 
 
 # -- piano -----------------------------------------------------------------------------------------
@@ -1108,10 +1166,19 @@ class Waveform(Component):
     def _seek(self, e: Any) -> Any:
         return self.emit("seek", _clamp(e.x / max(self.width, 1)))
 
+    def key(self, combo: str) -> Any:
+        """A key while it has the focus: the arrows move the playhead (a tenth with Shift), Home and End."""
+        at = {"home": 0.0, "end": 1.0}.get(combo)
+        if at is None:
+            step = 0.1 if combo.startswith("shift-") else 0.01
+            at = (self.playhead or 0.0) + (-step if combo.endswith("left") else step)
+        return self.emit("seek", _clamp(at))
+
     def render(self) -> Any:
         canvas = _core.canvas(self.shapes(), width=self.width, height=self.height)
         if self.handles("seek"):
-            canvas = canvas.on(mouse_down=self._seek, drag=self._seek, cursor="crosshair")
+            canvas = key_focus(canvas.on(mouse_down=self._seek, drag=self._seek, cursor="crosshair"), self.key,
+                               keys=("left", "right", "shift-left", "shift-right", "home", "end"))
         return canvas
 
 

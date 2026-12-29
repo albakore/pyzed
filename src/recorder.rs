@@ -172,7 +172,11 @@ enum Action<M> {
 
 type DriverRuntime<E, M> = Runtime<E, mpsc::Sender<Action<M>>, Action<M>>;
 
+/// What the running app does with the events its widgets don't use (`on_key`, Tab).
+type Listen<M> = fn(Event, iced_test::core::event::Status, window::Id) -> Option<M>;
+
 struct Driver<P: Program> {
+    listen: Listen<P::Message>,
     state: P::State,
     runtime: DriverRuntime<P::Executor, P::Message>,
     receiver: mpsc::Receiver<Action<P::Message>>,
@@ -190,12 +194,19 @@ struct Driver<P: Program> {
 }
 
 impl<P: Program<Theme = Theme> + 'static> Driver<P> {
-    fn new(program: &P, size: Size, clock: Instant, renderer: P::Renderer) -> Self {
+    fn new(
+        program: &P,
+        size: Size,
+        clock: Instant,
+        renderer: P::Renderer,
+        listen: Listen<P::Message>,
+    ) -> Self {
         let executor = P::Executor::new().expect("create the recorder's executor");
         let (sender, receiver) = mpsc::channel(256);
         let runtime = Runtime::new(executor, sender);
         let (state, task) = runtime.enter(|| program.boot());
         let mut driver = Self {
+            listen,
             state,
             runtime,
             receiver,
@@ -335,7 +346,7 @@ impl<P: Program<Theme = Theme> + 'static> Driver<P> {
             self.cache.take().unwrap_or_default(),
             &mut self.renderer,
         );
-        let _ = ui.update(
+        let (_, statuses) = ui.update(
             events,
             cursor,
             &mut self.renderer,
@@ -343,6 +354,16 @@ impl<P: Program<Theme = Theme> + 'static> Driver<P> {
             &mut messages,
         );
         self.cache = Some(ui.into_cache());
+        let keys = events.iter().any(|e| matches!(e, Event::Keyboard(_)));
+        if keys {
+            // Which key hooks the app has now (`on_key`, `arrow_focus`) comes with these.
+            let _ = self.runtime.enter(|| program.subscription(&self.state));
+        }
+        for (event, status) in events.iter().zip(statuses) {
+            if !matches!(event, Event::Window(_)) {
+                messages.extend((self.listen)(event.clone(), status, self.window));
+            }
+        }
         // Without messages no task started: only pick up what earlier ones sent meanwhile.
         let quiet = if messages.is_empty() { 0 } else { 3 };
         self.update(program, messages);
@@ -646,12 +667,13 @@ fn drive<P: Program<Theme = Theme> + 'static>(
     scale: f32,
     fallback: &Theme,
     renderer: P::Renderer,
+    listen: Listen<P::Message>,
 ) -> (P::Renderer, PyResult<()>) {
     // Far enough ahead of the real clock that nothing measured with it (an input's caret,
     // a double click) lands after the virtual one.
     let start = Instant::now() + Duration::from_secs(3600);
     set_clock(Some(start));
-    let mut driver = Driver::new(program, size, start, renderer);
+    let mut driver = Driver::new(program, size, start, renderer, listen);
     driver.redraw(program);
     let result = run_script(&mut driver, program, script, size, scale, fallback);
     (driver.renderer, result)
@@ -820,7 +842,9 @@ pub fn record(
         let program = crate::app::daemon(app, font_size, true);
         let renderer = renderer_for(&program, backend, font_size)?;
         let name = renderer.name();
-        let (renderer, result) = drive(&program, &script, viewport, scale, &theme, renderer);
+        let listen = crate::app::key_event;
+        let (renderer, result) =
+            drive(&program, &script, viewport, scale, &theme, renderer, listen);
         keep_renderer(backend, font_size, renderer);
         result.map(|()| name)
     });
@@ -909,7 +933,13 @@ pub(crate) fn shoot(
         let program = crate::app::daemon(app, font_size, true);
         let renderer = renderer_for(&program, backend, font_size)?;
         let name = renderer.name();
-        let mut driver = Driver::new(&program, viewport, Instant::now(), renderer);
+        let mut driver = Driver::new(
+            &program,
+            viewport,
+            Instant::now(),
+            renderer,
+            crate::app::key_event,
+        );
         let started = Instant::now();
         let wait = Duration::from_secs_f64(wait.max(0.0));
         while started.elapsed() < wait {

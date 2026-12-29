@@ -197,7 +197,7 @@ pz.container(ui.tree(nodes, expanded={"inbox"}, selected="inbox/1"), width=260)
 
 ## Eventos
 
-Árbol tiene **4 eventos propios**, en la tabla de abajo. Como todo widget, también tiene los **18 eventos comunes** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), que se conectan con `.on(...)`: mira [Eventos](/pyzed/es/guides/events/) y [Eventos de cada componente](/pyzed/es/library/events/).
+Árbol tiene **5 eventos propios**, en la tabla de abajo. Como todo widget, también tiene los **18 eventos comunes** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), que se conectan con `.on(...)`: mira [Eventos](/pyzed/es/guides/events/) y [Eventos de cada componente](/pyzed/es/library/events/).
 
 | Evento | El handler recibe | Cuándo |
 | --- | --- | --- |
@@ -205,6 +205,7 @@ pz.container(ui.tree(nodes, expanded={"inbox"}, selected="inbox/1"), width=260)
 | `on_select` | `(id)` | Se llama con el id del archivo pulsado. |
 | `on_open` | `(id)` | Recibe el id del archivo al que se hace doble clic. |
 | `on_context` | `(id)` | Recibe el id de la fila en la que se hace clic derecho (muestra un `ui.menu` ahí). |
+| `on_focus` | `(id)` | Se llama con el id de la fila a la que va el teclado; guárdalo y devuélvelo en `focused`. Sin él, el árbol recuerda la fila solo. |
 
 **El handler recibe** es lo que Pyzed le pasa a tu función: `()` es nada. Cualquier handler también puede ser un mensaje (un valor que no se puede llamar), que va a `update()`.
 
@@ -291,6 +292,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Consejos
+
+:::tip
+Una sola parada de Tab: ↑/↓ se mueven, → abre una carpeta, ← la cierra o va a la que la contiene, las letras saltan a un nombre y Enter elige.
+:::
+
 ## Propiedades y API
 
 ### `ui.tree`
@@ -305,6 +312,7 @@ tree(
     on_select=None,
     on_open=None,
     on_context=None,
+    on_focus=None,
     focused=None,
     indent=14,
     item_height=24,
@@ -312,7 +320,7 @@ tree(
 )
 ```
 
-Un árbol de archivos plegable, como el panel de proyecto de un editor de código.
+Un árbol de archivos plegable, como el panel de proyecto de un editor de código. Solo se construyen las filas visibles. Un clic o Tab le da el teclado: las flechas mueven, abren y cierran, Enter abre y escribir salta a un nombre.
 
 | Propiedad | Por defecto | Descripción |
 | --- | --- | --- |
@@ -324,7 +332,7 @@ Un árbol de archivos plegable, como el panel de proyecto de un editor de códig
 | `item_height` | `24` | Alto de cada fila. |
 | `theme` | `None` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
 
-Eventos: `on_toggle`, `on_select`, `on_open`, `on_context` ([eventos](#eventos)).
+Eventos: `on_toggle`, `on_select`, `on_open`, `on_context`, `on_focus` ([eventos](#eventos)).
 
 [Referencia completa →](/pyzed/es/reference/ui/#tree)
 

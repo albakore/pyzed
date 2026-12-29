@@ -68,6 +68,8 @@ pub struct TextProps {
     pub width: Option<Length>,
     pub height: Option<Length>,
     pub wrap: bool,
+    /// One line that ends in "…" when it does not fit.
+    pub ellipsis: bool,
     /// The selection group (`""`: one of its own) when the mouse can select the text.
     pub selectable: Option<String>,
     pub selection_color: Option<Color>,
@@ -249,6 +251,8 @@ pub enum Kind {
         layout: Layout,
         style: Option<ButtonStyle>,
         clip: bool,
+        /// `None`: the keyboard can't focus it.
+        focus: Option<Box<ButtonFocus>>,
     },
     TextInput {
         value: String,
@@ -263,6 +267,8 @@ pub enum Kind {
         icon: Option<(char, f32)>,
         align_x: Option<Horizontal>,
         style: InputStyle,
+        /// Keeps the typed text on the screen while the field has the focus.
+        draft: bool,
     },
     Scrollable {
         child: Py<Widget>,
@@ -272,6 +278,7 @@ pub enum Kind {
         anchor_bottom: bool,
         style: ScrollStyle,
         on_scroll: Option<PyMsg>,
+        flip_wheel: bool,
     },
     Space {
         width: Length,
@@ -327,6 +334,9 @@ pub enum Kind {
         side: crate::popup::Side,
         align: crate::popup::Align,
         gap: f32,
+        at: Option<(f32, f32)>,
+        modal: bool,
+        keys: Vec<(String, PyMsg)>,
     },
     Tooltip {
         child: Py<Widget>,
@@ -334,6 +344,7 @@ pub enum Kind {
         position: String,
         gap: f32,
         style: BoxStyle,
+        delay: f32,
     },
     Checkbox {
         checked: bool,
@@ -366,7 +377,8 @@ pub enum Kind {
     ProgressBar {
         min: f32,
         max: f32,
-        value: f32,
+        /// `None`: how far it is is not known.
+        value: Option<f32>,
         width: Option<Length>,
         height: Option<Length>,
         style: ToggleStyle,
@@ -418,6 +430,8 @@ pub enum Kind {
         spacing: f32,
         overscan: usize,
         width: Option<Length>,
+        /// The row to scroll into view when it changes.
+        reveal: Option<usize>,
     },
     /// A grid with sized column and row tracks (`grid(columns=[...])`).
     TrackGrid(Box<crate::layout::TrackGridProps>),
@@ -451,6 +465,26 @@ pub enum Kind {
         child: Py<Widget>,
         props: Box<crate::focus::FocusProps>,
     },
+    /// Buttons the arrow keys move in (`focus_group(...)`).
+    FocusGroup {
+        child: Py<Widget>,
+        horizontal: bool,
+        /// The one Tab enters at.
+        current: Option<usize>,
+    },
+    /// Something that wants to be seen, or focused, when it appears (`scroll_into_view(...)`,
+    /// `autofocus(...)`).
+    Seeker {
+        child: Py<Widget>,
+        when: bool,
+        focus: bool,
+    },
+    /// Something over its base, such as a dialog (`layer(...)`).
+    Layer {
+        base: Py<Widget>,
+        content: Option<Py<Widget>>,
+        props: Box<crate::layer::LayerProps>,
+    },
     /// Something the pointer can pick up (`pz.draggable`, see `dnd.rs`).
     Draggable {
         child: Py<Widget>,
@@ -469,6 +503,12 @@ pub enum Kind {
     },
     /// A list whose items reorder by dragging (`pz.sortable`).
     Sortable(Arc<crate::dnd::SortProps>),
+}
+
+/// How a button takes the keyboard focus.
+pub struct ButtonFocus {
+    pub id: Option<String>,
+    pub ring: crate::focus::Ring,
 }
 
 pub enum SvgSource {
@@ -534,6 +574,10 @@ impl Widget {
             Kind::Resizable(_) => "resizable",
             Kind::WindowEdges { .. } => "window_edges",
             Kind::Focus { .. } => "focusable",
+            Kind::FocusGroup { .. } => "focus_group",
+            Kind::Seeker { focus: true, .. } => "autofocus",
+            Kind::Seeker { .. } => "scroll_into_view",
+            Kind::Layer { .. } => "layer",
             Kind::Draggable { child, props, .. } => {
                 let inner = Python::attach(|py| child.bind(py).get().__repr__());
                 return format!("<Widget draggable {:?} {inner}>", &*props.id);
@@ -631,6 +675,8 @@ impl Widget {
             Kind::Events { child, .. }
             | Kind::Animated { child, .. }
             | Kind::Focus { child, .. }
+            | Kind::FocusGroup { child, .. }
+            | Kind::Seeker { child, .. }
             | Kind::Direction { child, .. }
             | Kind::Draggable { child, .. }
             | Kind::DragHandle { child, .. }
@@ -853,6 +899,7 @@ fn plain_text(py: Python<'_>, content: String) -> PyResult<Py<Widget>> {
             width: None,
             height: None,
             wrap: true,
+            ellipsis: false,
             selectable: None,
             selection_color: None,
         }),
@@ -964,7 +1011,7 @@ fn icon_char(value: &Any<'_>) -> PyResult<Option<char>> {
 #[pyfunction]
 #[pyo3(signature = (content, *, size=None, color=None, font=None, weight=None, italic=false,
     line_height=None, align_x=None, align_y=None, width=None, height=None, wrap=true,
-    selectable=None, selection_color=None))]
+    ellipsis=false, selectable=None, selection_color=None))]
 #[allow(clippy::too_many_arguments)]
 pub fn text(
     py: Python<'_>,
@@ -980,6 +1027,7 @@ pub fn text(
     width: Any<'_>,
     height: Any<'_>,
     wrap: bool,
+    ellipsis: bool,
     selectable: Any<'_>,
     selection_color: Any<'_>,
 ) -> PyResult<Py<Widget>> {
@@ -999,7 +1047,8 @@ pub fn text(
             align_y: style::align_y(align_y)?,
             width: style::opt_length(&width)?,
             height: style::opt_length(&height)?,
-            wrap,
+            wrap: wrap && !ellipsis,
+            ellipsis,
             selectable: style::selection_group(&selectable)?,
             selection_color: style::opt_color(&selection_color)?,
         }),
@@ -1129,12 +1178,19 @@ pub fn container(
 
 /// A button with no predefined style. For the themed button use `ui.button`.
 ///
+/// Tab gives it the keyboard focus (a click does not) and then Space or Enter press it; a ring in
+/// `focus_color` (the theme's accent) shows it, or a background with `focus_bg`, or both inside
+/// its edges for rows that touch each other. Use
+/// `focusable=False` for one that repeats what a key already does, such as the arrows of a number
+/// field. `id` names it for `Command.focus(id)`.
+///
 /// Events:
 /// - `on_press()`: Message or callable sent on press. `None` disables the control.
 #[pyfunction]
 #[pyo3(signature = (content, on_press=None, *, padding=None, width=None, height=None, bg=None,
     color=None, border_color=None, border_width=0.0, radius=None, shadow=None, hover_bg=None,
-    hover_color=None, hover_border_color=None, pressed_bg=None, disabled_color=None, clip=false))]
+    hover_color=None, hover_border_color=None, pressed_bg=None, disabled_color=None, clip=false,
+    id=None, focusable=true, focus_color=None, focus_bg=None))]
 #[allow(clippy::too_many_arguments)]
 pub fn button(
     py: Python<'_>,
@@ -1155,7 +1211,21 @@ pub fn button(
     pressed_bg: Any<'_>,
     disabled_color: Any<'_>,
     clip: bool,
+    id: Option<String>,
+    focusable: bool,
+    focus_color: Any<'_>,
+    focus_bg: Any<'_>,
 ) -> PyResult<Py<Widget>> {
+    use crate::focus::Ring;
+    let ring = match (
+        style::opt_color(&focus_bg)?,
+        style::opt_color(&focus_color)?,
+    ) {
+        (Some(fill), Some(line)) => Ring::Row(fill, line),
+        (Some(fill), None) => Ring::Fill(fill),
+        (None, Some(line)) => Ring::Line(line),
+        (None, None) => Ring::Theme,
+    };
     let base = style::box_style(&bg, &color, &border_color, border_width, &radius, &shadow)?;
     let style = ButtonStyle {
         base,
@@ -1177,12 +1247,17 @@ pub fn button(
             layout: Layout::new(&width, &height, &padding)?,
             style: customized.then_some(style),
             clip,
+            focus: focusable.then(|| Box::new(ButtonFocus { id, ring })),
         },
     )
 }
 
 /// A controlled text field: it shows `value` and notifies you of changes through `on_input`. For
 /// the themed field use `ui.input`.
+///
+/// `draft=True` is for values that are not text (a number, a date): what is typed stays as it is
+/// while the field has the focus, whatever `on_input` does with it ("-" or "1." are not numbers
+/// yet), and `value` comes back on Enter, when the focus leaves or when it changes elsewhere.
 ///
 /// Events:
 /// - `on_input(text)`: Callable that receives the new text on every keystroke.
@@ -1191,7 +1266,8 @@ pub fn button(
 #[pyo3(signature = (value, *, placeholder="", on_input=None, on_submit=None, id=None, size=None,
     font=None, padding=None, width=None, secure=false, icon=None, icon_size=None, bg=None,
     border_color=None, hover_border_color=None, focus_border_color=None, border_width=None,
-    radius=None, color=None, placeholder_color=None, selection_color=None, icon_color=None, align_x=None))]
+    radius=None, color=None, placeholder_color=None, selection_color=None, icon_color=None, align_x=None,
+    draft=false))]
 #[allow(clippy::too_many_arguments)]
 pub fn text_input(
     py: Python<'_>,
@@ -1218,6 +1294,7 @@ pub fn text_input(
     selection_color: Any<'_>,
     icon_color: Any<'_>,
     align_x: Option<&str>,
+    draft: bool,
 ) -> PyResult<Py<Widget>> {
     let radius = match &radius {
         Some(r) if !r.is_none() => Some(style::radius(&Some(r.clone()))?),
@@ -1249,11 +1326,15 @@ pub fn text_input(
                 selection_color: style::opt_color(&selection_color)?,
                 icon_color: style::opt_color(&icon_color)?,
             },
+            draft,
         },
     )
 }
 
 /// Makes its content scrollable.
+///
+/// With `flip_wheel` the mouse wheel moves a horizontal one sideways without holding Shift, for
+/// rows that nobody expects to scroll the page from (a tab bar, a strip of thumbnails).
 ///
 /// Events:
 /// - `on_scroll(info)`: Callable that receives a dict with `x`, `y`, `relative_x`, `relative_y`,
@@ -1261,7 +1342,7 @@ pub fn text_input(
 #[pyfunction]
 #[pyo3(signature = (content, *, direction="vertical", width=None, height=None, padding=None,
     id=None, anchor_bottom=false, rail=None, scroller=None, scroller_hover=None,
-    scrollbar_width=8.0, scroller_width=None, margin=0.0, on_scroll=None))]
+    scrollbar_width=8.0, scroller_width=None, margin=0.0, on_scroll=None, flip_wheel=false))]
 #[allow(clippy::too_many_arguments)]
 pub fn scrollable(
     py: Python<'_>,
@@ -1279,6 +1360,7 @@ pub fn scrollable(
     scroller_width: Option<f32>,
     margin: f32,
     on_scroll: Any<'_>,
+    flip_wheel: bool,
 ) -> PyResult<Py<Widget>> {
     if !matches!(direction, "vertical" | "horizontal" | "both") {
         return Err(PyValueError::new_err(
@@ -1302,6 +1384,7 @@ pub fn scrollable(
                 margin,
             },
             on_scroll: PyMsg::maybe(&on_scroll),
+            flip_wheel,
         },
     )
 }
@@ -1513,8 +1596,17 @@ pub fn hover(
 ///
 /// `side` is ``"bottom"``, ``"top"``, ``"right"`` or ``"left"``; `align` lines it up with the start,
 /// center or end of `base`; `gap` is the space between them.
+///
+/// `at=(x, y)` opens it at a point of `base` instead, measured from its top and its start (its end
+/// with `align="end"`), moved back into the window if it does not fit. A `modal` one has the
+/// keyboard while it is open, and the press that closes it does nothing else. `ui.popover` is both.
+///
+/// `keys` are messages or callables for keys pressed while it is open that nothing in it used, by
+/// their combo: ``{"left": previous, "right": next}``.
 #[pyfunction]
-#[pyo3(signature = (base, content=None, *, on_dismiss=None, side="bottom", align="start", gap=4.0))]
+#[pyo3(signature = (base, content=None, *, on_dismiss=None, side="bottom", align="start", gap=4.0,
+    at=None, modal=false, keys=None))]
+#[allow(clippy::too_many_arguments)]
 pub fn popup(
     py: Python<'_>,
     base: &Bound<'_, PyAny>,
@@ -1523,6 +1615,9 @@ pub fn popup(
     side: &str,
     align: &str,
     gap: f32,
+    at: Option<(f32, f32)>,
+    modal: bool,
+    keys: Option<Bound<'_, PyDict>>,
 ) -> PyResult<Py<Widget>> {
     use crate::popup::{Align, Side};
     let side = match side {
@@ -1555,13 +1650,72 @@ pub fn popup(
             side,
             align,
             gap,
+            at,
+            modal,
+            keys: keys
+                .iter()
+                .flatten()
+                .map(|(combo, message)| Ok((combo.extract()?, PyMsg::new(&message))))
+                .collect::<PyResult<_>>()?,
         },
     )
 }
 
+/// Draws `content` over `base`, inside its area: the native part of `ui.layer`,
+/// `ui.dialog_layer` and `ui.toasts`. With `content=None` only `base` is shown.
+///
+/// A `modal` layer keeps the pointer and the keyboard from `base` while it is open: the focus
+/// moves into it (to the field in `pz.autofocus`, or the first one) and back when it closes, Tab
+/// stays in it, and Escape or a press outside sends `on_dismiss`. `backdrop` is the color drawn
+/// between both.
+///
+/// Whatever `content` is, `base` keeps its scroll positions and what is being typed in it.
+///
+/// Events:
+/// - `on_dismiss()`: Escape or a press outside `content`.
+#[pyfunction]
+#[pyo3(signature = (base, content=None, *, on_dismiss=None, backdrop=None, modal=true,
+    align_x="center", align_y="center", padding=None))]
+#[allow(clippy::too_many_arguments)]
+pub fn layer(
+    py: Python<'_>,
+    base: &Bound<'_, PyAny>,
+    content: Option<&Bound<'_, PyAny>>,
+    on_dismiss: Any<'_>,
+    backdrop: Any<'_>,
+    modal: bool,
+    align_x: &str,
+    align_y: &str,
+    padding: Any<'_>,
+) -> PyResult<Py<Widget>> {
+    let (align_x, align_y) = (Some(align_x), Some(align_y));
+    let content = match content {
+        Some(c) if !c.is_none() => Some(child(c)?),
+        _ => None,
+    };
+    new(
+        py,
+        Kind::Layer {
+            base: child(base)?,
+            content,
+            props: Box::new(crate::layer::LayerProps {
+                on_dismiss: PyMsg::maybe(&on_dismiss),
+                backdrop: style::opt_color(&backdrop)?,
+                modal,
+                align_x: style::align_x(align_x)?.unwrap_or(Horizontal::Center),
+                align_y: style::align_y(align_y)?.unwrap_or(Vertical::Center),
+                padding: style::opt_padding(&padding)?.unwrap_or(iced::Padding::ZERO),
+            }),
+        },
+    )
+}
+
+/// Shows `tip` next to `content` while the pointer rests on it, or while the keyboard focus is in
+/// it. It waits `delay` seconds, so moving across a toolbar does not flash a label on each button;
+/// once one is shown the next ones come right away, and a press or a key hides it.
 #[pyfunction]
 #[pyo3(signature = (content, tip, *, position="bottom", gap=4.0, bg=None, color=None,
-    border_color=None, border_width=0.0, radius=None, shadow=None))]
+    border_color=None, border_width=0.0, radius=None, shadow=None, delay=0.4))]
 #[allow(clippy::too_many_arguments)]
 pub fn tooltip(
     py: Python<'_>,
@@ -1575,6 +1729,7 @@ pub fn tooltip(
     border_width: f32,
     radius: Any<'_>,
     shadow: Any<'_>,
+    delay: f32,
 ) -> PyResult<Py<Widget>> {
     if !matches!(position, "top" | "bottom" | "left" | "right" | "cursor") {
         return Err(PyValueError::new_err(
@@ -1589,6 +1744,11 @@ pub fn tooltip(
             position: position.to_owned(),
             gap,
             style: style::box_style(&bg, &color, &border_color, border_width, &radius, &shadow)?,
+            delay: if delay.is_finite() {
+                delay.clamp(0.0, 60.0)
+            } else {
+                0.0
+            },
         },
     )
 }
@@ -1715,12 +1875,14 @@ pub fn slider(
     )
 }
 
+/// A bar filled up to `value`, between `min` and `max`. `value=None` is for work whose end is not
+/// known: a segment crosses the bar until there is a value (it moves by itself, without messages).
 #[pyfunction]
-#[pyo3(signature = (value, *, min=0.0, max=1.0, width=None, height=None, accent=None, bg=None, radius=2.0))]
+#[pyo3(signature = (value=None, *, min=0.0, max=1.0, width=None, height=None, accent=None, bg=None, radius=2.0))]
 #[allow(clippy::too_many_arguments)]
 pub fn progress_bar(
     py: Python<'_>,
-    value: f32,
+    value: Option<f32>,
     min: f32,
     max: f32,
     width: Any<'_>,
@@ -2087,6 +2249,7 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(direction, m)?)?;
     m.add_function(wrap_pyfunction!(scrub, m)?)?;
     m.add_function(wrap_pyfunction!(hover, m)?)?;
+    m.add_function(wrap_pyfunction!(layer, m)?)?;
     m.add_function(wrap_pyfunction!(tooltip, m)?)?;
     m.add_function(wrap_pyfunction!(popup, m)?)?;
     m.add_function(wrap_pyfunction!(checkbox, m)?)?;

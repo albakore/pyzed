@@ -661,8 +661,21 @@ def audio_modules() -> Any:
     """The catalog as Python dictionaries (wrapped in dataclasses by `pyzed.audio`)."""
     ...
 def audio_recommended_buffer(host: Any) -> Any: ...
-def button(content: Any, on_press: Any = ..., *, padding: Any = ..., width: Any = ..., height: Any = ..., bg: Any = ..., color: Any = ..., border_color: Any = ..., border_width: Any = ..., radius: Any = ..., shadow: Any = ..., hover_bg: Any = ..., hover_color: Any = ..., hover_border_color: Any = ..., pressed_bg: Any = ..., disabled_color: Any = ..., clip: Any = ...) -> Any:
+def autofocus(content: Any, when: Any = ...) -> Any:
+    """Gives the keyboard focus to the first field in ``content`` when it appears, and each time
+    ``when`` turns true: a search box that opens, a name to edit. In a dialog, this is the field
+    that starts with the focus (otherwise the first one does). Focus a field later with
+    ``Command.focus(id)``.
+    """
+    ...
+def button(content: Any, on_press: Any = ..., *, padding: Any = ..., width: Any = ..., height: Any = ..., bg: Any = ..., color: Any = ..., border_color: Any = ..., border_width: Any = ..., radius: Any = ..., shadow: Any = ..., hover_bg: Any = ..., hover_color: Any = ..., hover_border_color: Any = ..., pressed_bg: Any = ..., disabled_color: Any = ..., clip: Any = ..., id: Any = ..., focusable: Any = ..., focus_color: Any = ..., focus_bg: Any = ...) -> Any:
     """A button with no predefined style. For the themed button use `ui.button`.
+
+    Tab gives it the keyboard focus (a click does not) and then Space or Enter press it; a ring in
+    `focus_color` (the theme's accent) shows it, or a background with `focus_bg`, or both inside
+    its edges for rows that touch each other. Use
+    `focusable=False` for one that repeats what a key already does, such as the arrows of a number
+    field. `id` names it for `Command.focus(id)`.
 
     Events:
     - `on_press()`: Message or callable sent on press. `None` disables the control.
@@ -768,7 +781,17 @@ def event_names() -> Any:
 def every(seconds: Any, message: Any, *, key: Any = ...) -> Any:
     """Sends `message` to `update` every `seconds` (like Iced's `time::every`)."""
     ...
-def focusable(content: Any, on_key: Any = ..., *, keys: Any = ..., id: Any = ..., ring_color: Any = ..., ring_radius: Any = ..., ring_offset: Any = ..., tab_index: Any = ...) -> Any:
+def focus_group(content: Any, *, axis: Any = ..., current: Any = ...) -> Any:
+    """Lets the arrow keys move the focus among the buttons in ``content``: ↑ and ↓ (← and → with
+    ``axis="horizontal"``), Home and End, and in a vertical group typing the first letters of an
+    item. ``ui.menu`` is one. In a menu opened with ``ui.popover`` or ``pz.popup`` they work as
+    soon as it opens; elsewhere, once one of the buttons has the focus.
+
+    Tab stops at the group once, not at each button: at the one with the index ``current`` (the
+    active tab, the chosen tool) or, without it, at the last one that had the focus.
+    """
+    ...
+def focusable(content: Any, on_key: Any = ..., *, on_escape: Any = ..., keys: Any = ..., id: Any = ..., ring_color: Any = ..., ring_radius: Any = ..., ring_offset: Any = ..., tab_index: Any = ...) -> Any:
     """Lets ``content`` have the keyboard focus like a text field: a click or Tab focuses it
     (``Command.focus(id)`` too) and, while focused, the key combos in ``keys`` (``"space"``,
     ``"up"``, ``"shift-right"``...; ``"*"`` for every key) call ``on_key(combo)`` instead of
@@ -781,6 +804,8 @@ def focusable(content: Any, on_key: Any = ..., *, keys: Any = ..., id: Any = ...
 
     Events:
     - `on_key(combo)`: Callable that receives one of ``keys`` pressed while it has the focus.
+    - `on_escape()`: Escape while something in it has the focus, or in an open dialog, that no
+      field used (``ui.modal`` closes with it).
     """
     ...
 def font_families() -> Any:
@@ -830,6 +855,21 @@ def image_size(source: Any) -> Any:
     ...
 def image_viewer(source: Any, *, width: Any = ..., height: Any = ..., min_scale: Any = ..., max_scale: Any = ..., scale_step: Any = ..., filter: Any = ..., size: Any = ...) -> Any:
     """An image you can pan (drag) and zoom (scroll wheel), like Iced's image viewer."""
+    ...
+def layer(base: Any, content: Any = ..., *, on_dismiss: Any = ..., backdrop: Any = ..., modal: Any = ..., align_x: Any = ..., align_y: Any = ..., padding: Any = ...) -> Any:
+    """Draws `content` over `base`, inside its area: the native part of `ui.layer`,
+    `ui.dialog_layer` and `ui.toasts`. With `content=None` only `base` is shown.
+
+    A `modal` layer keeps the pointer and the keyboard from `base` while it is open: the focus
+    moves into it (to the field in `pz.autofocus`, or the first one) and back when it closes, Tab
+    stays in it, and Escape or a press outside sends `on_dismiss`. `backdrop` is the color drawn
+    between both.
+
+    Whatever `content` is, `base` keeps its scroll positions and what is being typed in it.
+
+    Events:
+    - `on_dismiss()`: Escape or a press outside `content`.
+    """
     ...
 def listen(function: Any, *, key: Any = ...) -> Any:
     """Runs `function()` for as long as the subscription is active and sends every value it
@@ -924,7 +964,7 @@ def pin(content: Any, *, x: Any = ..., y: Any = ..., width: Any = ..., height: A
     to position popovers and context menus).
     """
     ...
-def popup(base: Any, content: Any = ..., *, on_dismiss: Any = ..., side: Any = ..., align: Any = ..., gap: Any = ...) -> Any:
+def popup(base: Any, content: Any = ..., *, on_dismiss: Any = ..., side: Any = ..., align: Any = ..., gap: Any = ..., at: Any = ..., modal: Any = ..., keys: Any = ...) -> Any:
     """Shows `content` over everything else next to `base` (below it by default), like the menu of a
     drop-down: it is not cut off by the panels `base` sits in, flips to the other side when it does
     not fit and stays inside the window. A press outside it (and outside `base`) or Escape calls
@@ -932,6 +972,13 @@ def popup(base: Any, content: Any = ..., *, on_dismiss: Any = ..., side: Any = .
 
     `side` is ``"bottom"``, ``"top"``, ``"right"`` or ``"left"``; `align` lines it up with the start,
     center or end of `base`; `gap` is the space between them.
+
+    `at=(x, y)` opens it at a point of `base` instead, measured from its top and its start (its end
+    with `align="end"`), moved back into the window if it does not fit. A `modal` one has the
+    keyboard while it is open, and the press that closes it does nothing else. `ui.popover` is both.
+
+    `keys` are messages or callables for keys pressed while it is open that nothing in it used, by
+    their combo: ``{"left": previous, "right": next}``.
     """
     ...
 def post(message: Any) -> Any:
@@ -955,7 +1002,11 @@ def profile_start(on: Any = ...) -> Any:
 def profile_take() -> Any:
     """The phases timed since the last call, in order: `[(name, milliseconds), ...]`."""
     ...
-def progress_bar(value: Any, *, min: Any = ..., max: Any = ..., width: Any = ..., height: Any = ..., accent: Any = ..., bg: Any = ..., radius: Any = ...) -> Any: ...
+def progress_bar(value: Any = ..., *, min: Any = ..., max: Any = ..., width: Any = ..., height: Any = ..., accent: Any = ..., bg: Any = ..., radius: Any = ...) -> Any:
+    """A bar filled up to `value`, between `min` and `max`. `value=None` is for work whose end is not
+    known: a segment crosses the bar until there is a value (it moves by itself, without messages).
+    """
+    ...
 def qr_code(data: Any, *, cell_size: Any = ..., color: Any = ..., bg: Any = ...) -> Any:
     """A QR code encoding `data`."""
     ...
@@ -1032,8 +1083,17 @@ def screenshot_rgba(app: Any, *, size: Any = ..., scale: Any = ..., wait: Any = 
     last two.
     """
     ...
-def scrollable(content: Any, *, direction: Any = ..., width: Any = ..., height: Any = ..., padding: Any = ..., id: Any = ..., anchor_bottom: Any = ..., rail: Any = ..., scroller: Any = ..., scroller_hover: Any = ..., scrollbar_width: Any = ..., scroller_width: Any = ..., margin: Any = ..., on_scroll: Any = ...) -> Any:
+def scroll_into_view(content: Any, when: Any = ...) -> Any:
+    """Scrolls ``content`` into view when it appears, and each time ``when`` turns true: the
+    ``scrollable``s around it move just enough to show it (the selected item of a list, the
+    active tab).
+    """
+    ...
+def scrollable(content: Any, *, direction: Any = ..., width: Any = ..., height: Any = ..., padding: Any = ..., id: Any = ..., anchor_bottom: Any = ..., rail: Any = ..., scroller: Any = ..., scroller_hover: Any = ..., scrollbar_width: Any = ..., scroller_width: Any = ..., margin: Any = ..., on_scroll: Any = ..., flip_wheel: Any = ...) -> Any:
     """Makes its content scrollable.
+
+    With `flip_wheel` the mouse wheel moves a horizontal one sideways without holding Shift, for
+    rows that nobody expects to scroll the page from (a tab bar, a strip of thumbnails).
 
     Events:
     - `on_scroll(info)`: Callable that receives a dict with `x`, `y`, `relative_x`, `relative_y`,
@@ -1152,10 +1212,14 @@ def split(first: Any, second: Any, *, ratio: Any = ..., on_resize: Any = ..., ve
     ...
 def stack(children: Any = ..., *, width: Any = ..., height: Any = ...) -> Any: ...
 def svg(source: Any, *, width: Any = ..., height: Any = ..., color: Any = ..., content_fit: Any = ..., opacity: Any = ..., rotation: Any = ...) -> Any: ...
-def text(content: Any, *, size: Any = ..., color: Any = ..., font: Any = ..., weight: Any = ..., italic: Any = ..., line_height: Any = ..., align_x: Any = ..., align_y: Any = ..., width: Any = ..., height: Any = ..., wrap: Any = ..., selectable: Any = ..., selection_color: Any = ...) -> Any: ...
-def text_input(value: Any, *, placeholder: Any = ..., on_input: Any = ..., on_submit: Any = ..., id: Any = ..., size: Any = ..., font: Any = ..., padding: Any = ..., width: Any = ..., secure: Any = ..., icon: Any = ..., icon_size: Any = ..., bg: Any = ..., border_color: Any = ..., hover_border_color: Any = ..., focus_border_color: Any = ..., border_width: Any = ..., radius: Any = ..., color: Any = ..., placeholder_color: Any = ..., selection_color: Any = ..., icon_color: Any = ..., align_x: Any = ...) -> Any:
+def text(content: Any, *, size: Any = ..., color: Any = ..., font: Any = ..., weight: Any = ..., italic: Any = ..., line_height: Any = ..., align_x: Any = ..., align_y: Any = ..., width: Any = ..., height: Any = ..., wrap: Any = ..., ellipsis: Any = ..., selectable: Any = ..., selection_color: Any = ...) -> Any: ...
+def text_input(value: Any, *, placeholder: Any = ..., on_input: Any = ..., on_submit: Any = ..., id: Any = ..., size: Any = ..., font: Any = ..., padding: Any = ..., width: Any = ..., secure: Any = ..., icon: Any = ..., icon_size: Any = ..., bg: Any = ..., border_color: Any = ..., hover_border_color: Any = ..., focus_border_color: Any = ..., border_width: Any = ..., radius: Any = ..., color: Any = ..., placeholder_color: Any = ..., selection_color: Any = ..., icon_color: Any = ..., align_x: Any = ..., draft: Any = ...) -> Any:
     """A controlled text field: it shows `value` and notifies you of changes through `on_input`. For
     the themed field use `ui.input`.
+
+    `draft=True` is for values that are not text (a number, a date): what is typed stays as it is
+    while the field has the focus, whatever `on_input` does with it ("-" or "1." are not numbers
+    yet), and `value` comes back on Enter, when the focus leaves or when it changes elsewhere.
 
     Events:
     - `on_input(text)`: Callable that receives the new text on every keystroke.
@@ -1163,7 +1227,12 @@ def text_input(value: Any, *, placeholder: Any = ..., on_input: Any = ..., on_su
     """
     ...
 def toggler(checked: Any, label: Any = ..., *, on_toggle: Any = ..., size: Any = ..., text_size: Any = ..., accent: Any = ..., bg: Any = ..., border_color: Any = ..., knob_color: Any = ..., color: Any = ...) -> Any: ...
-def tooltip(content: Any, tip: Any, *, position: Any = ..., gap: Any = ..., bg: Any = ..., color: Any = ..., border_color: Any = ..., border_width: Any = ..., radius: Any = ..., shadow: Any = ...) -> Any: ...
+def tooltip(content: Any, tip: Any, *, position: Any = ..., gap: Any = ..., bg: Any = ..., color: Any = ..., border_color: Any = ..., border_width: Any = ..., radius: Any = ..., shadow: Any = ..., delay: Any = ...) -> Any:
+    """Shows `tip` next to `content` while the pointer rests on it, or while the keyboard focus is in
+    it. It waits `delay` seconds, so moving across a toolbar does not flash a label on each button;
+    once one is shown the next ones come right away, and a press or a key hides it.
+    """
+    ...
 def tray_remove(id: Any) -> Any:
     """Removes tray icon `id` (nothing when it is not shown)."""
     ...
@@ -1178,9 +1247,10 @@ def tray_supported() -> Any:
     KDE's panel, Cinnamon's or GNOME's AppIndicator extension is running).
     """
     ...
-def virtual_column(count: Any, item: Any, *, item_height: Any, spacing: Any = ..., overscan: Any = ..., width: Any = ...) -> Any:
+def virtual_column(count: Any, item: Any, *, item_height: Any, spacing: Any = ..., overscan: Any = ..., width: Any = ..., reveal: Any = ...) -> Any:
     """A column of `count` rows of the same height that only builds the rows in view:
-    `item(index)` is called when row `index` scrolls into view. Put it in a `scrollable`.
+    `item(index)` is called when row `index` scrolls into view. Put it in a `scrollable`, which
+    moves to show the row `reveal` each time it changes (the selected one).
     """
     ...
 def window_edges(content: Any, *, border: Any = ..., enabled: Any = ...) -> Any:

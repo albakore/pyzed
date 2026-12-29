@@ -113,7 +113,7 @@ ui.icon_picker_dialog("rocket", on_pick, on_close=on_close, columns=8)
 
 ## Eventos
 
-Selector de iconos tiene **3 eventos propios**, en la tabla de abajo. Como todo widget, también tiene los **18 eventos comunes** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), que se conectan con `.on(...)`: mira [Eventos](/pyzed/es/guides/events/) y [Eventos de cada componente](/pyzed/es/library/events/).
+Selector de iconos tiene **4 eventos propios**, en la tabla de abajo. Como todo widget, también tiene los **18 eventos comunes** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), que se conectan con `.on(...)`: mira [Eventos](/pyzed/es/guides/events/) y [Eventos de cada componente](/pyzed/es/library/events/).
 
 Es un `pz.Component`, así que también lanza `on_mount` y `on_unmount`, y sus handlers reciben un `pz.Event` cuyo `value` trae el dato.
 
@@ -122,6 +122,7 @@ Es un `pz.Component`, así que también lanza `on_mount` y `on_unmount`, y sus h
 | `on_change` | `ui.IconPicker` | `(event)` | Recibe `event.value`. |
 | `on_pick` | `ui.icon_picker_dialog`, `ui.icon_grid` | `(name)` | Se llama con el nombre del icono pulsado (`""` si se quita). |
 | `on_close` | `ui.icon_picker_dialog` | `()` | El botón de cerrar. |
+| `on_move` | `ui.icon_grid` | `(x, y)` | Se llama con el icono al que mueven las flechas; con él la cuadrícula atiende el teclado. |
 
 **El handler recibe** es lo que Pyzed le pasa a tu función: `()` es nada. Cualquier handler también puede ser un mensaje (un valor que no se puede llamar), que va a `update()`.
 
@@ -196,6 +197,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Consejos
+
+:::tip
+Enter en el buscador elige la primera coincidencia; Tab va a la cuadrícula, donde las flechas mueven y Enter elige.
+:::
+
 ## Propiedades y API
 
 ### `ui.IconPicker`
@@ -260,6 +267,8 @@ icon_grid(
     columns=8,
     cell=34,
     height=288,
+    cursor=None,
+    on_move=None,
     id=None,
     theme=None,
 )
@@ -274,10 +283,11 @@ La cuadrícula de iconos sola, virtualizada: solo se construyen las filas visibl
 | `columns` | `8` | Iconos por fila. |
 | `cell` | `34` | Lado de cada celda en píxeles. |
 | `height` | `288` | Alto de la cuadrícula. |
+| `cursor` | `None` | El icono en el que está el teclado, con borde. |
 | `id` | `None` | Id del desplazable, para `Command.scroll_to`. |
 | `theme` | `None` | Tema. |
 
-Eventos: `on_pick` ([eventos](#eventos)).
+Eventos: `on_pick`, `on_move` ([eventos](#eventos)).
 
 [Referencia completa →](/pyzed/es/reference/ui/#icon_grid)
 

@@ -205,7 +205,7 @@ def view(state, set_state):
 ### `ui.search_input`
 
 ```python
-search_input(value, on_input=None, *, placeholder='Search…', **kwargs)
+search_input(value, on_input=None, *, placeholder=None, **kwargs)
 ```
 
 Un `input` con icono de lupa.
@@ -213,7 +213,7 @@ Un `input` con icono de lupa.
 | Propiedad | Por defecto | Descripción |
 | --- | --- | --- |
 | `value` | *obligatorio* | Texto actual. |
-| `placeholder` | `"Search…"` | Texto de ayuda cuando está vacío. |
+| `placeholder` | `None` | Texto de ayuda cuando está vacío. |
 | `**kwargs` | — | Los de `input`. |
 
 Eventos: `on_input` ([eventos](#eventos)).

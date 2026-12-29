@@ -220,6 +220,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Tips
+
+:::tip
+Tab goes through the square and each bar; the arrows move their marker, ten steps with Shift.
+:::
+
 ## Properties and API
 
 ### `ui.ColorPicker`
@@ -262,7 +268,7 @@ Events: `on_press` ([events](#events)).
 ### `ui.checkerboard`
 
 ```python
-checkerboard(width, height, size=6)
+checkerboard(width, height, size=6, *, radius=0)
 ```
 
 A light/dark checkerboard to draw under translucent colors.
@@ -272,6 +278,7 @@ A light/dark checkerboard to draw under translucent colors.
 | `width` | *required* | Width. |
 | `height` | *required* | Height. |
 | `size` | `6` | Cell size. |
+| `radius` | `0` | Corner radius: a number or `(top_left, top_right, bottom_right, bottom_left)`. |
 
 [Full reference →](/pyzed/reference/ui/#checkerboard)
 

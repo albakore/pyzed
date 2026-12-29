@@ -93,8 +93,13 @@ mix(self.resolved_theme().editor, "#ffffff", 0.05)  # 5% lighter
 ```python
 pz.text("Hello", size=16, weight="semibold", color="#dce0e5")
 pz.text("code", font="mono")
-pz.text("a very long line…", wrap=False)
+pz.text("a very long line", wrap=False)       # one line, even if it sticks out
+pz.text("a very long file name", ellipsis=True)  # one line that ends in "…" where it does not fit
 ```
+
+A text with `ellipsis=True` gives way to the rest of its row: in
+`pz.row([pz.text(name, ellipsis=True), button])` the button always keeps its size and the name takes what
+is left. The components do it by themselves with buttons, menus, tabs, lists, tables, chips and titles.
 
 Bundled fonts: IBM Plex Sans (`"sans"`, the default), IBM Plex Mono (`"mono"`) and Lucide
 (`"icons"`). See [icons and fonts](/pyzed/theming/icons-fonts/).

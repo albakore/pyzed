@@ -11,8 +11,9 @@ color, a ``pz.Gradient``, or a ``pz.Paint`` when a mask is on. Any of them works
 from __future__ import annotations
 
 import colorsys
-import functools
 import inspect
+import math
+from functools import lru_cache
 from typing import Any, List, Optional, Tuple
 
 from .. import _core
@@ -22,7 +23,7 @@ from ..icons import icon as _icon
 from ..style import Gradient, Mask, Paint, _rgba, to_hex
 from ..theme import alpha as _alpha
 from ..theme import current as _current_theme
-from .base import icon_button, label
+from .base import icon_button, key_focus, label, line_on
 from .controls import number_field
 from .inputs import input as _input
 from .inputs import segmented, slider, switch
@@ -32,6 +33,9 @@ SV_HEIGHT = 150
 BAR = 12
 HANDLE = 14
 HUES = ["#ff0000", "#ffff00", "#00ff00", "#00ffff", "#0000ff", "#ff00ff", "#ff0000"]
+_BAR_KEYS = ("left", "right", "shift-left", "shift-right", "home", "end")
+_AREA_KEYS = ("left", "right", "up", "down", "shift-left", "shift-right", "shift-up", "shift-down")
+_STOP_KEYS = ("left", "right", "shift-left", "shift-right", "delete", "backspace", "enter", "space")
 
 
 def _hsva(color: Any) -> Tuple[float, float, float, float]:
@@ -49,23 +53,41 @@ def _clamp(value: float) -> float:
     return min(max(value, 0.0), 1.0)
 
 
-def checkerboard(width: float, height: float, size: float = 6) -> _core.Widget:
-    """A light/dark checkerboard, drawn under translucent colors."""
-    return _checkerboard(width, height, size)
+def _squares(width: float, height: float, size: float, rounded: bool) -> List[Tuple[float, float, float, float]]:
+    across, down = math.ceil(width / size), math.ceil(height / size)
+    corners = {(0, 0), (across - 1, 0), (0, down - 1), (across - 1, down - 1)} if rounded else ()
+    return [(x * size, y * size, min(size, width - x * size), min(size, height - y * size))
+            for y in range(down) for x in range(across) if (x + y) % 2 and (x, y) not in corners]
 
 
-@functools.lru_cache(maxsize=64)
-def _checkerboard(width: float, height: float, size: float) -> _core.Widget:
+def _nudge(value: float, combo: str, step: float = 0.01) -> float:
+    """``value`` (0 to 1) after an arrow key: a step, ten with Shift, or the ends with Home and End."""
+    if combo in ("home", "end"):
+        return 0.0 if combo == "home" else 1.0
+    way = -1 if combo.endswith(("left", "down")) else 1
+    return _clamp(value + way * step * (10 if combo.startswith("shift-") else 1))
+
+
+def checkerboard(width: float, height: float, size: float = 6, *, radius: float = 0) -> _core.Widget:
+    """A light/dark checkerboard, drawn under translucent colors. ``radius`` rounds its corners."""
+    return _checkerboard(width, height, size, radius)
+
+
+@lru_cache(maxsize=64)
+def _checkerboard(width: float, height: float, size: float, radius: float) -> _core.Widget:
     """The checkerboard of each size, shared by every swatch that shows it (widgets never change)."""
     from .. import draw
 
-    cells = [(x * size, y * size, size, size)
-             for y in range(int(height // size) + 1) for x in range(int(width // size) + 1) if (x + y) % 2]
-    return _core.canvas([draw.background("#e5e5e5"), draw.rects(cells, fill="#b5b5b5")], width=width, height=height)
+    return _core.canvas([draw.rect(0, 0, width, height, fill="#e5e5e5", radius=radius),
+                         draw.rects(_squares(width, height, size, radius > 0), fill="#b5b5b5")],
+                        width=width, height=height)
 
 
 class ColorPicker(Component):
     """Picks a color with alpha, a linear gradient or a masked fill.
+
+    Every part takes the keyboard (Tab): the arrows move the marker of the square and of each bar (ten
+    steps with Shift), and Delete removes the chosen stop of a gradient.
 
     Events:
         ``on_change(event)``: Receives ``event.value``.
@@ -154,6 +176,31 @@ class ColorPicker(Component):
         h, s, v, _a = self.hsva()
         return self.set_color(_from_hsva(h, s, v, _clamp(event.x / max(event.width, 1))))
 
+    def key_sv(self, combo: str) -> Any:
+        """Moves the saturation/value marker with the arrow keys."""
+        h, s, v, a = self.hsva()
+        if combo.endswith(("left", "right")):
+            s = _nudge(s, combo)
+        else:
+            v = _nudge(v, combo)
+        self.hue = h
+        return self.set_color(_from_hsva(h, s, v, a))
+
+    def key_hue(self, combo: str) -> Any:
+        """Moves the hue marker a degree with the arrow keys."""
+        h, s, v, a = self.hsva()
+        self.hue = min(_nudge(h, combo, 1 / 360), 0.9999)
+        return self.set_color(_from_hsva(self.hue, s, v, a))
+
+    def key_alpha(self, combo: str) -> Any:
+        """Moves the alpha marker with the arrow keys."""
+        h, s, v, a = self.hsva()
+        return self.set_color(_from_hsva(h, s, v, _nudge(a, combo)))
+
+    def end_hex(self) -> None:
+        """Enter in the hex field: shows the color as it was understood."""
+        self.hex_text = None
+
     def type_hex(self, text: str) -> Any:
         """Handles typing in the hex field: applies the text once it is a valid hex color.
 
@@ -228,6 +275,19 @@ class ColorPicker(Component):
         self.stop = order.index(index)
         return self.publish([stops[i] for i in order], angle, mask, opacity)
 
+    def key_stop(self, index: int, combo: str) -> Any:
+        """A key on a gradient stop: the arrows move it, Enter chooses it and Delete removes it."""
+        stops, angle, mask, opacity = self.parts()
+        self.select_stop(index)
+        if combo in ("delete", "backspace"):
+            return self.remove_stop()
+        if combo in ("enter", "space"):
+            return None
+        low = stops[index - 1][0] if index else 0.0  # it stops at the next one, so the focus stays on it
+        high = stops[index + 1][0] if index + 1 < len(stops) else 1.0
+        stops[index] = (round(min(max(_nudge(stops[index][0], combo), low), high), 3), stops[index][1])
+        return self.publish(stops, angle, mask, opacity)
+
     def add_stop(self, event: Any) -> Any:
         """Adds a gradient stop where the bar is clicked, with the color the gradient has there.
 
@@ -273,6 +333,20 @@ class ColorPicker(Component):
         self.mask_stop = order.index(index)
         return self.publish(stops, angle, Mask([points[i] for i in order], angle=mask.angle), opacity)
 
+    def key_mask_stop(self, index: int, combo: str) -> Any:
+        """A key on a mask stop: the arrows move it, Enter chooses it and Delete removes it."""
+        stops, angle, mask, opacity = self.parts()
+        self.mask_stop = index
+        if combo in ("delete", "backspace"):
+            return self.remove_mask_stop()
+        if combo in ("enter", "space"):
+            return None
+        points = list(mask.stops)
+        low = points[index - 1][0] if index else 0.0
+        high = points[index + 1][0] if index + 1 < len(points) else 1.0
+        points[index] = (round(min(max(_nudge(points[index][0], combo), low), high), 3), points[index][1])
+        return self.publish(stops, angle, Mask(points, angle=mask.angle), opacity)
+
     def add_mask_stop(self, event: Any) -> Any:
         """Adds a mask stop where the bar is clicked, with the opacity the mask has there (at most 8)."""
         stops, angle, mask, opacity = self.parts()
@@ -303,68 +377,75 @@ class ColorPicker(Component):
 
     # -- view -------------------------------------------------------------------
     def marker(self, x: float, y: float, color: str, *, size: float = HANDLE, selected: bool = True,
-               **events: Any) -> Any:
+               on_key: Any = None, **events: Any) -> Any:
         """A round handle of ``color`` centered on ``(x, y)``.
 
-        A white ring marks it ``selected``; ``events`` are attached to it (e.g. ``drag``).
+        A white ring marks it ``selected``; ``events`` are attached to it (e.g. ``drag``) and ``on_key``
+        lets it take the keyboard.
         """
         ring = "#ffffff" if selected else "#9ca3af"
         dot = _core.container(None, width=size, height=size, bg=color, radius=size / 2,
                               border_color=ring, border_width=2, shadow=("#00000080", (0, 1), 3))
         if events:
             dot = dot.on(**events)
+        if on_key is not None:
+            dot = key_focus(dot, on_key, keys=_STOP_KEYS, radius=size / 2)
         return _core.pin(dot, x=x - size / 2, y=y - size / 2)
 
-    def area(self, layers: List[Any], height: float, markers: List[Any], on_pick: Any, *, width: float = WIDTH) -> Any:
-        """A rounded strip of stacked layers that reports where it is pressed and dragged."""
+    def area(self, layers: List[Any], height: float, markers: List[Any], on_pick: Any, *, width: float = WIDTH,
+             on_key: Any = None, keys: Any = _BAR_KEYS) -> Any:
+        """A rounded strip of stacked layers that reports where it is pressed and dragged, and with ``on_key``
+        takes the keyboard."""
         base = _core.container(_core.stack(layers, width=width, height=height), width=width, height=height,
                                radius=4, clip=True)
         area = base.on(mouse_down=on_pick, drag=on_pick, cursor="crosshair").style(margin=HANDLE / 2)
-        return _core.stack([area, *markers], width=width + HANDLE, height=height + HANDLE)
+        whole = _core.stack([area, *markers], width=width + HANDLE, height=height + HANDLE)
+        return key_focus(whole, on_key, keys=keys, radius=8)
 
     def sv_area(self) -> Any:
         """The saturation/value square for the current hue, with a marker on the current color."""
         h, s, v, _a = self.hsva()
         hue = _from_hsva(h, 1, 1, 1)
         layers = [
-            _core.container(None, width="fill", height="fill", gradient=(90, ["#ffffff", hue])),
-            _core.container(None, width="fill", height="fill", gradient=(180, ["#00000000", "#000000"])),
+            _core.container(None, width="fill", height="fill", gradient=(90, ["#ffffff", hue]), radius=6),
+            _core.container(None, width="fill", height="fill", gradient=(180, ["#00000000", "#000000"]), radius=6),
         ]
         marker = self.marker(s * WIDTH + HANDLE / 2, (1 - v) * SV_HEIGHT + HANDLE / 2, _from_hsva(h, s, v, 1))
-        return self.area(layers, SV_HEIGHT, [marker], self.pick_sv)
+        return self.area(layers, SV_HEIGHT, [marker], self.pick_sv, on_key=self.key_sv, keys=_AREA_KEYS)
 
     def hue_bar(self) -> Any:
         """The rainbow hue bar with a marker on the current hue."""
         h = self.hsva()[0]
-        layers = [_core.container(None, width="fill", height="fill", gradient=(90, HUES))]
+        layers = [_core.container(None, width="fill", height="fill", gradient=(90, HUES), radius=4)]
         marker = self.marker(h * WIDTH + HANDLE / 2, BAR / 2 + HANDLE / 2, _from_hsva(h, 1, 1, 1))
-        return self.area(layers, BAR, [marker], self.pick_hue)
+        return self.area(layers, BAR, [marker], self.pick_hue, on_key=self.key_hue)
 
     def alpha_bar(self) -> Any:
         """The alpha bar (over a checkerboard) with a marker on the current alpha."""
         h, s, v, a = self.hsva()
         solid = _from_hsva(h, s, v, 1)
-        layers = [checkerboard(WIDTH, BAR, 4),
-                  _core.container(None, width="fill", height="fill", gradient=(90, [solid + "00", solid]))]
+        layers = [checkerboard(WIDTH, BAR, 4, radius=4),
+                  _core.container(None, width="fill", height="fill", gradient=(90, [solid + "00", solid]), radius=4)]
         marker = self.marker(a * WIDTH + HANDLE / 2, BAR / 2 + HANDLE / 2, _from_hsva(h, s, v, a))
-        return self.area(layers, BAR, [marker], self.pick_alpha)
+        return self.area(layers, BAR, [marker], self.pick_alpha, on_key=self.key_alpha)
 
     def stops_bar(self, points: List[Tuple[float, Any]], preview: Tuple[float, list], selected: int,
-                  on_select: Any, on_move: Any, on_add: Any, *, colors: bool = True) -> Any:
+                  on_select: Any, on_move: Any, on_add: Any, *, colors: bool = True, on_key: Any = None) -> Any:
         """A bar previewing ``preview`` with a draggable handle per ``(offset, value)`` point.
 
         Used for gradient stops (``colors``) and mask stops (opacities shown as grays). ``on_select(i)``,
         ``on_move(i, event)`` and ``on_add(event)`` are called on a handle press, a handle drag
-        and a bar press.
+        and a bar press, and ``on_key(i, combo)`` on a key while a handle has the focus.
         """
-        layers = [checkerboard(WIDTH, BAR + 4, 4),
-                  _core.container(None, width="fill", height="fill", gradient=(90, preview[1]))]
+        layers = [checkerboard(WIDTH, BAR + 4, 4, radius=4),
+                  _core.container(None, width="fill", height="fill", gradient=(90, preview[1]), radius=4)]
         handles = []
         for i, (offset, value) in enumerate(points):
             color = value if colors else _from_hsva(0, 0, value, 1)
             handles.append(self.marker(offset * WIDTH + HANDLE / 2, (BAR + 4) / 2 + HANDLE / 2, color,
                                        selected=i == selected, mouse_down=lambda i=i: on_select(i),
-                                       drag=lambda e, i=i: on_move(i, e), cursor="grab"))
+                                       drag=lambda e, i=i: on_move(i, e), cursor="grab",
+                                       on_key=None if on_key is None else lambda combo, i=i: on_key(i, combo)))
         return self.area(layers, BAR + 4, handles, on_add)
 
     def render(self) -> Any:
@@ -379,7 +460,7 @@ class ColorPicker(Component):
                                   lambda name: self.set_mode(modes[name])))
         if angle is not None:
             rows.append(self.stops_bar(stops, (90, [(o, c) for o, c in stops]), self.stop,
-                                       self.select_stop, self.move_stop, self.add_stop))
+                                       self.select_stop, self.move_stop, self.add_stop, on_key=self.key_stop))
             rows.append(_core.row([
                 label(_t("pyzed.color.angle"), size="sm", color="text_muted"),
                 number_field(angle, self.set_angle, min=0, max=359, step=15, width=96, suffix="°"),
@@ -390,12 +471,12 @@ class ColorPicker(Component):
         rows += [self.sv_area(), self.hue_bar()]
         if self.alpha:
             rows.append(self.alpha_bar())
-        preview = _core.stack([checkerboard(28, 28, 7), _core.container(None, width=28, height=28, bg=color)],
-                              width=28, height=28)
+        preview = _core.stack([checkerboard(28, 28, 7, radius=4),
+                               _core.container(None, width=28, height=28, bg=color, radius=4)], width=28, height=28)
         fields = [
             _core.container(preview, width=28, height=28, radius=4, clip=True, border_color=t.border, border_width=1),
             _input(self.hex_text if self.hex_text is not None else color.upper(), self.type_hex, mono=True,
-                   size="sm"),
+                   on_submit=self.end_hex),
         ]
         if self.alpha:
             fields.append(number_field(round(a * 100), self.set_alpha_percent, min=0, max=100, step=5, width=104,
@@ -403,11 +484,15 @@ class ColorPicker(Component):
         rows.append(_core.row(fields, spacing=8, align="center"))
         swatches = self.swatches if self.swatches is not None else [
             t.accent, t.success, t.warning, t.error, t.info, t.text, t.text_muted, t.background]
-        rows.append(_core.row([
-            _core.container(None, width=20, height=20, bg=c, radius=4, border_color=t.border, border_width=1)
-            .on(click=lambda c=c: self.set_color(to_hex(c)), cursor="pointer")
-            for c in swatches[:10]
-        ], spacing=4))
+        picked = [to_hex(c) for c in swatches[:10]]
+        rows.append(_core.focus_group(_core.row([
+            _core.button(_core.space(width=20, height=20), lambda c=c: self.set_color(c), padding=0, width=22, height=22,
+                         bg=c, hover_bg=c, radius=t.radius_sm,
+                         border_color=t.text if c == color else line_on(t, "elevated"),
+                         border_width=2 if c == color else 1, hover_border_color=t.text_muted,
+                         focus_color=t.border_focused)
+            for c in picked
+        ], spacing=4), axis="horizontal", current=picked.index(color) if color in picked else None))
         if self.masks:
             rows.append(_core.row([_icon("blend", size=14, color=t.icon_muted), label(_t("pyzed.color.mask"), size="sm"),
                                    _core.space(width="fill"), switch(mask is not None, self.toggle_mask)],
@@ -415,7 +500,7 @@ class ColorPicker(Component):
             if mask is not None:
                 rows.append(self.stops_bar(mask.stops, (90, [(o, to_hex((255, 255, 255, a_))) for o, a_ in mask.stops]),
                                            self.mask_stop, self.select_mask_stop, self.move_mask_stop,
-                                           self.add_mask_stop, colors=False))
+                                           self.add_mask_stop, colors=False, on_key=self.key_mask_stop))
                 selected = mask.stops[min(self.mask_stop, len(mask.stops) - 1)][1]
                 rows.append(_core.row([
                     label(_t("pyzed.color.opacity"), size="sm", color="text_muted"),
@@ -429,7 +514,7 @@ class ColorPicker(Component):
                         number_field(mask.angle, self.set_angle, min=0, max=359, step=15, width=96, suffix="°"),
                     ], spacing=8, align="center"))
         return _core.container(
-            _core.column(rows, spacing=10, width=WIDTH + HANDLE),
+            _core.column(rows, spacing=8, width=WIDTH + HANDLE),
             padding=10, bg=t.elevated, border_color=t.border, border_width=1, radius=t.radius + 2,
         )
 
@@ -460,7 +545,11 @@ def color_swatch(value: Any, *, size: float = 20, on_press: Any = None) -> _core
         ``on_press()``: Makes it clickable.
     """
     t = _current_theme()
-    fill = _core.container(None, width=size, height=size).style(background=value)
-    box = _core.container(_core.stack([checkerboard(size, size, max(size / 4, 3)), fill], width=size, height=size),
+    fill = _core.container(None, width=size, height=size, radius=4).style(background=value)
+    box = _core.container(_core.stack([checkerboard(size, size, max(size / 4, 3), radius=4), fill], width=size,
+                                      height=size),
                           width=size, height=size, radius=4, clip=True, border_color=_alpha(t.border, 1), border_width=1)
-    return box.on(click=on_press, cursor="pointer") if on_press is not None else box
+    if on_press is None:
+        return box
+    return _core.button(box, on_press, padding=0, width=size, height=size, bg="transparent", hover_bg="transparent",
+                        radius=4, focus_color=t.border_focused)

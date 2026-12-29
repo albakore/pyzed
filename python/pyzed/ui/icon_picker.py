@@ -11,7 +11,7 @@ Put it in a dialog with ``ui.icon_picker_dialog``, the way an "icon" property is
 from __future__ import annotations
 
 import inspect
-from typing import Any, List, Optional
+from typing import Any, Callable, List, Optional, Tuple
 
 from .. import _core
 from .. import icons as _icons
@@ -20,7 +20,7 @@ from ..i18n import t as _t
 from ..icons import icon as _icon
 from ..theme import Theme
 from ..theme import current as _current_theme
-from .base import _theme, icon_button, label, tooltip_text
+from .base import _theme, icon_button, key_focus, label, tooltip_text
 from .controls import select
 from .inputs import input as _input
 from .lists import virtual_list
@@ -28,6 +28,7 @@ from .overlays import modal
 
 CELL = 34
 GAP = 2
+_GRID_KEYS = ("left", "right", "up", "down", "home", "end", "pageup", "pagedown", "enter", "space")
 
 
 def icon_grid(
@@ -38,16 +39,23 @@ def icon_grid(
     columns: int = 8,
     cell: float = CELL,
     height: Any = 288,
+    cursor: Optional[str] = None,
+    on_move: Optional[Callable[[str], Any]] = None,
     id: Optional[str] = None,  # noqa: A002
     theme: Optional[Theme] = None,
 ) -> _core.Widget:
     """A scrolling grid of icons that only builds the rows in view; ``on_pick(name)`` runs on a click.
 
+    With ``on_move`` the grid takes the keyboard focus (a click or Tab): the arrows, Home, End and
+    Page Up/Down move ``cursor``, the outlined icon that you keep, and Enter picks it.
+
     Events:
         ``on_pick(name)``: Called with the clicked name.
+        ``on_move(name)``: Callable that receives the icon the keyboard moves to.
     """
     t = _theme(theme)
     columns = max(int(columns), 1)
+    at = cursor if cursor in names else selected if selected in names else None
     rows = [names[i:i + columns] for i in range(0, len(names), columns)]
 
     def cell_widget(name: str) -> Any:
@@ -62,20 +70,42 @@ def icon_grid(
             bg=t.element_selected if chosen else "transparent",
             hover_bg=t.element_hover,
             color=t.text if chosen else t.icon,
-            border_color=t.border_focused if chosen else "transparent",
+            border_color=t.border_focused if chosen else t.text_muted if name == cursor else "transparent",
             border_width=1.0,
+            focusable=on_move is None,
+            focus_color=t.border_focused,
         )
         return tooltip_text(button, name, theme=t)
 
     def row(names_in_row: List[str]) -> Any:
         return _core.row([cell_widget(n) for n in names_in_row], spacing=GAP)
 
-    return virtual_list(rows, row, item_height=cell, spacing=GAP, height=height,
-                        width=columns * (cell + GAP) + 10, id=id, theme=t)
+    grid = virtual_list(rows, row, item_height=cell, spacing=GAP, height=height, width=columns * (cell + GAP) + 10,
+                        reveal=names.index(at) // columns if at is not None else None, id=id, theme=t)
+    if on_move is None or not names:
+        return grid
+
+    def key(combo: str) -> Any:
+        if at is None:
+            return on_move(names[0])
+        if combo in ("enter", "space"):
+            return on_pick(at)
+        here = names.index(at)
+        step = {"left": -1, "right": 1, "up": -columns, "down": columns, "pageup": -6 * columns,
+                "pagedown": 6 * columns, "home": -here, "end": len(names) - 1 - here}[combo]
+        target = here + step
+        if combo in ("pageup", "pagedown") or 0 <= target < len(names):
+            return on_move(names[min(max(target, 0), len(names) - 1)])
+        return None
+
+    return key_focus(grid, key, keys=_GRID_KEYS, theme=t)
 
 
 class IconPicker(Component):
     """Picks a Lucide icon from a searchable grid, by name, tag or category.
+
+    Enter in the search box picks the first match; Tab goes to the grid, where the arrows move and
+    Enter picks.
 
     Events:
         ``on_change(event)``: Receives ``event.value``.
@@ -95,6 +125,8 @@ class IconPicker(Component):
     def setup(self) -> None:
         self.query = ""
         self.group = ""
+        self.cursor: Optional[str] = None
+        self._found: Tuple[Any, List[str]] = (None, [])
         self.ids = (f"icon-picker-search-{id(self)}", f"icon-picker-grid-{id(self)}")
 
     def on_mount(self) -> Any:
@@ -108,7 +140,7 @@ class IconPicker(Component):
 
     def set_query(self, text: str) -> None:
         """Filters the grid by ``text`` (names and tags)."""
-        self.query = text
+        self.query, self.cursor = text, None
 
     def set_group(self, key: str) -> None:
         """Shows only the icons of category ``key`` (``""`` for every icon)."""
@@ -116,12 +148,18 @@ class IconPicker(Component):
 
     def matches(self) -> List[str]:
         """The icons shown: those of the chosen category that match the search, best first."""
-        pool = _icons.category(self.group) if self.group else None
-        return _icons.search(self.query, pool)
+        if self._found[0] != (self.query, self.group):
+            pool = _icons.category(self.group) if self.group else None
+            self._found = ((self.query, self.group), _icons.search(self.query, pool))
+        return self._found[1]
+
+    def move(self, name: str) -> None:
+        """Moves the keyboard's place in the grid to ``name``."""
+        self.cursor = name
 
     def pick(self, name: str) -> Any:
         """Selects ``name`` and emits ``change``."""
-        self.value = name
+        self.value, self.cursor = name, None
         return self.emit("change", name)
 
     def render(self) -> Any:
@@ -139,7 +177,7 @@ class IconPicker(Component):
         ], spacing=6, align="center")
         if names:
             body: Any = icon_grid(names, self.pick, selected=self.value or None, columns=self.columns,
-                                  height=self.height, id=self.ids[1], theme=t)
+                                  height=self.height, cursor=self.cursor, on_move=self.move, id=self.ids[1], theme=t)
         else:
             body = _core.container(label(_t("pyzed.icons.none_found", query=self.query), size="sm",
                                          color="text_muted", theme=t),

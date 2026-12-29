@@ -17,6 +17,7 @@ from ..component import Component
 from ..icons import icon as _icon
 from ..theme import alpha as _alpha
 from ..theme import current as _current_theme
+from .strings import text as _text
 
 __all__ = ["Webcam"]
 
@@ -80,7 +81,7 @@ class Webcam(Component):
     def render(self) -> Any:
         cam = self.source()
         if cam is None:
-            return self._message(str(self.frozen or "No camera"), "camera-off")
+            return self._message(str(self.frozen or _text("no_camera")), "camera-off")
         frame = cam.frame
         if self.paused:
             frame = self.frozen if not isinstance(self.frozen, str) and self.frozen is not None else frame
@@ -88,14 +89,14 @@ class Webcam(Component):
         if frame is None:
             if cam.error:
                 return self._message(cam.error, "camera-off")
-            return self._message("Waiting for the camera…", "camera")
+            return self._message(_text("waiting_camera"), "camera")
         picture = _core.image(frame.pixels, size=(frame.width, frame.height), width=self.width, height=self.height,
                               content_fit=self.fit, radius=self.radius)
         if not self.overlay:
             return picture
         dot = _core.container(None, width=8, height=8, radius=4, bg="#ff3b30" if not self.paused else "#9ca3af",
                               shadow=("#ff3b30cc", (0, 0), 6) if not self.paused else None)
-        name = "PAUSED" if self.paused else f"CAM {self.device}  ·  {cam.measured_fps:.0f} fps"
+        name = _text("paused") if self.paused else f"CAM {self.device}  ·  {cam.measured_fps:.0f} fps"
         badge = _core.container(_core.row([dot, _core.text(name, size=10, color="#ffffff", font="mono")],
                                           spacing=6, align="center"),
                                 padding=(3, 8), bg=_alpha("#000000", 0.55), radius=10)

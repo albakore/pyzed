@@ -18,7 +18,7 @@ Los widgets de Pyzed reaccionan a eventos en dos capas:
   `on_mount` y `on_unmount`.
 
 Así que un componente puede tener sus eventos propios más los 18 comunes. Entre los 126
-componentes de la biblioteca hay **177 eventos propios**; los que más tienen aparecen primero en la tabla
+componentes de la biblioteca hay **181 eventos propios**; los que más tienen aparecen primero en la tabla
 del final.
 
 ```python
@@ -78,11 +78,11 @@ Los controles que producen un valor llaman a tu función con él. Las formas má
 | `()` | Nada: el evento ya es la noticia (una pulsación, un cierre, Enter). | `ui.alert(on_close=)`, `pz.mouse_area(on_press=)`, `pz.mouse_area(on_release=)`, `pz.mouse_area(on_right_press=)`… |
 | `(event)` | Un `pz.Event`: su `value` trae el dato y `source` el componente. | `ui.AuthPrompt(on_pick=)`, `ui.AuthPrompt(on_cancel=)`, `ui.AuthPrompt(on_open_url=)`, `ui.AuthPrompt(on_copy=)`… |
 | `(text)` | El texto nuevo, en cada pulsación de tecla. | `ui.shortcuts(on_query=)`, `ui.picker(on_query=)`, `ui.search_input(on_input=)`, `ui.tag_input(on_input=)`… |
+| `(x, y)` | La posición del puntero, relativa al widget. | `pz.mouse_area(on_move=)`, `ui.picker(on_move=)`, `pz.canvas(on_press=)`, `pz.canvas(on_release=)`… |
 | `(data)` | Un dict con los detalles (`action` y `range`, `cell`, `x` e `y`…), según el evento. | `pz.sheet(on_context=)`, `pz.sheet(on_dropdown=)`, `pz.sheet(on_filter=)`, `pz.sheet(on_find=)`… |
-| `(x, y)` | La posición del puntero, relativa al widget. | `pz.mouse_area(on_move=)`, `pz.canvas(on_press=)`, `pz.canvas(on_release=)`, `pz.canvas(on_right_press=)`… |
+| `(id)` | El id de la fila o pestaña (en un árbol, su ruta). | `ui.tree(on_toggle=)`, `ui.tree(on_select=)`, `ui.tree(on_open=)`, `ui.tree(on_context=)`… |
 | `(value)` | El valor nuevo: un número, un color, una opción… | `ui.number_field(on_change=)`, `ui.slider(on_change=)`, `ui.toggle_group(on_select=)`, `ui.radio_group(on_select=)`… |
 | `(info)` | Un dict (desplazamiento y tamaños) o un `ui.ErrorInfo`. | `pz.scrollable(on_scroll=)`, `ui.editor(on_scroll=)`, `ui.error_boundary(on_error=)`, `ui.error_boundary(on_details=)`… |
-| `(id)` | El id de la fila o pestaña (en un árbol, su ruta). | `ui.tree(on_toggle=)`, `ui.tree(on_select=)`, `ui.tree(on_open=)`, `ui.tree(on_context=)` |
 | `(tab_id)` | El id de la pestaña. | `ui.tab_bar(on_select=)`, `ui.tab_bar(on_close=)`, `ui.tab_bar(on_drag=)`, `ui.tab_bar(on_context=)` |
 | `(index)` | La posición de lo pulsado, 0 para lo primero. | `ui.tab_bar(on_drag_over=)`, `ui.timeline(on_press=)`, `ui.breadcrumbs(on_press=)`, `ui.stepper(on_select=)` |
 | `(row)` | La fila (el dict u objeto que pasaste en `rows`). | `ui.table(on_row_press=)`, `ui.table(on_row_double_press=)`, `ui.table(on_row_context=)` |
@@ -105,27 +105,27 @@ Los controles que producen un valor llaman a tu función con él. Las formas má
 | [Hoja de cálculo](/pyzed/es/library/spreadsheet/#eventos) | 8 | 28 | `on_change`, `on_select`, `on_context`, `on_dropdown`, `on_filter`, `on_find`, `on_invalid`, `on_edit` |
 | [Barra de pestañas](/pyzed/es/library/tab-bar/#eventos) | 7 | 25 | `on_select`, `on_close`, `on_drag`, `on_drop`, `on_drag_over`, `on_context`, `on_new` |
 | [Editor](/pyzed/es/library/editor/#eventos) | 7 | 25 | `on_change`, `on_cursor`, `on_scroll`, `on_zoom`, `on_action`, `on_paste`, `on_hover` |
+| [Árbol](/pyzed/es/library/tree/#eventos) | 5 | 23 | `on_toggle`, `on_select`, `on_open`, `on_context`, `on_focus` |
 | [Barra de cambios](/pyzed/es/library/edits-bar/#eventos) | 5 | 25 | `on_keep`, `on_reject`, `on_keep_file`, `on_reject_file`, `on_open` |
 | [Lienzo](/pyzed/es/library/canvas/#eventos) | 5 | 23 | `on_press`, `on_release`, `on_right_press`, `on_move`, `on_scroll` |
 | [Marco de ventana](/pyzed/es/library/window-frame/#eventos) | 5 | 23 | `on_drag`, `on_minimize`, `on_maximize`, `on_close`, `on_menu` |
 | [Zona para soltar](/pyzed/es/library/drop-zone/#eventos) | 5 | 25 | `on_drop`, `on_files`, `on_reject`, `on_enter`, `on_leave` |
-| [Árbol](/pyzed/es/library/tree/#eventos) | 4 | 22 | `on_toggle`, `on_select`, `on_open`, `on_context` |
 | [Aviso de inicio de sesión](/pyzed/es/library/auth-prompt/#eventos) | 4 | 24 | `on_pick`, `on_cancel`, `on_open_url`, `on_copy` |
+| [Paleta de comandos](/pyzed/es/library/command-palette/#eventos) | 4 | 22 | `on_query`, `on_submit`, `on_move`, `on_press` |
 | [Selector de fecha](/pyzed/es/library/date-picker/#eventos) | 4 | 24 | `on_change`, `on_open`, `on_close`, `on_dismiss` |
+| [Selector de iconos](/pyzed/es/library/icon-picker/#eventos) | 4 | 24 | `on_change`, `on_pick`, `on_close`, `on_move` |
 | [Tabla](/pyzed/es/library/table/#eventos) | 4 | 22 | `on_sort`, `on_row_press`, `on_row_double_press`, `on_row_context` |
+| [Buscador](/pyzed/es/library/picker/#eventos) | 3 | 21 | `on_query`, `on_submit`, `on_move` |
 | [Cambios sin guardar](/pyzed/es/library/unsaved-changes/#eventos) | 3 | 21 | `on_save`, `on_discard`, `on_cancel` |
 | [Campo de texto](/pyzed/es/library/input/#eventos) | 3 | 21 | `on_input`, `on_submit`, `on_clear` |
 | [Diálogo de error](/pyzed/es/library/error-dialog/#eventos) | 3 | 21 | `on_close`, `on_go_to`, `on_logs` |
 | [Fila de lista](/pyzed/es/library/list-item/#eventos) | 3 | 21 | `on_press`, `on_right_press`, `on_double_press` |
 | [Llamada a herramienta](/pyzed/es/library/tool-call/#eventos) | 3 | 23 | `on_allow`, `on_allow_always`, `on_deny` |
-| [Paleta de comandos](/pyzed/es/library/command-palette/#eventos) | 3 | 21 | `on_query`, `on_submit`, `on_press` |
 | [Pregunta](/pyzed/es/library/prompt/#eventos) | 3 | 21 | `on_input`, `on_submit`, `on_cancel` |
 | [Select](/pyzed/es/library/select/#eventos) | 3 | 21 | `on_select`, `on_open`, `on_close` |
 | [Selector de hora](/pyzed/es/library/time-picker/#eventos) | 3 | 23 | `on_change`, `on_open`, `on_close` |
-| [Selector de iconos](/pyzed/es/library/icon-picker/#eventos) | 3 | 23 | `on_change`, `on_pick`, `on_close` |
 | [Selector de rango de fechas](/pyzed/es/library/date-range-picker/#eventos) | 3 | 23 | `on_change`, `on_open`, `on_close` |
 | [Botón dividido](/pyzed/es/library/split-button/#eventos) | 2 | 20 | `on_press`, `on_menu` |
-| [Buscador](/pyzed/es/library/picker/#eventos) | 2 | 20 | `on_query`, `on_submit` |
 | [Calendario](/pyzed/es/library/calendar/#eventos) | 2 | 22 | `on_change`, `on_month` |
 | [Campo de etiquetas](/pyzed/es/library/tag-input/#eventos) | 2 | 20 | `on_change`, `on_input` |
 | [Campo numérico](/pyzed/es/library/number-field/#eventos) | 2 | 20 | `on_change`, `on_submit` |
