@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import threading
 from contextlib import contextmanager
 from pathlib import Path
@@ -208,7 +209,9 @@ class Store:
             values[name] = value
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(values, indent=2, ensure_ascii=False), encoding="utf-8")
+            # a store may hold a session or personal data: only this user can read it
+            with open(path, "w", encoding="utf-8", opener=lambda name, flags: os.open(name, flags, 0o600)) as file:
+                json.dump(values, file, indent=2, ensure_ascii=False)
         except OSError:
             pass
 

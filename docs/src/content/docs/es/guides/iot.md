@@ -136,6 +136,9 @@ tcp.connect()
 tcp.send_line("~HS")
 ```
 
+Un mensaje de un `WebSocket` o de un `MqttClient` puede tener hasta 64 MB; uno más largo cierra la conexión, para que un
+dispositivo averiado u hostil no llene la memoria. `max_size` lo cambia (en bytes; `0` para no poner límite).
+
 ## Modbus
 
 ```python

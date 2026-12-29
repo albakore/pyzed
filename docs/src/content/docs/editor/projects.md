@@ -40,7 +40,7 @@ the authors of the files in this folder?**
 
 - **Stay in restricted mode**: you can read and edit every file, but the editor does not prepare the environment,
   import the project's modules, run, build or export it, or use the tools of its `.venv` (the code editor uses its
-  own ruff and ty). A strip in the Project panel says so; **Trust…** asks again, and so does **Run**.
+  own ruff and ty) nor git in it, because its git settings can name programs to run. A strip in the Project panel says so; **Trust…** asks again, and so does **Run**.
 - **Trust this project**: the folder joins your trusted folders, and the editor does what it held back.
 
 Projects created by the editor (**New project**, an example of the gallery) are trusted from the start, and a
