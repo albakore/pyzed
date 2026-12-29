@@ -7,7 +7,8 @@ Layers, bottom to top (one ``stack`` sized like the form):
 3. one transparent hit box per control that selects, drags and double-clicks;
 4. selection outlines, resize handles and the rubber band / new-control preview;
 5. a grip tab on containers that hold controls, to select and drag the container itself
-   (its own area is mostly covered by its children's hit boxes).
+   (its own area is mostly covered by its children's hit boxes);
+6. the control whose text is being written, over its own hit box (``text_edit``).
 
 Hidden controls (dialogs, drawers, pages that code shows) are left out, so they do not pile up on the
 form. Selecting one, here or in the outline, draws it in front of the dimmed form with a chip that
@@ -46,6 +47,7 @@ from .locale import tr
 from .model import Control
 from .binding import translate
 from .runtime import theme_for
+from .text_edit import END, START
 
 if TYPE_CHECKING:  # pragma: no cover
     from .app import Designer
@@ -90,6 +92,7 @@ def frame_style(d: "Designer") -> str:
 
 
 def _chrome(title: str, width: float, t: Theme, component: bool = False, style: str = "macos") -> Any:
+    """The title bar over the form."""
     if component:  # not a window: no window buttons, and the bar says what it is
         return _core.container(
             _core.row([_icon("component", size=13, color=t.accent),
@@ -99,6 +102,18 @@ def _chrome(title: str, width: float, t: Theme, component: bool = False, style: 
         )
     # the title bar the form gets on that platform, drawn but inert
     return ui.window_title_bar(title, style=style, width=width, theme=t)
+
+
+def _title_bar(d: "Designer", t: Theme, ft: Theme) -> Any:
+    """The title bar over the form: a press selects the form and a double click writes its title."""
+    form = d.doc.form
+    writing = d.text_editor.on(None)
+    title = translate(form.title, d.preview_language) if writing is None else f"{START}{writing.text}{END}"
+    bar = _chrome(title, form.width, ft, getattr(d.doc, "is_scene", False), frame_style(d))
+    if writing is not None:
+        return d.text_editor.title(bar, t, ft)
+    return _core.mouse_area(_core.stack([bar, _core.container(width=form.width, height=form_origin(d)[1] - FRAME)]),
+                            on_press=d.press_title, on_double_click=lambda: d.text_editor.open(None))
 
 
 def form_origin(d: "Designer") -> Tuple[float, float]:
@@ -207,7 +222,7 @@ def grips(d: "Designer", rects: Optional[Dict[str, Tuple[float, float, float, fl
     resize handle."""
     doc = d.doc
     form = doc.form
-    if d.tool or (d.drag is not None and d.drag.mode != "band") or d.carry is not None:
+    if d.tool or (d.drag is not None and d.drag.mode != "band") or d.carry is not None or d.text_editor.active:
         return []
     rects = rects if rects is not None else d.rects
     u = _canvas.view(doc).unit
@@ -290,6 +305,10 @@ def form_surface(d: "Designer", t: Theme) -> Any:
     shown = []
     drawn: List[Any] = []
     raised: List[Any] = []
+    # The control whose text is being written goes over the hit boxes, and what is inside it with it.
+    writing = d.text_editor.control
+    over = {writing.name, *(c.name for c in form.descendants(writing.name))} if writing is not None else set()
+    written: List[Any] = []
     hidden: set = set()
     for c, _depth in form.walk():
         if not _components.spec(c.type).visual:
@@ -304,6 +323,8 @@ def form_surface(d: "Designer", t: Theme) -> Any:
             placed.props = {**placed.props, **bound[c.name]}
         if c.name in animated:
             placed.props = {**placed.props, **animated[c.name]}
+        if c is writing:
+            placed.props = {**placed.props, **d.text_editor.marked(c)}
         widget = _components.render(placed, ctx)
         if form.direction == "rtl":
             # what is inside each control reads from the right; the controls stay where they are edited, and the
@@ -314,7 +335,9 @@ def form_surface(d: "Designer", t: Theme) -> Any:
             widget = widget.animate(*played)
         if c.name in hidden:
             widget = _core.container(widget, width=cw, height=ch, bg=alpha(ft.background, 0.5))
-        (raised if c.name in in_front else drawn).append(_core.pin(widget, x=x, y=y))
+        if c is writing:
+            widget = d.text_editor.wrap(c, widget, t, ft, (x, y, cw, ch))
+        (written if c.name in over else raised if c.name in in_front else drawn).append(_core.pin(widget, x=x, y=y))
         shown.append(c)
     # the form's global style: texts inside take its font, color and size
     layers.append(styling.apply_global(_core.stack(drawn, width=w, height=h), form.style, ft, background=False))
@@ -331,26 +354,32 @@ def form_surface(d: "Designer", t: Theme) -> Any:
         layers.append(_core.pin(_core.container(width=tw, height=th, bg=alpha(t.accent, 0.06),
                                                 border_color=t.accent, border_width=2 * u, radius=2 * u), x=tx, y=ty))
 
-    # 3. hit boxes: select, drag, double-click to open the default event, right-click menu
-    for c in shown:
+    # 3. hit boxes: select, drag, double-click to write its text or open its code, right-click menu
+    def hit_box(c: Control) -> Any:
         x, y, cw, ch = rects[c.name]
-        box = _core.container(width=cw, height=ch)
-        layers.append(_core.pin(_core.mouse_area(
-            box,
-            on_press=lambda n=c.name: d.press_control(n),
-            on_double_click=lambda n=c.name: d.open_default_event(n),
-            on_right_press=lambda n=c.name: d.open_context_menu(n),
+        return _core.pin(_core.mouse_area(
+            _core.container(width=cw, height=ch),
+            on_press=lambda: d.press_control(c.name),
+            on_double_click=lambda: d.open_control(c.name),
+            on_right_press=lambda: d.open_context_menu(c.name),
             cursor="crosshair" if d.tool else ("default" if c.locked else "move"),
-        ), x=x, y=y))
+        ), x=x, y=y)
+
+    layers.extend(hit_box(c) for c in shown)
+    # 6. the text being written, and the boxes of what is inside its control again over it
+    if written:
+        layers.append(styling.apply_global(_core.stack(written, width=w, height=h), form.style, ft, background=False))
+        layers.extend(hit_box(c) for c in shown if c.name in over and c is not writing)
 
     # 4. selection, handles, rubber band
     selected = [c for c in doc.selected if _components.spec(c.type).visual and d.on_canvas(c)]
     for c in selected:
         primary = c is doc.primary
         x, y, cw, ch = rects.get(c.name, c.rect)
+        width = (1 if c is writing or not primary else 1.5) * u
         layers.append(_core.pin(_core.container(
             width=cw + 2 * u, height=ch + 2 * u,
-            border_color=t.accent if primary else alpha(t.accent, 0.6), border_width=(1.5 if primary else 1) * u,
+            border_color=t.accent if primary else alpha(t.accent, 0.6), border_width=width,
         ), x=x - u, y=y - u))
         if c.locked:
             layers.append(_core.pin(_icon("lock", size=11 * u, color=t.accent), x=x + cw - 12 * u, y=y - 14 * u))
@@ -359,10 +388,10 @@ def form_surface(d: "Designer", t: Theme) -> Any:
             x, y, cw, _ch = rects[name]
             layers.append(_core.pin(link_badge(t), x=x + cw - 9, y=y - 7))
     if len(selected) == 1 and selected[0] is doc.primary and not doc.primary.locked \
-            and not d.tab_order_mode:  # type: ignore[union-attr]
+            and not d.tab_order_mode and not d.text_editor.active:  # type: ignore[union-attr]
         layers.extend(_handles(d, rects.get(doc.primary.name, doc.primary.rect), t, u))  # type: ignore[union-attr]
     tag_under = True
-    if len(selected) == 1 and not d.tab_order_mode and not d.measures:
+    if len(selected) == 1 and not d.tab_order_mode and not d.measures and not d.text_editor.active:
         tag, tag_under = size_tag(d, selected[0], rects, t, u)
         layers.append(tag)
     # 5. grip tabs on containers, above everything they hold
@@ -410,8 +439,7 @@ def form_surface(d: "Designer", t: Theme) -> Any:
     # A soft outline instead of a blurred shadow: wgpu redraws blurred shadows of a scrolled
     # layer over its content while a later layer (the code editor's completion list) is shown.
     frame = _core.container(
-        _core.container(_core.column([_chrome(translate(form.title, d.preview_language), w, ft,
-                                              getattr(d.doc, "is_scene", False), frame_style(d)), client]),
+        _core.container(_core.column([_title_bar(d, t, ft), client]),
                         border_color=t.accent if getattr(d.doc, "is_scene", False) else t.border, border_width=1,
                         radius=t.radius, clip=True),
         padding=FRAME, radius=t.radius + FRAME, border_color=alpha(t.shadow, 0.5), border_width=FRAME,

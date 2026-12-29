@@ -23,7 +23,7 @@ type Paragraph = <Renderer as text::Renderer>::Paragraph;
 /// How long the knob of a switch takes to slide.
 const SLIDE: Duration = Duration::from_millis(140);
 /// Between the switch and its label.
-const LABEL_GAP: f32 = 8.0;
+pub const LABEL_GAP: f32 = 8.0;
 
 /// The colors of a switch; `None` takes the theme's.
 #[derive(Debug, Clone, Copy, Default)]

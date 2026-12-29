@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import functools
 import platform
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
 
-from .. import _core, ui
+from .. import _core, i18n, ui
 from ..icons import icon as _icon
 from ..theme import Theme
+from . import catalogs
 from . import commands as _commands
 from . import components as _components
 from . import keymap as _keymap
@@ -361,7 +363,23 @@ def preview_frame(d: "Designer", t: Theme) -> Any:
 
 def preview_language(d: "Designer", t: Theme) -> Any:
     """The languages with translations (``locales/`` next to the form), first the designer's own."""
-    from .. import i18n
-
     return _preview_picker(d, "language", i18n.languages(),
-                           tr("The current language ({name})", name=i18n.language()), t)
+                           tr("The current language ({name})", name=i18n.language()), t,
+                           labels={code: f"{catalogs.language_name(code)} · {code}" for code in i18n.languages()})
+
+
+def add_language(d: "Designer", t: Theme) -> Any:
+    """The languages the form is not translated to yet, to write the text of the canvas in one of them."""
+    there = catalogs.languages(d.doc.path)
+    typed = d.picker_query.strip()
+    codes = [code for code in catalogs.NAMES if code not in there]
+    if re.fullmatch(r"[A-Za-z]{2,3}([-_][A-Za-z]{2,4})?", typed):  # one that is not in the list, by its code
+        code = i18n.normalize(typed)
+        codes += [code] if code not in codes and code not in there else []
+    items = [ui.PaletteItem(catalogs.language_name(code), lambda code=code: d.text_editor.translate_to(code),
+                            icon="languages", detail=code) for code in codes]
+    matches = ui.fuzzy_filter(d.picker_query, items, key=lambda i: f"{i.label} {i.detail}")
+    index = min(d.picker_index, max(len(matches) - 1, 0))
+    return ui.picker(d.picker_query, d.set_picker_query, matches, selected=index, input_id=PICKER_ID,
+                     placeholder=tr("Write the text in…"), on_submit=matches[index][0].on_press if matches else None,
+                     theme=t)

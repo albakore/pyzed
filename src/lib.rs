@@ -37,6 +37,7 @@ mod sheet;
 mod sticky;
 mod style;
 mod styled;
+mod text_edit;
 mod tip;
 mod tray;
 mod virtualize;

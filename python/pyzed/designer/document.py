@@ -114,6 +114,11 @@ class Document:
         """Redoes one undone step; returns ``False`` if there was nothing to redo."""
         return self._restore(self.history.redo())
 
+    def rewind(self, snapshot: str) -> bool:
+        """Goes back to ``snapshot`` (a ``history.snapshot`` from before some edits) without leaving a step to redo
+        them; returns ``False`` if nothing was edited."""
+        return self._restore(self.history.rewind(snapshot))
+
     # -- selection ----------------------------------------------------------
     @property
     def selected(self) -> List[Control]:
@@ -633,6 +638,22 @@ class Document:
         if target.style:
             target.style = {}
             self.commit()
+
+    def set_text(self, name: Optional[str], values: Dict[str, Any], rect: Optional[Tuple[float, ...]] = None,
+                 group: Optional[str] = None) -> None:
+        """Sets the properties ``values`` of control ``name`` and the place ``(x, y, width, height)`` it takes with
+        them (or, without a name, the form's attributes), as one undo step with the other edits of ``group``: a
+        text written on the canvas."""
+        if name is None:
+            for key, value in values.items():
+                setattr(self.form, key, value)
+        else:
+            control = self.form[name]
+            control.props.update(values)
+            if rect is not None:
+                control.x, control.y, control.width, control.height = rect
+        self.revision += 1  # the text areas of the Properties panel show it
+        self.commit(group)
 
     def set_field(self, name: str, key: str, value: Any) -> None:
         """Sets a ``Control`` attribute (x, y, width, height, visible, enabled, locked, anchor); a container's

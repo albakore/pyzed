@@ -15,6 +15,7 @@
 
 use std::collections::HashMap;
 
+use iced::advanced::input_method::InputMethod;
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::widget::{self, Operation, Tree, Widget};
 use iced::advanced::{self, Clipboard, Renderer as _, Shell, mouse, overlay, renderer};
@@ -543,7 +544,12 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
             Event::Keyboard(keyboard::Event::KeyPressed {
                 key: keyboard::Key::Named(key::Named::Space),
                 ..
-            }) if inside.is_some() && !shell.is_event_captured() => state.space = true,
+            }) if inside.is_some()
+                && !shell.is_event_captured()
+                && !crate::text_edit::is_active() =>
+            {
+                state.space = true
+            }
             Event::Keyboard(keyboard::Event::KeyReleased {
                 key: keyboard::Key::Named(key::Named::Space),
                 ..
@@ -644,6 +650,7 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
                 _ => event,
             };
             let visible = viewport.intersection(&bounds).unwrap_or(bounds) * inverse;
+            let had_input_method = shell.input_method().is_enabled();
             self.content.as_widget_mut().update(
                 &mut tree.children[0],
                 event,
@@ -654,6 +661,12 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
                 shell,
                 &visible,
             );
+            // The windows of an input method open where the text is seen.
+            if !had_input_method
+                && let InputMethod::Enabled { cursor, .. } = shell.input_method_mut()
+            {
+                *cursor = *cursor * inverse.inverse();
+            }
         }
 
         // The pointer in the content's coordinates, for the gestures that leave it.
