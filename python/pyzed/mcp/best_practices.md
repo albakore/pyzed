@@ -113,7 +113,7 @@ hold for people too.
 - Containers take their content as `children` (positional arguments), like HTML. Share values many
   levels deep with `pz.provide(...)` / `pz.use_context(...)` instead of passing props down each level.
 - A component's docstring, `label`, `icon` and `category` are how it appears in the designer's
-  toolbox. Set `designer = False` to keep internal components out of it.
+  Insert panel. Set `designer = False` to keep internal components out of it.
 
 ## Styling and themes
 

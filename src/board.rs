@@ -36,6 +36,8 @@ const TIGHT_MARGIN: f32 = 8.0;
 const KEEP: f32 = 48.0;
 /// How far what floats stays from the edges of the board.
 const EDGE: f32 = 8.0;
+/// The zoom from which what floats shows.
+const FLOATS_FROM: f32 = 0.4;
 /// Thickness of the scroll bars and their distance to the edges.
 const BAR: f32 = 6.0;
 const BAR_GAP: f32 = 3.0;
@@ -223,7 +225,9 @@ impl State {
             || area.y > room.height
             || area.x + area.width < 0.0
             || area.y + area.height < 0.0;
-        if hidden || size.width <= 0.0 {
+        // over a tiny picture of the content, or in a board narrower than it, it would only be in the way
+        let cramped = view.zoom < FLOATS_FROM || size.width + 2.0 * EDGE > room.width;
+        if hidden || cramped || size.width <= 0.0 {
             return None;
         }
         let fits = |at: f32, length: f32, room: f32| at.min(room - length - EDGE).max(EDGE);

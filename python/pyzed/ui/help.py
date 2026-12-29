@@ -70,14 +70,14 @@ def about(
                               label(v, size="sm", mono=True, theme=t)], align="center") for k, v in details]
     link_row = [button(text, action, variant="ghost", size="sm", theme=t) for text, action in links]
     return _core.column([
-        _core.container(_icon(icon, size=36, color=t.accent), width="fill", center=True, padding=(4, 0)),
-        _core.container(label(name, size="xl", weight="semibold", theme=t), width="fill", center=True),
-        _core.container(label(version, size="sm", color="text_muted", theme=t), width="fill", center=True)
+        _core.container(_icon(icon, size=36, color=t.accent), width="fill", align_x="center", padding=(4, 0)),
+        _core.container(label(name, size="xl", weight="semibold", theme=t), width="fill", align_x="center"),
+        _core.container(label(version, size="sm", color="text_muted", theme=t), width="fill", align_x="center")
         if version else None,
-        _core.container(label(description, size="sm", align_x="center", theme=t), width="fill", center=True,
+        _core.container(label(description, size="sm", align_x="center", theme=t), width="fill", align_x="center",
                         padding=(4, 8)) if description else None,
         _core.column(detail_rows, spacing=4, width="fill") if detail_rows else None,
-        _core.container(_core.row(link_row, spacing=4), width="fill", center=True) if link_row else None,
+        _core.container(_core.row(link_row, spacing=4), width="fill", align_x="center") if link_row else None,
     ], spacing=8, width="fill")
 
 

@@ -65,7 +65,7 @@ class Control:
     ``animations`` lists the control's animations (see ``designer.motion``). ``bind`` names the
     field of ``form.data`` the control shows (and edits, for inputs), and ``rules`` what its
     value must be (see ``designer.binding``). ``hidden_in_editor`` hides it on the designer's canvas only
-    (the outline's eye with the "editor" setting); the running form ignores it.
+    (the eye of the Layers panel with the "editor" setting); the running form ignores it.
     """
 
     name: str

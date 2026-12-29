@@ -1,7 +1,7 @@
 """Restricted mode: a project from somewhere else does not run anything until you trust it.
 
 Opening a project can run its code: ``uv sync`` installs its packages (and builds them, running
-their build scripts), the toolbox imports its components, and Run starts its forms. Like Zed and
+their build scripts), the Insert panel imports its components, and Run starts its forms. Like Zed and
 VS Code, Pyzed Design asks first. A folder you did not create opens in **restricted mode**: you can
 read and edit every file, but the designer does not prepare its environment, import its modules,
 run it, export it, use the tools of its ``.venv`` or run git in it (a repository's own configuration
@@ -263,7 +263,7 @@ def dialog(d: "Designer", t: Theme) -> Any:
     c = d.trust
     folder = c.asking
     held = [tr("Install its packages (uv sync), which can run their build scripts"),
-            tr("Import its components into the toolbox"),
+            tr("Import its components into the Insert panel"),
             tr("Run, build or export it, and use git or the tools of its .venv")]
     body = _core.column([
         ui.label(tr("Do you trust the authors of the files in this folder?"), size="md", weight="medium", theme=t),

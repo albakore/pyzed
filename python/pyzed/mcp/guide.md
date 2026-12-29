@@ -56,7 +56,7 @@ Value-producing controls call the callable with the value: `on_input(text)`, `on
 | --- | --- | --- |
 | Widgets | `pz.*` (`pz.column`, `pz.row`, `pz.text`, `pz.container`, `pz.scrollable`, `pz.canvas`...) | Iced primitives: layout, text, inputs, images, canvas. |
 | Components | `pz.ui.*` (`ui.button`, `ui.input`, `ui.tree`, `ui.tab_bar`, `ui.command_palette`, `ui.workspace`...) | Zed-style, themeable building blocks. Plain functions returning widgets. |
-| Your components | `class X(pz.Component)` | Reusable pieces with props, state, events and a `render()`. They also appear in the designer's toolbox. |
+| Your components | `class X(pz.Component)` | Reusable pieces with props, state, events and a `render()`. They also appear in the designer's Insert panel. |
 
 Use the MCP tools `list_components` and `describe_component` to see every name, its signature
 and its documentation instead of guessing parameters.
@@ -103,7 +103,7 @@ class Rating(pz.Component):
     max: int = 5
     hover: int = pz.state(0)                        # private state
     events = {"change": "A star was picked (event.value)."}
-    icon = "star"                                   # toolbox icon in the designer
+    icon = "star"                                   # its icon in the designer
 
     def render(self):
         shown = self.hover or self.value
@@ -144,7 +144,7 @@ def sign_in_click(form, event):
 ```
 
 Run a form with `pyzed run login.pzform` (`--reload` for hot reload). `new_form` generates both
-files from a list of controls and `validate_form` checks a `.pzform`. The designer's toolbox
+files from a list of controls and `validate_form` checks a `.pzform`. The designer's Insert panel
 types (`button`, `input`, `label`...) are listed by `list_components(kind="designer")`.
 
 Layout in a `.pzform`, like Figma: a `row` or `column` is an auto layout frame (`direction`, `gap`,
@@ -177,7 +177,7 @@ controls), `form.settings1["key"] = value`. In plain code the same objects are `
 `pz.Settings`, `pz.FileDialog`, `pz.Notification`, `pz.SystemInfo`, `pz.Launcher`, `pz.NetworkMonitor` and
 `pz.PowerMonitor` (`on_<event>=` handlers, intervals in ms;
 add `timer.subscriptions()` to the app's `subscriptions` and call `shortcut.handle(combo)` in
-`on_key`). Events from background threads reach handlers on the UI thread. The toolbox groups user
+`on_key`). Events from background threads reach handlers on the UI thread. The Insert panel groups user
 input under Forms (`input`, `select`, `number`...) and Date & time (`date_picker`, `date_range`,
 `time_picker`, `calendar`); System holds `file_input`, `drop_zone` and the services of the operating system.
 

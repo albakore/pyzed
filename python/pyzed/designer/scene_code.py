@@ -707,7 +707,7 @@ def new_module(class_name: str, scene_file: str, doc: str = "") -> str:
     return (
         f'"""{class_name}: a component designed in Pyzed Design.\n\n'
         f"The layout is in {scene_file}; properties, events and logic are below. Use it like\n"
-        f"any component: ``{class_name}(...)`` in a view, or from the designer's toolbox.\n"
+        f"any component: ``{class_name}(...)`` in a view, or from the designer's Insert panel.\n"
         f'"""\n\n'
         f"from pyzed.designer import SceneComponent\n\n\n"
         f"class {class_name}(SceneComponent, scene={literal(scene_file)}):\n"

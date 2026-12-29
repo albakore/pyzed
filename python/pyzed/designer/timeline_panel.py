@@ -172,21 +172,22 @@ def _lanes(e: timeline.TimelineEditor, lanes: List[Any], width: float) -> Any:
 
 
 def _add_track(d: "Designer", e: timeline.TimelineEditor, t: Theme) -> Any:
-    """The "add track" button and, while it is open, the properties of the selected control."""
+    """The "add track" button, with the menu of properties of the selected control over the panel."""
     control = d.doc.primary
-    if not e.adding:
-        text = tr("Add track for {name}", name=control.name) if control is not None else tr("Select a control to animate it")
-        return _core.container(ui.button(text, lambda: setattr(e, "adding", True), icon="plus", variant="ghost",
-                                         size="sm", disabled=control is None, theme=t), width=LEFT, padding=(4, 6))
-    items: List[Any] = [tr("Animate {name}", name=control.name) if control else tr("Select a control to animate it")]
-    if control is not None:
+    text = tr("Add track for {name}", name=control.name) if control is not None else tr("Select a control to animate it")
+    button = ui.button(text, lambda: setattr(e, "adding", not e.adding), icon="plus", variant="ghost", size="sm",
+                       disabled=control is None, selected=e.adding, theme=t)
+    menu = None
+    if e.adding and control is not None:
         clip = e.clip
-        for path, text in timeline.track_paths(control):
+        items: List[Any] = [tr("Animate {name}", name=control.name)]
+        for path, label in timeline.track_paths(control):
             exists = clip is not None and clip.track(path) is not None
-            items.append(ui.MenuItem(text, lambda p=path: e.add_track(p), checked=exists,
+            items.append(ui.MenuItem(label, lambda p=path: e.add_track(p), checked=exists,
                                      icon="box" if ":" in path and not path.startswith(":") else "sliders-horizontal"))
-    items += [ui.SEPARATOR, ui.MenuItem(tr("Cancel"), lambda: setattr(e, "adding", False), icon="x")]
-    return _core.container(ui.menu(items, width=LEFT - 12, theme=t), width=LEFT, padding=(4, 6))
+        menu = ui.menu(items, width=LEFT - 12, max_height=320, theme=t)
+    popup = _core.popup(button, menu, on_dismiss=lambda: setattr(e, "adding", False), gap=4, modal=True)
+    return _core.container(popup, width=LEFT, padding=(4, 6))
 
 
 def _value_editor(e: timeline.TimelineEditor, key: Any, t: Theme) -> Any:

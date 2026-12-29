@@ -169,7 +169,7 @@ def tree(d: "Designer", t: Theme) -> Any:
     tray = [c for c in form.controls if not _components.spec(c.type).visual
             and (kept_names is None or c.name in kept_names)]
     if tray:  # timers, watchers... belong to the form but have no place on it
-        rows.append(_core.container(ui.label(tr("Without interface"), size="xs", weight="medium", color="text_muted",
+        rows.append(_core.container(ui.label(tr("Non-visual"), size="xs", weight="medium", color="text_muted",
                                              theme=t), padding=(12, spacing.GUTTER, 4, spacing.GUTTER), width="fill"))
         for c in tray:
             spec = _components.spec(c.type)

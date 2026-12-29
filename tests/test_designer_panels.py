@@ -340,6 +340,51 @@ def test_what_floats_goes_next_to_its_area(area, zoom, expected, tmp_path):
     assert dots and dots[0] == expected and len(dots) == 800
 
 
+@pytest.mark.parametrize("zoom, width, shown", [(1.0, 40, True), (0.3, 40, False), (1.0, 390, False)])
+def test_what_floats_hides_where_it_would_cover_everything(zoom, width, shown, tmp_path):
+    """Over a tiny picture of the content, or in a board narrower than it."""
+    Image = pytest.importorskip("PIL.Image")
+
+    class Board(pz.App):
+        def view(self):
+            tag = _core.container(width=width, height=20, bg="#ff0000")
+            return _core.board(_core.container(width=400, height=300), id=f"cramped-{zoom}-{width}", zoom=zoom,
+                               margin=0, floating=tag, floating_at=(100, 100, 60, 20))
+
+    path = tmp_path / "board.png"
+    Board().screenshot(path, size=(400, 300), scale=1)
+    colors = {color[0] > 200 for _count, color in Image.open(path).convert("RGB").getcolors(65536)}
+    assert (True in colors) is shown
+
+
 def test_a_board_says_what_is_wrong_with_what_floats():
     with pytest.raises((TypeError, ValueError)):
         _core.board(ui.label("a"), id="b", floating=ui.label("b"), floating_at=(1, 2))
+
+
+# -- narrow windows and panels ---------------------------------------------------------
+
+
+def test_the_title_bar_leaves_room_for_the_window_buttons(app, monkeypatch):
+    seen = []
+    monkeypatch.setattr(ui, "icon_button", lambda icon, *a, **k: seen.append(icon) or _core.space())
+    for width, as_icon in ((1440, False), (1000, True)):
+        app.window_size = (width, 700)
+        seen.clear()
+        app.title_center(app.theme_obj)
+        assert ("search" in seen) is as_icon
+
+
+def test_the_about_box_is_as_tall_as_what_it_says(tmp_path):
+    Image = pytest.importorskip("PIL.Image")
+
+    class Box(pz.App):
+        def view(self):
+            return _core.column([ui.about("Notes", "1.2", "A small app.", links=[("Website", None)]),
+                                 _core.container(width="fill", height=4, bg="#ff0000")])
+
+    path = tmp_path / "about.png"
+    Box().screenshot(path, size=(300, 600), scale=1)
+    picture = Image.open(path).convert("RGB")
+    under = next(y for y in range(600) if picture.getpixel((150, y))[0] > 200 and picture.getpixel((150, y))[1] < 40)
+    assert under < 260

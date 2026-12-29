@@ -87,8 +87,11 @@ from . import trust as _trust
 
 Rect = Tuple[float, float, float, float]
 TITLE_HEIGHT = 34.0
-#: Windows narrower than this show the canvas switches of the toolbar as icons.
-NARROW = 1360.0
+#: A canvas narrower than this shows the switches of the toolbar as icons, to leave room for the other tools: while
+#: something is selected, with its own, and while nothing is.
+NARROW, NARROW_EMPTY = 860.0, 520.0
+#: The width from which the title bar has room for the whole search field, and what it takes.
+WIDE_TITLE, SEARCH_WIDTH = 1240.0, 320.0
 
 #: Files the designer opens: forms and components designed visually.
 DOCUMENT_SUFFIXES = (SUFFIX, _scene.SUFFIX, _shader_doc.SUFFIX)
@@ -3441,17 +3444,23 @@ class Designer(App):
     def title_center(self, t) -> Any:
         """The middle of the title bar: Run and Stop, and the search field that opens the command palette
         (commands, panels, settings and recent files)."""
-        search = _core.button(
-            _core.container(_core.row([
-                _icon("search", size=14, color=t.icon_muted),
-                _core.text(tr("Search commands, settings…"), size=13, color=t.text_muted, wrap=False),
-                _core.space(width="fill"),
-                ui.kbd(_keymap.shown_keys("palette") or "ctrl-shift-p", size="xs", theme=t),
-            ], spacing=8, align="center"), height="fill", align_y="center", clip=True),
-            self.open_palette, padding=(0, 6, 0, 10), width=320, height=24, bg=t.element,
-            border_color=t.border_variant, border_width=1.0, hover_bg=t.element_hover,
-            hover_border_color=t.border, radius=t.radius_sm,
-        )
+        keys = _keymap.shown_keys("palette") or "ctrl-shift-p"
+        room = SEARCH_WIDTH - max(WIDE_TITLE - (self.window_size or self.size)[0], 0.0)
+        if room < 150:  # a narrow window: its icon, so the window's buttons keep their place
+            search = ui.icon_button("search", self.open_palette, size="sm", tooltip=tr("Search commands, settings…"),
+                                    keys=keys, theme=t)
+        else:
+            search = _core.button(
+                _core.container(_core.row([
+                    _icon("search", size=14, color=t.icon_muted),
+                    _core.text(tr("Search commands, settings…"), size=13, color=t.text_muted, width="fill",
+                               ellipsis=True),
+                    ui.kbd(keys, size="xs", theme=t) if room == SEARCH_WIDTH else None,
+                ], spacing=8, align="center"), height="fill", align_y="center", clip=True),
+                self.open_palette, padding=(0, 6, 0, 10), width=room, height=24, bg=t.element,
+                border_color=t.border_variant, border_width=1.0, hover_bg=t.element_hover,
+                hover_border_color=t.border, radius=t.radius_sm,
+            )
         return _core.row([
             ui.button(tr("Run"), self.run_form, icon="play", variant="solid", tint="accent", size="sm",
                       keys=_keymap.shown_keys("run"), theme=t),
@@ -3510,6 +3519,15 @@ class Designer(App):
         self.theme = themes.get(name)
         self.prefs.theme = name
         preferences.save(self.prefs)
+
+    def canvas_width(self) -> float:
+        """How wide the document in use is drawn: the center of the main window, a dock or a window of its own."""
+        place = self.panes.active.place
+        if place in self.layout.sizes:
+            return self.layout.sizes[place]
+        if place == docks.MAIN:
+            return self.dock_windows.zone_rects()[place][2]
+        return self.panes.window_size(self.panes.active)[0]
 
     def toolbar(self, t) -> Any:
         """Returns the form editor's toolbar, in groups that read left to right like Zed's:
@@ -3577,7 +3595,7 @@ class Designer(App):
         for g in groups:
             if g is not None:
                 start += [sep, g] if start else [g]
-        narrow = bool(count) and self.panes.window_size()[0] < NARROW  # room for the tools of the selection
+        narrow = self.canvas_width() < (NARROW if count else NARROW_EMPTY)
 
         def switch(label: str, key: str, icon: str, tip: str, command: Optional[str] = None) -> Any:
             if narrow:

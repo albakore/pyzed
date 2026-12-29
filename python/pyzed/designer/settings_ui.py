@@ -144,7 +144,7 @@ SETTINGS: Tuple[Setting, ...] = (
             "Floats next to the selected control with what is done most to it"),
     Setting("designer", "show_all_hidden", "canvas", "Show all hidden controls",
             "Off: a hidden dialog or drawer shows only while it is selected"),
-    Setting("designer", "outline_eye", "canvas", "Outline eye",
+    Setting("designer", "outline_eye", "canvas", "Layers eye",
             "Hidden when running: also off the canvas, shown while selected. "
             "Editor only: hides it on the canvas, the running form still shows it", kind="select", options=_EYES),
     Setting("designer", "grid", "canvas", "Grid size for new forms", kind="number", low=2, high=64),
