@@ -215,6 +215,36 @@ ui.label("def mono(): ...", mono=True)
 </Variant>
 </VariantGrid>
 
+### Long texts
+
+A text wraps when it does not fit. With `ellipsis=True` it stays in one line and ends in “…”, and what follows it in the row keeps its size.
+
+<VariantGrid>
+<Variant name="label-v4-1" caption={"wrap=True"} alt={"Label: wrap=True"} code="Code" mono>
+
+```python
+pz.container(
+    ui.label("Quarterly report for the northern region.pdf"),
+    width=220,
+)
+```
+
+</Variant>
+<Variant name="label-v4-2" caption={"ellipsis=True"} alt={"Label: ellipsis=True"} code="Code" mono>
+
+```python
+pz.container(
+    pz.row([
+        ui.label("Quarterly report for the northern region.pdf", ellipsis=True),
+        ui.badge("PDF"),
+    ], spacing=8, align="center"),
+    width=220,
+)
+```
+
+</Variant>
+</VariantGrid>
+
 ## Events
 
 Label has no events of its own: it shows what you give it. Like every widget it also has the **18 common events** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), attached with `.on(...)`: see [Events](/pyzed/guides/events/) and [Events of every component](/pyzed/library/events/).
