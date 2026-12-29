@@ -1,6 +1,7 @@
 """Tests for performance: fast defaults, virtualized columns, lists and tables, and memoized subtrees."""
 
 import gc
+import sys
 from dataclasses import dataclass
 
 import pytest
@@ -361,6 +362,10 @@ def test_what_is_under_a_layer_keeps_the_focus_and_the_scroll():
     assert len(set(tops)) == 1 and tops[0] < 260  # ... nor the list its place
 
 
+#: The modifier of the editor's shortcuts.
+CMD = "cmd" if sys.platform == "darwin" else "ctrl"
+
+
 def test_undo_and_line_moves_keep_the_text_and_its_colors():
     text = "\n".join(f"def f{i}(a):\n    return '{i}'  # {i}" for i in range(12))
 
@@ -385,8 +390,10 @@ def test_undo_and_line_moves_keep_the_text_and_its_colors():
         yield ("type", "'''")  # the colors of every line below change
         assert app.text != text
         shots["typed"] = yield ("snap",)
-        while app.text != text:
-            yield ("key", "z", "ctrl")
+        for _ in range(10):
+            if app.text != text:
+                yield ("key", "z", CMD)
+        assert app.text == text
         shots["undone"] = yield ("snap",)
         yield ("key", "ArrowDown", "alt")
         shots["moved"] = yield ("snap",)
