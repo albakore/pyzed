@@ -102,7 +102,7 @@ messages, `update(message)`. State lives in instance attributes.
 | `view()` | Returns the widget tree. Called after every message. |
 | `update(message)` | Receives messages. Can return a `Command`, a list of them or another message. |
 | `on_start()` | Optional. Runs once at startup; can return a `Command`. |
-| `on_key(combo)` | Optional. Receives every key as `"ctrl-shift-p"`, `"escape"`, `"up"`… |
+| `on_key(combo)` | Optional. Receives every key as `"ctrl-shift-p"`, `"escape"`, `"up"`… Return `pz.UNCHANGED` for the keys that change nothing. |
 | `on_key_up(key)` | Optional. Receives key releases by name (`"left"`, `"space"`). |
 | `run()` | Opens the window and blocks until it is closed. |
 | `screenshot(path, *, size=None, scale=2.0, wait=0.1)` | Renders the current state to a PNG without a window. |
@@ -138,7 +138,7 @@ If `view()` raises an exception, the window shows the traceback instead of closi
                     """,
                 },
                 "pyzed.UNCHANGED": {
-                    "desc": "Return it from a callback that changed nothing on screen (a pointer move you only record, a focus change): the window is not rebuilt. Any other return value redraws as usual. See the [performance guide](/pyzed/guides/performance/).",
+                    "desc": "Return it from a callback that changed nothing on screen (a pointer move you only record, a focus change, a key that is not a shortcut): the window is not rebuilt. Any other return value redraws as usual. See the [performance guide](/pyzed/guides/performance/).",
                     "example": """
                         def pointer_moved(self, x, y):
                             self.pointer = (x, y)
@@ -1098,7 +1098,7 @@ The remaining window options (`min_size`, `resizable`, `decorations`, `icon`, `s
 | `view()` | Returns the widget tree. Called after every message. |
 | `update(message)` | Receives messages. Can return a `Command`, a list of them, a coroutine, a generator (regular or async) or another message. |
 | `on_start()` | Optional. Runs once at startup; can return a `Command` or a coroutine. |
-| `on_key(combo)` | Optional. Receives every key as `"ctrl-shift-p"`, `"escape"`, `"up"`… |
+| `on_key(combo)` | Optional. Receives every key as `"ctrl-shift-p"`, `"escape"`, `"up"`… Return `pz.UNCHANGED` for the keys that change nothing. |
 | `on_key_up(key)` | Optional. Receives key releases by name (`"left"`, `"space"`). |
 | `subscriptions()` | Optional. Returns the active subscriptions (`pz.every`, `pz.listen`). Re-evaluated after every `update`. |
 | `resolved_theme()` | The concrete `Theme` in use (resolves names and `themes.auto`). |

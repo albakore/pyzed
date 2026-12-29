@@ -102,7 +102,7 @@ mensajes, `update(message)`. El estado vive en atributos de la instancia.
 | `view()` | Devuelve el árbol de widgets. Se llama después de cada mensaje. |
 | `update(message)` | Recibe los mensajes. Puede devolver un `Command`, una lista de ellos u otro mensaje. |
 | `on_start()` | Opcional. Se ejecuta una vez al arrancar; puede devolver un `Command`. |
-| `on_key(combo)` | Opcional. Recibe cada tecla como `"ctrl-shift-p"`, `"escape"`, `"up"`… |
+| `on_key(combo)` | Opcional. Recibe cada tecla como `"ctrl-shift-p"`, `"escape"`, `"up"`… Devuelve `pz.UNCHANGED` para las teclas que no cambian nada. |
 | `on_key_up(key)` | Opcional. Recibe las teclas al soltarlas, por nombre (`"left"`, `"space"`). |
 | `run()` | Abre la ventana y bloquea hasta que se cierra. |
 | `screenshot(path, *, size=None, scale=2.0, wait=0.1)` | Renderiza el estado actual a un PNG sin ventana. |
@@ -138,7 +138,7 @@ Si `view()` lanza una excepción, la ventana muestra el traceback en lugar de ce
                     """,
                 },
                 "pyzed.UNCHANGED": {
-                    "desc": "Devuélvelo desde un callback que no cambió nada en pantalla (un movimiento del puntero que solo guardas, un cambio de foco): la ventana no se reconstruye. Cualquier otro valor redibuja como siempre. Ver la [guía de rendimiento](/pyzed/es/guides/performance/).",
+                    "desc": "Devuélvelo desde un callback que no cambió nada en pantalla (un movimiento del puntero que solo guardas, un cambio de foco, una tecla que no es un atajo): la ventana no se reconstruye. Cualquier otro valor redibuja como siempre. Ver la [guía de rendimiento](/pyzed/es/guides/performance/).",
                     "example": """
                         def pointer_moved(self, x, y):
                             self.pointer = (x, y)
@@ -1098,7 +1098,7 @@ El resto de opciones de ventana (`min_size`, `resizable`, `decorations`, `icon`,
 | `view()` | Devuelve el árbol de widgets. Se llama después de cada mensaje. |
 | `update(message)` | Recibe los mensajes. Puede devolver un `Command`, una lista de ellos, una corrutina, un generador (normal o async) u otro mensaje. |
 | `on_start()` | Opcional. Se ejecuta una vez al arrancar; puede devolver un `Command` o una corrutina. |
-| `on_key(combo)` | Opcional. Recibe cada tecla como `"ctrl-shift-p"`, `"escape"`, `"up"`… |
+| `on_key(combo)` | Opcional. Recibe cada tecla como `"ctrl-shift-p"`, `"escape"`, `"up"`… Devuelve `pz.UNCHANGED` para las teclas que no cambian nada. |
 | `on_key_up(key)` | Opcional. Recibe las teclas al soltarlas, por nombre (`"left"`, `"space"`). |
 | `subscriptions()` | Opcional. Devuelve las suscripciones activas (`pz.every`, `pz.listen`). Se reevalúa tras cada `update`. |
 | `resolved_theme()` | El `Theme` concreto en uso (resuelve nombres y `themes.auto`). |
@@ -3059,6 +3059,7 @@ MEMBERS = {
     "pyzed.designer.Form.children": "Los controles directamente dentro de `name` (el propio formulario con `None`), en orden z.",
     "pyzed.designer.Form.descendants": "Todos los controles dentro de `name`, a cualquier profundidad (los padres antes que sus hijos).",
     "pyzed.designer.Form.ancestors": "Los contenedores que contienen a `name`, del más cercano al más lejano.",
+    "pyzed.designer.Form.holders": "Los contenedores que contienen a `control`, del más cercano al más lejano (`ancestors` sin buscarlo por su nombre).",
     "pyzed.designer.Form.walk": "`(control, depth)` en orden de dibujo: cada control y luego lo que contiene.",
     "pyzed.designer.Form.is_inside": "Si el control `name` está dentro de `container`, a cualquier profundidad.",
     "pyzed.designer.Form.unique_name": "El primer `base1`, `base2`... libre (al estilo de Visual Basic).",

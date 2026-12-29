@@ -35,9 +35,12 @@ class App(pz.App):
         action = KEYMAP.get(combo.replace("cmd-", "ctrl-"))
         if action:
             return getattr(self, action)()
+        return pz.UNCHANGED  # not a shortcut: nothing to draw again
 ```
 
-`on_key` can return the same things as a callback: `None`, a `Command` or a message for `update`.
+`on_key` can return the same things as a callback: `None`, a `Command`, a message for `update` or
+`pz.UNCHANGED`, which leaves the window as it is
+([why it matters](/pyzed/guides/performance/#callbacks-that-change-nothing-on-screen)).
 
 :::note
 `on_key` also receives keys already handled by a focused field (for example, the letters you

@@ -34,7 +34,9 @@ their UI fast: start drawing as soon as possible, and don't redo work nobody ask
   renderer (tiny-skia) instead: it is faster and takes about 100 MB less memory.
 - **No rebuilds for keys nobody listens to.** Key presses and releases only reach your app
   (and rebuild the view) when a window defines `on_key` or `on_key_up`. Typing in a field
-  rebuilds the view once per key instead of three times.
+  rebuilds the view once per key instead of three times. If you define `on_key`, return
+  [`pz.UNCHANGED`](#callbacks-that-change-nothing-on-screen) for the keys that are not yours to
+  keep it at one.
 - **Hovering costs nothing.** Buttons, list rows and anything styled with `hover=` light up
   under the pointer on their own, without a message or a new `view()`. Pointer callbacks
   (`on_move`, `on_enter`, `on_exit`, `mouse_move`...) run as soon as the pointer moves, and when
@@ -55,6 +57,19 @@ their UI fast: start drawing as soon as possible, and don't redo work nobody ask
   only builds again the controls whose properties changed. The designer does the same with its
   console, outline and toolbox: its view went from 21 ms to 4.5 ms with an 85-control form and
   400 log lines.
+- **Menus and dialogs don't disturb the view.** When a menu, a toast or a dialog turns your view
+  into a `pz.stack` with your view at the bottom, what was there keeps its layout, its focus and its
+  scroll position, and again when the layer closes. Opening a menu over the designer lays out in
+  1.5 ms instead of 10 ms.
+- **Editing long files.** Undo, redo and moving or duplicating lines only lay out the lines that
+  changed: an undo in a file of 3,000 lines takes 3 ms instead of 25 ms.
+- **No garbage collector pauses.** Python's collector stops the program to look for unused objects,
+  and a full pass over a big app takes 20 to 40 ms: a visible stutter in the middle of a drag. While
+  the app runs, Pyzed starts it less often and leaves out what was already loaded. If your program
+  sets its own `gc.set_threshold(...)` above 20,000 or turns the collector off, Pyzed leaves it alone.
+- **A faster CPU renderer.** Without a GPU, windows repaint only the regions that changed, each one
+  once, with fast paths for rectangles, rounded boxes and text. Scrolling the code editor went from
+  17 ms per frame to 3 ms, and dragging a control over the designer's canvas from 5 ms to 1.3 ms.
 - **Covered windows rest.** A window hidden whole behind others (on X11 and macOS) or minimized
   draws nothing, animations included, and is drawn once when it shows again.
 - **Files are listed off the UI thread.** The Open dialog, the agent's `@` list and the shader file
@@ -148,9 +163,20 @@ class Canvas(pz.App):
 ```
 
 It works for pointer callbacks (`on_move`, `on_enter`, `on_exit` of `pz.mouse_area` and the
-`mouse_move`, `mouse_enter`, `mouse_leave`... events of `.on(...)`), messages posted with `pz.post`,
-and anything your `update()` returns. Return it only when nothing that `view()`, `title` or
+`mouse_move`, `mouse_enter`, `mouse_leave`... events of `.on(...)`), for `on_key` and `on_key_up`,
+messages posted with `pz.post`, and anything your `update()` returns. Return it only when nothing that `view()`, `title` or
 `subscriptions()` read has changed: the window keeps showing what it showed.
+
+`on_key` is worth a look: it receives every key, also the letters typed in a field, and each call
+draws the window again unless it returns `pz.UNCHANGED`. Tab still moves the focus when `on_key`
+returns it.
+
+```python
+def on_key(self, combo):
+    if combo == "ctrl-s":
+        return self.save()
+    return pz.UNCHANGED  # not one of the app's shortcuts
+```
 
 :::tip
 For a highlight under the pointer you don't need a callback at all: `.style(hover={"background": "ghost_hover"})`

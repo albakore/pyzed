@@ -42,7 +42,7 @@ El resto de opciones de ventana (`min_size`, `resizable`, `decorations`, `icon`,
 | `view()` | Devuelve el árbol de widgets. Se llama después de cada mensaje. |
 | `update(message)` | Recibe los mensajes. Puede devolver un `Command`, una lista de ellos, una corrutina, un generador (normal o async) u otro mensaje. |
 | `on_start()` | Opcional. Se ejecuta una vez al arrancar; puede devolver un `Command` o una corrutina. |
-| `on_key(combo)` | Opcional. Recibe cada tecla como `"ctrl-shift-p"`, `"escape"`, `"up"`… |
+| `on_key(combo)` | Opcional. Recibe cada tecla como `"ctrl-shift-p"`, `"escape"`, `"up"`… Devuelve `pz.UNCHANGED` para las teclas que no cambian nada. |
 | `on_key_up(key)` | Opcional. Recibe las teclas al soltarlas, por nombre (`"left"`, `"space"`). |
 | `subscriptions()` | Opcional. Devuelve las suscripciones activas (`pz.every`, `pz.listen`). Se reevalúa tras cada `update`. |
 | `resolved_theme()` | El `Theme` concreto en uso (resuelve nombres y `themes.auto`). |
@@ -138,7 +138,7 @@ threading.Thread(target=worker, daemon=True).start()
 UNCHANGED(...)
 ```
 
-Devuélvelo desde un callback que no cambió nada en pantalla (un movimiento del puntero que solo guardas, un cambio de foco): la ventana no se reconstruye. Cualquier otro valor redibuja como siempre. Ver la [guía de rendimiento](/pyzed/es/guides/performance/).
+Devuélvelo desde un callback que no cambió nada en pantalla (un movimiento del puntero que solo guardas, un cambio de foco, una tecla que no es un atajo): la ventana no se reconstruye. Cualquier otro valor redibuja como siempre. Ver la [guía de rendimiento](/pyzed/es/guides/performance/).
 
 ```python
 def pointer_moved(self, x, y):
