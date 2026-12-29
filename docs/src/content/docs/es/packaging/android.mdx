@@ -87,6 +87,15 @@ uv run pyzed build --target android-arm64
 
 En Pyzed Design, **Archivo → Exportar app → Android** tiene los mismos ajustes y un botón **Compilar para Android**.
 
+El paquete lleva los archivos del proyecto, y cualquiera puede abrirlo. Por eso los que parecen contraseñas o claves
+privadas (`.env`, `*.key`, `id_rsa`, un `.pem` con una clave privada...) se quedan fuera, y la compilación dice cuáles.
+Si la app necesita alguno en el teléfono, añádelo a `include`:
+
+```toml
+[tool.pyzed.build]
+include = [".env"]
+```
+
 | Ajuste | Qué hace |
 | --- | --- |
 | `package` | El identificador de la app (por defecto: el `identifier` de la compilación). |

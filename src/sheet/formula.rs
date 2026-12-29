@@ -262,7 +262,8 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
                 let code = ERRORS
                     .iter()
                     .find(|code| {
-                        rest.len() >= code.len() && rest[..code.len()].eq_ignore_ascii_case(code)
+                        rest.get(..code.len())
+                            .is_some_and(|text| text.eq_ignore_ascii_case(code))
                     })
                     .ok_or_else(|| format!("unknown error {rest}"))?;
                 let j = i + code.chars().count();
@@ -528,9 +529,17 @@ pub enum Expr {
     Array(Vec<Vec<Expr>>),
 }
 
+/// How many levels of parentheses, function calls and signs a formula can have. The tree is
+/// walked recursively, so without a limit a file could overflow the stack (Excel allows 64).
+pub const MAX_DEPTH: usize = 100;
+/// How many operators a formula can have (`1+2+3` is a tree as deep as its operators).
+pub const MAX_OPERATORS: usize = 4096;
+
 struct Parser {
     toks: Vec<Tok>,
     i: usize,
+    depth: usize,
+    operators: usize,
 }
 
 impl Parser {
@@ -544,6 +553,16 @@ impl Parser {
         t
     }
 
+    /// Takes an operator that goes after a value.
+    fn operator(&mut self) -> Result<(), String> {
+        self.i += 1;
+        self.operators += 1;
+        if self.operators > MAX_OPERATORS {
+            return Err(format!("more than {MAX_OPERATORS} operators"));
+        }
+        Ok(())
+    }
+
     fn expr(&mut self) -> Result<Expr, String> {
         self.comparison()
     }
@@ -552,7 +571,7 @@ impl Parser {
         let mut lhs = self.concat()?;
         while let Some(Tok::Op(op @ ("=" | "<>" | "<" | "<=" | ">" | ">="))) = self.peek() {
             let op = *op;
-            self.i += 1;
+            self.operator()?;
             let rhs = self.concat()?;
             lhs = Expr::Binary(op, Box::new(lhs), Box::new(rhs));
         }
@@ -562,7 +581,7 @@ impl Parser {
     fn concat(&mut self) -> Result<Expr, String> {
         let mut lhs = self.additive()?;
         while let Some(Tok::Op("&")) = self.peek() {
-            self.i += 1;
+            self.operator()?;
             let rhs = self.additive()?;
             lhs = Expr::Binary("&", Box::new(lhs), Box::new(rhs));
         }
@@ -573,7 +592,7 @@ impl Parser {
         let mut lhs = self.term()?;
         while let Some(Tok::Op(op @ ("+" | "-"))) = self.peek() {
             let op = *op;
-            self.i += 1;
+            self.operator()?;
             let rhs = self.term()?;
             lhs = Expr::Binary(op, Box::new(lhs), Box::new(rhs));
         }
@@ -584,7 +603,7 @@ impl Parser {
         let mut lhs = self.power()?;
         while let Some(Tok::Op(op @ ("*" | "/"))) = self.peek() {
             let op = *op;
-            self.i += 1;
+            self.operator()?;
             let rhs = self.power()?;
             lhs = Expr::Binary(op, Box::new(lhs), Box::new(rhs));
         }
@@ -594,14 +613,25 @@ impl Parser {
     fn power(&mut self) -> Result<Expr, String> {
         let mut lhs = self.unary()?;
         while let Some(Tok::Op("^")) = self.peek() {
-            self.i += 1;
+            self.operator()?;
             let rhs = self.unary()?;
             lhs = Expr::Binary("^", Box::new(lhs), Box::new(rhs));
         }
         Ok(lhs)
     }
 
+    /// A value with its signs. Everything nested (parentheses, arguments, arrays) goes through here.
     fn unary(&mut self) -> Result<Expr, String> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(format!("more than {MAX_DEPTH} levels"));
+        }
+        let value = self.signed();
+        self.depth -= 1;
+        value
+    }
+
+    fn signed(&mut self) -> Result<Expr, String> {
         match self.peek() {
             Some(Tok::Op("-")) => {
                 self.i += 1;
@@ -618,7 +648,7 @@ impl Parser {
     fn postfix(&mut self) -> Result<Expr, String> {
         let mut e = self.primary()?;
         while let Some(Tok::Op("%")) = self.peek() {
-            self.i += 1;
+            self.operator()?;
             e = Expr::Percent(Box::new(e));
         }
         Ok(e)
@@ -650,6 +680,9 @@ impl Parser {
                         Some(Tok::RBrace) => break,
                         _ => return Err("missing }".into()),
                     }
+                }
+                if rows.iter().any(|r| r.len() != rows[0].len()) {
+                    return Err("the rows of an array must have the same length".into());
                 }
                 Ok(Expr::Array(rows))
             }
@@ -704,7 +737,12 @@ pub fn parse(src: &str) -> Result<Expr, String> {
     if toks.is_empty() {
         return Err("empty formula".into());
     }
-    let mut p = Parser { toks, i: 0 };
+    let mut p = Parser {
+        toks,
+        i: 0,
+        depth: 0,
+        operators: 0,
+    };
     let e = p.expr()?;
     if p.i < p.toks.len() {
         return Err(format!("unexpected {:?}", p.toks[p.i]));

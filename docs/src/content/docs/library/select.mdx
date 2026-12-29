@@ -246,7 +246,7 @@ select(
     selected=None,
     on_select=None,
     *,
-    placeholder='Select…',
+    placeholder=None,
     width=None,
     size='md',
     disabled=False,
@@ -264,7 +264,7 @@ A dropdown with the theme style. Options are displayed with `str()`, so strings,
 | --- | --- | --- |
 | `options` | *required* | List of options. |
 | `selected` | `None` | Current option. |
-| `placeholder` | `"Select…"` | Hint text shown when empty. |
+| `placeholder` | `None` | Hint text shown when empty. |
 | `width` | `None` | Width: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
 | `size` | `"md"` | `"sm"`, `"md"` or `"lg"`. |
 | `disabled` | `False` | Greys it out. |

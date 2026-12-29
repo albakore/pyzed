@@ -306,6 +306,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Consejos
+
+:::tip
+Tab llega a los encabezados que ordenan (Enter ordena) y después a las filas: ↑/↓ se mueven y Enter pulsa una.
+:::
+
 ## Propiedades y API
 
 ### `ui.table`
@@ -330,7 +336,7 @@ table(
 )
 ```
 
-Una tabla de datos con encabezado fijo, orden opcional y selección de filas. El orden se hace aquí cuando `sort_by` nombra una columna: pulsar un encabezado llama a `on_sort(título)` y tú cambias `sort_by`/`descending` en tu estado. Las filas están virtualizadas: solo se construyen las visibles, así que cientos de miles de filas se desplazan con fluidez.
+Una tabla de datos con encabezado fijo, orden opcional y selección de filas. El orden se hace aquí cuando `sort_by` nombra una columna: pulsar un encabezado llama a `on_sort(título)` y tú cambias `sort_by`/`descending` en tu estado. Las filas están virtualizadas: solo se construyen las visibles, así que cientos de miles de filas se desplazan con fluidez. Tab llega a los encabezados y a las filas; ↑ y ↓ se mueven entre las filas y Enter pulsa una.
 
 | Propiedad | Por defecto | Descripción |
 | --- | --- | --- |

@@ -119,6 +119,8 @@ pub enum Message {
     /// A selection drag in this editor ended: its cursor moved without the app hearing of it.
     EditorDragged(Arc<str>),
     Scrolled(PyMsg, scrollable::Viewport),
+    /// Something asks to be scrolled into view, or focused, by its number (`focus::Seeker`).
+    Seek(u64),
     /// The mouse rests on a word of a code editor (`None`: it left the word).
     Hover(PyMsg, Option<crate::editor::Hit>),
     /// A code editor laid out for the first time with its cursor set: scroll the cursor into view.
@@ -1155,9 +1157,9 @@ fn command_task(py: Python<'_>, state: &mut State, value: &Bound<'_, PyAny>) -> 
     };
     match &command.get().kind {
         CommandKind::Exit => iced::exit(),
-        CommandKind::Focus(id) => iced::widget::operation::focus(id.clone()),
+        CommandKind::Focus(id) => crate::focus::focus(id.clone()),
         CommandKind::FocusNext(forward) => match state.current.or(state.main) {
-            Some(window) => crate::focus::cycle(window, *forward),
+            Some(window) => crate::focus::cycle(window, *forward, false),
             None => Task::none(),
         },
         CommandKind::FocusDirection(direction) => match state.current.or(state.main) {
@@ -1165,7 +1167,7 @@ fn command_task(py: Python<'_>, state: &mut State, value: &Bound<'_, PyAny>) -> 
             None => Task::none(),
         },
         CommandKind::SelectAll(id) => Task::batch([
-            iced::widget::operation::focus(id.clone()),
+            crate::focus::focus(id.clone()),
             iced::widget::operation::select_all(id.clone()),
         ]),
         CommandKind::ScrollToEnd(id) => iced::widget::operation::snap_to_end(id.clone()),
@@ -1868,6 +1870,7 @@ fn handle(state: &mut State, message: Message) -> Task<Message> {
         };
         let result = match message {
             Message::Noop | Message::Windowed(..) => return Task::none(),
+            Message::Seek(id) => return crate::focus::seek(id),
             Message::Py(msg) => dispatch(&target, msg.0.bind(py)),
             Message::Done(value) => Ok(value.0.bind(py).clone()),
             Message::Input(cb, value) => callback(&target, cb.0.bind(py), (value,)),
@@ -1979,15 +1982,16 @@ fn handle(state: &mut State, message: Message) -> Task<Message> {
                     Some(Err(err)) => err.print(py),
                     _ => {}
                 }
-                let enabled = |obj: &Bound<'_, PyAny>| {
-                    obj.getattr("tab_focus")
-                        .and_then(|v| v.is_truthy())
-                        .unwrap_or(true)
-                };
-                return match state.current.or(state.main) {
-                    Some(window) if enabled(&target) && enabled(&main) => {
-                        crate::focus::cycle(window, !back)
+                // `False`: Tab does not move the focus; `"fields"`: it skips the buttons.
+                let (mut enabled, mut fields) = (true, false);
+                for owner in [&target, &main] {
+                    if let Ok(value) = owner.getattr("tab_focus") {
+                        enabled &= value.is_truthy().unwrap_or(true);
+                        fields |= value.extract::<&str>().is_ok_and(|v| v == "fields");
                     }
+                }
+                return match state.current.or(state.main) {
+                    Some(window) if enabled => crate::focus::cycle(window, !back, fields),
                     _ => Task::none(),
                 };
             }
@@ -2361,7 +2365,10 @@ fn view(state: &State, id: window::Id) -> Element<'_, Message> {
                 crate::dnd::begin_view();
                 crate::dnd::Root::new(
                     id,
-                    crate::focus::Scope::new(id, render::build(py, &root, Ctx::new(&state.caches))),
+                    crate::focus::Scope::new(
+                        id,
+                        render::build_layers(py, &root, Ctx::new(&state.caches)),
+                    ),
                 )
                 .into()
             }
@@ -2792,11 +2799,18 @@ fn claimed(key: &Key) -> bool {
     }
 }
 
-fn key_event(
+/// Whether the press of `key` was claimed, leaving the claim for `on_key`.
+pub fn is_claimed(key: &Key) -> bool {
+    let claimed = KEYS_CLAIMED.lock().unwrap_or_else(|e| e.into_inner());
+    claimed.contains(key)
+}
+
+pub fn key_event(
     event: iced::Event,
     status: iced::event::Status,
     window: window::Id,
 ) -> Option<Message> {
+    crate::focus::note_input(&event);
     track_keys(&event);
     if let iced::Event::Keyboard(keyboard::Event::KeyPressed { key, .. }) = &event
         && claimed(key)

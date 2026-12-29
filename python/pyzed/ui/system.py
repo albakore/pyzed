@@ -28,8 +28,8 @@ from .. import _core
 from ..component import Component
 from ..i18n import add as _add, t as _t
 from ..icons import icon as _icon
-from ..theme import Theme, alpha as _alpha, current as _current_theme
-from .base import _theme
+from ..theme import Theme, alpha as _alpha, current as _current_theme, mix as _mix
+from .base import _theme, field_box, key_focus
 from .dates import _signature
 
 __all__ = ["DropZone", "accepts", "deliver", "file_input", "pick"]
@@ -127,17 +127,20 @@ def file_input(
     off = disabled or on_change is None
     entry = _core.text_input(
         shown, placeholder=placeholder, on_input=typed if editable and not off else None, id=id, size=13.5,
-        padding=(5, 8), width="fill", bg="transparent", border_width=0.0,
+        padding=(4, 8), width="fill", bg="transparent", border_width=0.0,
         color=t.text_disabled if disabled else t.text, placeholder_color=t.text_placeholder,
         selection_color=t.selection)
     icon = "folder-open" if mode in ("open", "open_many", "folder") else "save"
-    inner = _core.text(button, size=12.5, color=t.text_disabled if off else t.text, wrap=False) if button else \
-        _icon(icon, size=14, color=t.text_disabled if off else t.icon_muted)
-    action = _core.button(inner, None if off else browse, padding=(4, 8) if button else (4, 6),
-                          bg=t.element if button else "transparent", hover_bg=t.ghost_hover, radius=t.radius_sm - 1)
-    return _core.container(_core.row([entry, action], align="center", spacing=2), width=width, padding=(0, 2, 0, 0),
-                           bg=t.element if disabled else t.editor, border_color=t.error if invalid else t.border,
-                           border_width=1, radius=t.radius_sm)
+    inner = _core.text(button, size=12.5, wrap=False) if button else _icon(icon, size=14)
+    action = _core.button(inner, None if off else browse, padding=(3, 8) if button else (4, 6),
+                          bg=_mix(t.element if disabled else t.editor, t.text, 0.09) if button else "transparent",
+                          color=t.text if button else t.icon_muted,
+                          disabled_color=t.text_disabled, hover_color=t.text if button else t.icon,
+                          hover_bg=_mix(t.editor, t.text, 0.16) if button else t.element_hover, radius=t.radius_sm - 1,
+                          focus_color=t.border_focused)
+    return field_box(t, _core.row([entry, action], align="center", spacing=2, height="fill"), invalid=invalid,
+                     disabled=disabled, bg=t.element if disabled else t.editor, width=width, height=28,
+                     padding=(0, 2, 0, 0))
 
 
 def accepts(path: str, accept: Sequence[str]) -> bool:
@@ -302,6 +305,12 @@ class DropZone(Component):
         self.files = [p for p in self.files or () if p != path]
         return self.emit("files", list(self.files))
 
+    def key(self, combo: str) -> Any:
+        """A key while it has the focus: Enter opens the dialog and Delete removes the last file."""
+        if combo in ("delete", "backspace"):
+            return self.remove(self.files[-1]) if self.files else None
+        return self.open_dialog()
+
     def set_pointer(self, inside: bool) -> None:
         self.pointer = inside
 
@@ -333,9 +342,10 @@ class DropZone(Component):
         if self.show_files and self.files:
             parts.append(_core.column([
                 _core.row([_icon("file", size=12, color=t.icon_muted),
-                           _core.text(Path(str(p)).name, size=12, color=t.text, wrap=False, width="fill"),
-                           _core.button(_icon("x", size=11, color=t.icon_muted), lambda p=p: self.remove(p),
-                                        padding=2, bg="transparent", hover_bg=t.ghost_hover, radius=999)],
+                           _core.text(Path(str(p)).name, size=12, color=t.text, ellipsis=True, width="fill"),
+                           _core.button(_icon("x", size=11), lambda p=p: self.remove(p), padding=3, bg="transparent",
+                                        color=t.icon_muted, hover_color=t.icon, hover_bg=t.element_active, radius=999,
+                                        focus_color=t.border_focused)],
                           spacing=6, align="center", width="fill")
                 for p in list(self.files)[:8]], spacing=2, width="fill", padding=(4, 12)))
         box = _core.container(
@@ -346,7 +356,10 @@ class DropZone(Component):
             radius=t.radius + 2)
         box = box.on(mouse_enter=lambda: self.set_pointer(True), mouse_leave=lambda: self.set_pointer(False))
         if self.browse and not self.disabled:
-            box = box.on(click=self.open_dialog, cursor="pointer")
+            if not self.hovering:
+                box = box.style(hover={"border_color": _mix(t.border, t.text, 0.25)})
+            box = key_focus(box.on(click=self.open_dialog, cursor="pointer"), self.key,
+                            keys=("enter", "space", "delete", "backspace") if self.files else ("enter", "space"), radius=t.radius + 2, theme=t)
         return box
 
 

@@ -782,9 +782,9 @@ def _markdown(c: Control, ctx: RenderContext) -> Any:
 
 
 def _open_url(url: str) -> None:
-    import webbrowser
+    from .._platform import open_link
 
-    webbrowser.open(url)
+    open_link(url)
 
 
 def _spinner(c: Control, ctx: RenderContext) -> Any:

@@ -109,7 +109,9 @@ Pyzed trae IBM Plex Sans (interfaz) e IBM Plex Mono (código). La escala de `ui.
 - Usa los tamaños con nombre, no píxeles sueltos: una pantalla con textos de 13, 14, 15 y 17 px parece improvisada.
 - **Mayúscula solo al principio de la frase** ("Guardar cambios", no "Guardar Cambios" ni "GUARDAR CAMBIOS").
   Mayúsculas completas solo en antetítulos pequeños, con espaciado, y pocas veces.
-- Líneas de 45–90 caracteres; el texto largo se ajusta (`wrap=True`) dentro de una caja de ancho limitado.
+- Líneas de 45–90 caracteres; el texto largo se ajusta (`wrap=True`) dentro de una caja de ancho limitado. Los
+  nombres, rutas y títulos que vienen de datos van en una línea con `ellipsis=True` (`pz.text`, `ui.label`):
+  terminan en "…" y nunca empujan fuera de la fila el botón o el icono que va detrás.
 - **Números**: alinea a la derecha las columnas numéricas, mismos decimales en toda la columna, la unidad en la
   cabecera (`"Tamaño (MB)"`), y `mono=True` para ids, hashes, rutas y código.
 - Nunca texto de menos de 11 px, ni `text_placeholder`/`text_disabled` para información (son tenues a propósito).
@@ -149,8 +151,9 @@ Reglas:
 - **Nunca solo con color**: acompáñalo de un icono, un texto o una forma (`ui.callout` y `ui.badge` lo hacen).
 - **Contraste**: el texto de cuerpo necesita 4,5:1 contra su fondo; el texto grande (≥ 18 px, o 14 px en negrita)
   y los iconos 3:1. `text` y `text_muted` lo cumplen en todas las superficies de Pyzed; `text_placeholder` no
-  (2,3–3:1), así que nunca se usa para contenido real. En Pyzed Light los colores de estado dan ~4,4:1 sobre
-  `panel`: pon el texto de estado sobre `surface` o acompáñalo de un icono.
+  (2,3–3:1), así que nunca se usa para contenido real. El texto en un color de estado o en el acento pasa por
+  `pyzed.theme.legible(color, fondo)`, que conserva el tono y solo lo aclara u oscurece lo necesario; los
+  componentes ya lo hacen.
 - **Los dos temas**: revisa cada pantalla con `screenshot(code, theme="Pyzed Light")` y `theme="Pyzed Dark"`, y
   ofrece `pz.themes.auto()` (sigue al sistema) como tema de la app.
 - Sombras solo en capas elevadas (`elevated`): el token `shadow="shadow"`, nunca negro en temas claros.
@@ -194,7 +197,7 @@ seleccionado e inválido. `pz.ui` los dibuja; en tus propias cajas con estilo us
 | Ideal | El contenido | Listas, tablas, tarjetas |
 
 Diseña también: el primer uso (sin datos ni ajustes), una búsqueda sin resultados ("Sin resultados para "x"", con
-un botón Limpiar), sin conexión / sin permiso, y valores muy largos o ausentes (recorta, muestra "—").
+un botón Limpiar), sin conexión / sin permiso, y valores muy largos o ausentes (`ellipsis=True`, muestra "—").
 
 ## 8. Feedback y tiempos de respuesta
 
@@ -253,8 +256,13 @@ un botón Limpiar), sin conexión / sin permiso, y valores muy largos o ausentes
 ## 11. Accesibilidad
 
 - **Primero el teclado**: el orden de `Tab` sigue el orden de `view()`, así que construye el árbol en orden de
-  lectura. Los controles propios usan `pz.focusable(...)`; da atajos a las acciones importantes (los botones
-  normales aún no toman el foco).
+  lectura. Los botones y todos los controles de `pz.ui` toman el foco. Los controles propios usan
+  `pz.focusable(...)`; una barra o una cuadrícula de botones va en `pz.focus_group(...)`, una sola parada de `Tab`
+  que se recorre con las flechas. Da atajos a las acciones importantes.
+- **El foco sigue a lo que se abre**: los diálogos, los menús y `pz.popup(..., modal=True)` toman el foco, lo
+  mantienen y lo devuelven. Marca el campo inicial con `pz.autofocus(campo)` y envuelve siempre la vista en
+  `ui.dialog_layer(vista, None)`, no solo con un diálogo abierto, para que la página conserve su desplazamiento y lo
+  que se está escribiendo.
 - **Foco visible**: conserva los anillos de foco que dibuja `pz.ui`; los focusables propios pasan
   `ring_color=theme.border_focused`.
 - **Contraste** como en la sección 5, y nunca solo color.

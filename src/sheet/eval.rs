@@ -54,6 +54,21 @@ impl From<bool> for Val {
     }
 }
 
+/// The cells an array can have.
+pub const MAX_CELLS: u64 = 4_000_000;
+/// The characters a formula's text can have (as in Google Sheets; Excel stops at 32,767).
+/// Without a limit, a few cells that repeat each other's text fill the memory.
+pub const MAX_TEXT: usize = 50_000;
+
+/// A text result, or `#VALUE!` when it is too long.
+pub fn text(s: String) -> Value {
+    if s.len() > MAX_TEXT && s.chars().count() > MAX_TEXT {
+        Value::Error(Error::Value)
+    } else {
+        Value::text(s)
+    }
+}
+
 /// A number result, or `#NUM!` for infinities and NaN.
 pub fn num(n: f64) -> Value {
     if n.is_finite() {
@@ -96,6 +111,36 @@ impl<'a> Ctx<'a> {
     }
 
     pub fn eval(&self, e: &Expr) -> Val {
+        // `1+2+3+...` is a tree as deep as it has operators, on its left: that side is walked in a
+        // loop, so only what is nested takes stack.
+        let mut e = e;
+        let mut pending = Vec::new();
+        while let Expr::Neg(a) | Expr::Percent(a) | Expr::Binary(_, a, _) = e {
+            pending.push(e);
+            e = a;
+        }
+        let mut value = self.eval_operand(e);
+        while let Some(op) = pending.pop() {
+            value = match op {
+                Expr::Neg(_) => self.map1(value, |v| {
+                    v.as_number().map(|n| num(-n)).unwrap_or_else(Value::Error)
+                }),
+                Expr::Percent(_) => self.map1(value, |v| {
+                    v.as_number()
+                        .map(|n| num(n / 100.0))
+                        .unwrap_or_else(Value::Error)
+                }),
+                Expr::Binary(op, _, b) => {
+                    let b = self.eval(b);
+                    self.map2(value, b, |x, y| binary(op, x, y))
+                }
+                _ => value,
+            };
+        }
+        value
+    }
+
+    fn eval_operand(&self, e: &Expr) -> Val {
         match e {
             Expr::Number(n) => Val::V(Value::Number(*n)),
             Expr::Str(s) => Val::V(Value::Text(s.clone())),
@@ -107,19 +152,7 @@ impl<'a> Ctx<'a> {
                 Ok((s, a)) => Val::R(s, a),
                 Err(e) => e.into(),
             },
-            Expr::Neg(a) => self.map1(self.eval(a), |v| {
-                v.as_number().map(|n| num(-n)).unwrap_or_else(Value::Error)
-            }),
-            Expr::Percent(a) => self.map1(self.eval(a), |v| {
-                v.as_number()
-                    .map(|n| num(n / 100.0))
-                    .unwrap_or_else(Value::Error)
-            }),
-            Expr::Binary(op, a, b) => {
-                let a = self.eval(a);
-                let b = self.eval(b);
-                self.map2(a, b, |x, y| binary(op, x, y))
-            }
+            Expr::Neg(_) | Expr::Percent(_) | Expr::Binary(..) => self.eval(e),
             Expr::Array(rows) => {
                 let out: Vec<Vec<Value>> = rows
                     .iter()
@@ -186,10 +219,10 @@ impl<'a> Ctx<'a> {
             Val::V(v) => Arc::new(vec![vec![v.clone()]]),
             Val::A(a) => a.clone(),
             Val::R(sheet, a) => {
-                let mut out = vec![vec![Value::Empty; a.cols() as usize]; a.rows() as usize];
-                if a.cells() > 4_000_000 {
+                if a.cells() > MAX_CELLS {
                     return Arc::new(vec![vec![Value::Error(Error::Num)]]);
                 }
+                let mut out = vec![vec![Value::Empty; a.cols() as usize]; a.rows() as usize];
                 self.grid.for_each(*sheet, *a, &mut |r, c, v| {
                     out[(r - a.r0) as usize][(c - a.c0) as usize] = v.clone();
                 });
@@ -234,6 +267,9 @@ impl<'a> Ctx<'a> {
             .first()
             .map_or(0, |r| r.len())
             .max(mb.first().map_or(0, |r| r.len()));
+        if rows as u64 * cols as u64 > MAX_CELLS {
+            return Error::Num.into(); // a column by a row makes a cell for each pair
+        }
         let get = |m: &Vec<Vec<Value>>, r: usize, c: usize| -> Value {
             let rr = if m.len() == 1 { 0 } else { r };
             let cc = if m.first().map_or(0, |x| x.len()) == 1 {
@@ -292,7 +328,7 @@ pub fn binary(op: &str, a: &Value, b: &Value) -> Value {
             }
         }),
         "&" => match (a.as_text(), b.as_text()) {
-            (Ok(x), Ok(y)) => Value::text(x + &y),
+            (Ok(x), Ok(y)) => text(x + &y),
             (Err(e), _) | (_, Err(e)) => Value::Error(e),
         },
         _ => {

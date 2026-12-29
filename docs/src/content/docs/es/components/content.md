@@ -50,7 +50,9 @@ pz.image_viewer("mapa.png", width="fill", height="fill")   # zoom con la rueda, 
 `source` puede ser una ruta, `bytes` con el archivo (PNG, JPEG, GIF, WebP, BMP…) o píxeles RGBA
 con `size=(ancho, alto)`. Opciones: `content_fit` (`"contain"`, `"cover"`, `"fill"`, `"none"`,
 `"scale_down"`), `filter` (`"linear"` o `"nearest"`), `opacity`, `radius`, `rotation` y `scale`.
-Para iconos vectoriales usa `pz.svg`.
+Para iconos vectoriales usa `pz.svg`. Un archivo SVG puede mostrar las imágenes PNG, JPEG, GIF, WebP y SVG de su propia
+carpeta (o de una carpeta dentro de ella); un enlace a cualquier otro archivo se ignora, para que un dibujo bajado de
+internet no pueda leer tu disco.
 
 Ejemplo completo: [`image_viewer.py`](https://github.com/albakore/pyzed/blob/main/examples/image_viewer.py).
 

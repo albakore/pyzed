@@ -137,6 +137,8 @@ icon_button(
     tint=None,
     loading=False,
     indicator=None,
+    focusable=True,
+    id=None,
     theme=None,
 )
 ```
@@ -157,6 +159,8 @@ Un botón cuadrado con solo un icono.
 | `tint` | Lo colorea (`"error"`, `"accent"`…). |
 | `loading` | Cambia el icono por un spinner e ignora las pulsaciones. |
 | `indicator` | Añade un punto de este color arriba a la derecha (sin leer, cambios…). |
+| `focusable` | `False` lo saca del orden de Tab. |
+| `id` | Identificador estable para enfocarlo o desplazarlo con un `Command`. |
 | `theme` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
 
 ### `badge`
@@ -270,7 +274,7 @@ Un avatar redondo con iniciales.
 ### `tooltip`
 
 ```python
-tooltip(content, text, *, keys=None, position='bottom', theme=None)
+tooltip(content, text, *, keys=None, position='bottom', delay=0.4, theme=None)
 ```
 
 Envuelve `content` con un tooltip con el estilo del tema, opcionalmente con su atajo.
@@ -281,6 +285,7 @@ Envuelve `content` con un tooltip con el estilo del tema, opcionalmente con su a
 | `text` | Texto del tooltip. |
 | `keys` | Atajo que se muestra al final, escrito como texto: `"ctrl-s"`, `"cmd-k cmd-s"`. |
 | `position` | `"top"`, `"bottom"`, `"left"`, `"right"` o `"cursor"`. |
+| `delay` | Segundos antes de mostrarse. |
 | `theme` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
 
 ### `divider`
@@ -386,7 +391,7 @@ Un campo de texto. El foco, la pérdida de foco y las teclas vienen de los event
 ### `search_input`
 
 ```python
-search_input(value, on_input=None, *, placeholder='Search…', **kwargs)
+search_input(value, on_input=None, *, placeholder=None, **kwargs)
 ```
 
 Un `input` con icono de lupa.
@@ -631,7 +636,7 @@ Una fila de formulario: título y descripción a la izquierda, control a la dere
 dialog_layer(base, dialog=None, *, on_dismiss=None, theme=None)
 ```
 
-Muestra un diálogo centrado sobre `base` con un fondo oscurecido. Con `dialog=None` devuelve `base` sin cambios, así que puede envolver siempre la vista. Ver [Diálogos](/pyzed/es/guides/i18n/#diálogos).
+Muestra un diálogo centrado sobre `base` con un fondo oscurecido. Con `dialog=None` solo se ve `base`, así que puede envolver siempre la vista. Ver [Diálogos](/pyzed/es/guides/i18n/#diálogos).
 
 | Parámetro | Descripción |
 | --- | --- |
@@ -777,7 +782,7 @@ select(
     selected=None,
     on_select=None,
     *,
-    placeholder='Select…',
+    placeholder=None,
     width=None,
     size='md',
     disabled=False,
@@ -861,6 +866,7 @@ number_field(
     drag_step=None,
     placeholder=None,
     start=None,
+    size='md',
     theme=None,
 )
 ```
@@ -888,6 +894,7 @@ Un campo numérico con botones −/+ que también se puede arrastrar, como en Fi
 | `drag_step` | Cuánto suma cada píxel arrastrado (por defecto `step`, hasta 1; los pasos menores de 1 piden tres píxeles cada uno). |
 | `placeholder` | Se muestra en lugar del número cuando `value` es `None` (un número sin fijar, `"Auto"`). |
 | `start` | El número del que parten el arrastre y los botones cuando `value` es `None`. |
+| `size` | Tamaño. |
 | `theme` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
 
 ### `split_button`
@@ -933,6 +940,8 @@ toggle_group(
     *,
     disabled=False,
     multiple=False,
+    size='md',
+    id=None,
     theme=None,
 )
 ```
@@ -946,6 +955,8 @@ Un control segmentado solo con iconos.
 | `on_select` | Callable que recibe el elemento elegido. |
 | `disabled` | `True`, o los valores a desactivar. |
 | `multiple` | Cada botón activa o desactiva su valor. |
+| `size` | Tamaño. |
+| `id` | Identificador estable para enfocarlo o desplazarlo con un `Command`. |
 | `theme` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
 
 ### `chip`
@@ -1819,7 +1830,7 @@ table(
 )
 ```
 
-Una tabla de datos con encabezado fijo, orden opcional y selección de filas. El orden se hace aquí cuando `sort_by` nombra una columna: pulsar un encabezado llama a `on_sort(título)` y tú cambias `sort_by`/`descending` en tu estado. Las filas están virtualizadas: solo se construyen las visibles, así que cientos de miles de filas se desplazan con fluidez.
+Una tabla de datos con encabezado fijo, orden opcional y selección de filas. El orden se hace aquí cuando `sort_by` nombra una columna: pulsar un encabezado llama a `on_sort(título)` y tú cambias `sort_by`/`descending` en tu estado. Las filas están virtualizadas: solo se construyen las visibles, así que cientos de miles de filas se desplazan con fluidez. Tab llega a los encabezados y a las filas; ↑ y ↓ se mueven entre las filas y Enter pulsa una.
 
 | Parámetro | Descripción |
 | --- | --- |
@@ -1889,7 +1900,17 @@ Un gráfico de línea diminuto para tendencias.
 ### `bar_chart`
 
 ```python
-bar_chart(values, *, labels=None, width=320, height=160, tint='accent', theme=None)
+bar_chart(
+    values,
+    *,
+    labels=None,
+    width=320,
+    height=160,
+    tint='accent',
+    colors=None,
+    show_values=False,
+    theme=None,
+)
 ```
 
 Un gráfico de barras vertical con etiquetas opcionales.
@@ -1901,6 +1922,8 @@ Un gráfico de barras vertical con etiquetas opcionales.
 | `width` | Ancho: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
 | `height` | Alto: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
 | `tint` | Color semántico: `"accent"`, `"error"`, `"warning"`, `"success"`, `"info"` o un token. |
+| `colors` | Un color (o token del tema) por barra; `None` usa `tint`. |
+| `show_values` | Escribe cada valor sobre su barra; con una función, a tu manera (`lambda v: f"{v}%"`). |
 | `theme` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
 
 ### `donut`
@@ -1954,7 +1977,7 @@ Un contador redondo (notificaciones, problemas…). Muestra `99+` por encima de 
 ### `facepile`
 
 ```python
-facepile(people, *, size=22, overlap=6, max_shown=5, theme=None)
+facepile(people, *, size=22, overlap=4, max_shown=5, theme=None)
 ```
 
 Avatares superpuestos de colaboradores, como en la barra de título de un editor colaborativo. Los que pasan de `max_shown` se agrupan en `+N`.
@@ -2377,6 +2400,7 @@ tree(
     on_select=None,
     on_open=None,
     on_context=None,
+    on_focus=None,
     focused=None,
     indent=14,
     item_height=24,
@@ -2384,7 +2408,7 @@ tree(
 )
 ```
 
-Un árbol de archivos plegable, como el panel de proyecto de un editor de código.
+Un árbol de archivos plegable, como el panel de proyecto de un editor de código. Solo se construyen las filas visibles. Un clic o Tab le da el teclado: las flechas mueven, abren y cierran, Enter abre y escribir salta a un nombre.
 
 | Parámetro | Descripción |
 | --- | --- |
@@ -2395,6 +2419,7 @@ Un árbol de archivos plegable, como el panel de proyecto de un editor de códig
 | `on_select` | Se llama con el id del archivo pulsado. |
 | `on_open` | Recibe el id del archivo al que se hace doble clic. |
 | `on_context` | Recibe el id de la fila en la que se hace clic derecho (muestra un `ui.menu` ahí). |
+| `on_focus` | Se llama con el id de la fila a la que va el teclado; guárdalo y devuélvelo en `focused`. Sin él, el árbol recuerda la fila solo. |
 | `focused` | Resalta el borde de la fila en la que está el teclado. |
 | `indent` | Sangría a la izquierda, en píxeles. |
 | `item_height` | Alto de cada fila. |
@@ -2427,7 +2452,7 @@ Una entrada de `ui.menu`.
 menu(items, *, width=240, max_height=None, theme=None)
 ```
 
-Un menú contextual flotante. Usa `ui.SEPARATOR` entre grupos; un texto suelto es un encabezado.
+Un menú contextual flotante. Usa `ui.SEPARATOR` entre grupos; un texto suelto es un encabezado. Las flechas, Inicio, Fin y las primeras letras se mueven entre las opciones y Enter ejecuta una.
 
 | Parámetro | Descripción |
 | --- | --- |
@@ -2453,6 +2478,7 @@ virtual_list(
     height='fill',
     padding=None,
     overscan=4,
+    reveal=None,
     id=None,
     on_scroll=None,
     theme=None,
@@ -2471,6 +2497,7 @@ Una lista con scroll que solo construye las filas visibles, para miles o millone
 | `height` | Alto: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
 | `padding` | Relleno interior: `8`, `(vertical, horizontal)` o `(arriba, derecha, abajo, izquierda)`. |
 | `overscan` | Filas extra construidas por encima y por debajo de las visibles. |
+| `reveal` | Índice de una fila que debe verse (la elegida). |
 | `id` | Identificador estable para enfocarlo o desplazarlo con un `Command`. |
 | `on_scroll` | Callable que recibe el viewport del scroll, como en `pz.scrollable`. |
 | `theme` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
@@ -2550,7 +2577,7 @@ tab_bar(
 )
 ```
 
-Una fila de pestañas con controles opcionales al principio y al final (navegación, dividir, +). El botón de cerrar aparece en la activa y al pasar el ratón. Las pestañas se pueden arrastrar para reordenarlas o sacarlas de la ventana: ver [Pestañas arrastrables](/pyzed/es/guides/windows/#pestañas-arrastrables-y-ventanas-desprendibles).
+Una fila de pestañas con controles opcionales al principio y al final (navegación, dividir, +). El botón de cerrar aparece en la activa y al pasar el ratón. Las pestañas se pueden arrastrar para reordenarlas o sacarlas de la ventana: ver [Pestañas arrastrables](/pyzed/es/guides/windows/#pestañas-arrastrables-y-ventanas-desprendibles). Si no caben, la rueda las desplaza y la activa siempre se ve.
 
 | Parámetro | Descripción |
 | --- | --- |
@@ -2952,10 +2979,11 @@ layer(
     align_x='center',
     align_y='start',
     offset=72,
+    modal=None,
 )
 ```
 
-Apila `overlay` sobre `base`. Hacer clic fuera envía `on_dismiss`. Con `overlay=None` devuelve `base` tal cual.
+Apila `overlay` sobre `base`. Hacer clic fuera envía `on_dismiss`. Con `overlay=None` solo se ve `base`; envuelve la vista siempre, así `base` conserva su desplazamiento y lo que se está escribiendo cuando algo se abre.
 
 | Parámetro | Descripción |
 | --- | --- |
@@ -2966,6 +2994,7 @@ Apila `overlay` sobre `base`. Hacer clic fuera envía `on_dismiss`. Con `overlay
 | `align_x` | Alineación horizontal: `"start"`/`"left"`, `"center"`, `"end"`/`"right"`. |
 | `align_y` | Alineación vertical: `"start"`/`"top"`, `"center"`, `"end"`/`"bottom"`. |
 | `offset` | Distancia desde arriba cuando `align_y` es `"start"`. |
+| `modal` | Si el foco se queda en `overlay` y `base` no se puede usar mientras tanto (por defecto, cuando hay `on_dismiss` o `backdrop`). |
 
 ### `modal`
 
@@ -3025,7 +3054,8 @@ command_palette(
     *,
     selected=0,
     on_submit=None,
-    placeholder='Execute a command…',
+    on_move=None,
+    placeholder=None,
     input_id='command-palette',
     theme=None,
     **kwargs,
@@ -3041,6 +3071,7 @@ Una paleta de comandos: filtra `commands` por `query` con búsqueda difusa y mue
 | `commands` | Lista de `PaletteItem`. |
 | `selected` | Índice resaltado (para navegar con flechas). |
 | `on_submit` | Mensaje o callable que se envía al pulsar Enter. |
+| `on_move` | Se llama con `(x, y)` al mover el ratón. |
 | `placeholder` | Texto de ayuda cuando está vacío. |
 | `input_id` | Id del campo (para `Command.focus`). |
 | `theme` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
@@ -3055,12 +3086,13 @@ picker(
     items,
     *,
     selected=0,
-    placeholder='Search…',
+    placeholder=None,
     input_id='picker',
     on_submit=None,
+    on_move=None,
     width=560,
     max_height=340,
-    empty_text='No matches',
+    empty_text=None,
     theme=None,
 )
 ```
@@ -3076,6 +3108,7 @@ Una lista con buscador en una superficie flotante. Es la base de la paleta y del
 | `placeholder` | Texto de ayuda cuando está vacío. |
 | `input_id` | Id del campo. |
 | `on_submit` | Mensaje o callable que se envía al pulsar Enter. |
+| `on_move` | Se llama con el índice al que mueven las flechas (y RePág/AvPág) con el foco en el campo; guárdalo en `selected`. |
 | `width` | Ancho: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
 | `max_height` | Alto máximo en píxeles. |
 | `empty_text` | Texto cuando no hay resultados. |
@@ -3438,6 +3471,38 @@ ColorPicker.pick_alpha(event)
 
 Fija el alfa al pulsar o arrastrar en la barra de alfa.
 
+#### `ColorPicker.key_sv`
+
+```python
+ColorPicker.key_sv(combo)
+```
+
+Mueve el marcador de saturación/valor con las flechas.
+
+#### `ColorPicker.key_hue`
+
+```python
+ColorPicker.key_hue(combo)
+```
+
+Mueve el tono un grado con las flechas.
+
+#### `ColorPicker.key_alpha`
+
+```python
+ColorPicker.key_alpha(combo)
+```
+
+Mueve el alfa con las flechas.
+
+#### `ColorPicker.end_hex`
+
+```python
+ColorPicker.end_hex()
+```
+
+Enter en el campo hex: muestra el color tal como se entendió.
+
 #### `ColorPicker.type_hex`
 
 ```python
@@ -3486,6 +3551,14 @@ ColorPicker.move_stop(index, event)
 
 Mueve una parada del gradiente adonde se pulsa la barra o según el `dx` de un arrastre.
 
+#### `ColorPicker.key_stop`
+
+```python
+ColorPicker.key_stop(index, combo)
+```
+
+Una tecla en una parada del gradiente: las flechas la mueven, Enter la elige y Supr la quita.
+
 #### `ColorPicker.add_stop`
 
 ```python
@@ -3526,6 +3599,14 @@ ColorPicker.move_mask_stop(index, event)
 
 Mueve una parada de la máscara adonde se pulsa la barra o según el `dx` de un arrastre, manteniendo las paradas ordenadas.
 
+#### `ColorPicker.key_mask_stop`
+
+```python
+ColorPicker.key_mask_stop(index, combo)
+```
+
+Una tecla en una parada de la máscara: las flechas la mueven, Enter la elige y Supr la quita.
+
 #### `ColorPicker.add_mask_stop`
 
 ```python
@@ -3553,7 +3634,7 @@ Quita la parada de la máscara seleccionada (una máscara conserva al menos dos)
 #### `ColorPicker.marker`
 
 ```python
-ColorPicker.marker(x, y, color, *, size=14, selected=True, **events)
+ColorPicker.marker(x, y, color, *, size=14, selected=True, on_key=None, **events)
 ```
 
 Un tirador redondo de color `color` centrado en `(x, y)`.
@@ -3561,7 +3642,16 @@ Un tirador redondo de color `color` centrado en `(x, y)`.
 #### `ColorPicker.area`
 
 ```python
-ColorPicker.area(layers, height, markers, on_pick, *, width=248)
+ColorPicker.area(
+    layers,
+    height,
+    markers,
+    on_pick,
+    *,
+    width=248,
+    on_key=None,
+    keys=('left', 'right', 'shift-left', 'shift-right', 'home', 'end'),
+)
 ```
 
 Una franja redondeada de capas apiladas que informa de dónde se pulsa y se arrastra.
@@ -3593,7 +3683,17 @@ La barra de alfa (sobre un damero) con un marcador en el alfa actual.
 #### `ColorPicker.stops_bar`
 
 ```python
-ColorPicker.stops_bar(points, preview, selected, on_select, on_move, on_add, *, colors=True)
+ColorPicker.stops_bar(
+    points,
+    preview,
+    selected,
+    on_select,
+    on_move,
+    on_add,
+    *,
+    colors=True,
+    on_key=None,
+)
 ```
 
 Una barra que previsualiza `preview` con un tirador arrastrable por cada punto `(offset, value)`.
@@ -3615,7 +3715,7 @@ Un cuadrito que muestra un color, gradiente o pintura sobre un damero.
 ### `checkerboard`
 
 ```python
-checkerboard(width, height, size=6)
+checkerboard(width, height, size=6, *, radius=0)
 ```
 
 Un damero claro/oscuro para dibujar bajo colores translúcidos.
@@ -3625,6 +3725,7 @@ Un damero claro/oscuro para dibujar bajo colores translúcidos.
 | `width` | Ancho. |
 | `height` | Alto. |
 | `size` | Tamaño de celda. |
+| `radius` | Radio de las esquinas: un número o `(sup_izq, sup_der, inf_der, inf_izq)`. |
 
 ## Fechas y horas
 
@@ -4345,6 +4446,14 @@ IconPicker.matches()
 
 Los iconos que se muestran: los de la categoría elegida que coinciden con la búsqueda, los mejores primero.
 
+#### `IconPicker.move`
+
+```python
+IconPicker.move(name)
+```
+
+Lleva el teclado al icono `name` de la cuadrícula.
+
 #### `IconPicker.pick`
 
 ```python
@@ -4398,6 +4507,8 @@ icon_grid(
     columns=8,
     cell=34,
     height=288,
+    cursor=None,
+    on_move=None,
     id=None,
     theme=None,
 )
@@ -4413,5 +4524,7 @@ La cuadrícula de iconos sola, virtualizada: solo se construyen las filas visibl
 | `columns` | Iconos por fila. |
 | `cell` | Lado de cada celda en píxeles. |
 | `height` | Alto de la cuadrícula. |
+| `cursor` | El icono en el que está el teclado, con borde. |
+| `on_move` | Se llama con el icono al que mueven las flechas; con él la cuadrícula atiende el teclado. |
 | `id` | Id del desplazable, para `Command.scroll_to`. |
 | `theme` | Tema. |

@@ -44,9 +44,10 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Union
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Union
 
 from . import package_managers as _package_managers
+from . import _platform
 
 PathLike = Union[str, Path]
 
@@ -77,6 +78,15 @@ wheels/
 # Pyzed builds
 *.spec
 """
+
+
+#: Whether the code and tools of a folder may run. Pyzed Design sets it to its list of trusted folders (see
+#: ``designer.trust``), so whoever asks (a panel, the agent, a background task), nothing of a project in
+#: restricted mode runs here: not its ``.venv``, not uv, nor the programs its ``.git/config`` names. Always yes
+#: anywhere else (``pyzed run``, ``pyzed build``, your scripts).
+allowed: Callable[[Path], bool] = lambda folder: True
+#: What the commands of a project in restricted mode answer instead of running.
+RESTRICTED = "The project is in restricted mode: trust it to run its code and tools."
 
 
 # -- tools --------------------------------------------------------------------------
@@ -336,13 +346,13 @@ def tools(project: Optional["Project"] = None) -> Dict[str, Tool]:
         remote: Dict[str, Tool] = {}
         for name in ("uv", "git", *DEV_TOOLS):
             path = project.tool_path(name) if name in DEV_TOOLS else None
-            result = project._exec([path or name, "--version"], timeout=30)
+            result = project._run([path or name, "--version"], timeout=30)
             match = re.search(r"\d+\.\d+(?:\.\d+)?\S*", result.output) if result.ok else None
             remote[name] = Tool(name, (path or name) if result.ok else None, match.group(0) if match else None)
         return remote
-    found = {"uv": find_uv(), "git": shutil.which("git")}
+    found = {"uv": find_uv(), "git": _platform.program("git")}
     for name in DEV_TOOLS:
-        found[name] = project.tool_path(name) if project else shutil.which(name)
+        found[name] = project.tool_path(name) if project else _platform.program(name)
     out = {name: Tool(name, path, _version(path)) for name, path in found.items()}
     out["uv"].source = _package_managers.source_of(found["uv"])
     return out
@@ -706,6 +716,12 @@ class Project:
 
     # -- environment -----------------------------------------------------------------------
     @property
+    def restricted(self) -> bool:
+        """Whether the project is open in restricted mode (see ``allowed``): its commands answer ``RESTRICTED``
+        instead of running, and nothing of its ``.venv`` is used."""
+        return not allowed(self.root)
+
+    @property
     def venv(self) -> Path:
         """The project's virtual environment (``UV_PROJECT_ENVIRONMENT`` or ``.venv``)."""
         return Path(os.environ.get("UV_PROJECT_ENVIRONMENT") or self.root / ".venv")
@@ -721,15 +737,15 @@ class Project:
         return exe if exe.exists() else None
 
     def tool_path(self, name: str) -> Optional[str]:
-        """``ruff``/``ty`` installed in the project's ``.venv``, else on ``PATH``."""
+        """``ruff``/``ty`` installed in the project's ``.venv`` (unless it is in restricted mode), else on ``PATH``."""
         windows = self._windows_venv
         exe = self.venv / ("Scripts" if windows else "bin") / (name + (".exe" if windows else ""))
         try:
-            if exe.is_file():
+            if not self.restricted and exe.is_file():
                 return str(exe)
         except OSError:  # a WSL project whose distro is stopped or missing: Windows can't reach \\wsl.localhost
             pass
-        return None if self.environment.remote else shutil.which(name)
+        return None if self.environment.remote else _platform.program(name)
 
     def site_packages(self) -> Optional[Path]:
         """``.venv``'s site-packages folder, if it exists."""
@@ -787,8 +803,13 @@ class Project:
         Adds ``ui/``, ``src/`` and the project root, and, when it was made for this same
         Python version, the ``.venv`` site-packages (with its ``.pth`` files, so editable
         installs such as the project's own package resolve too).
+
+        A project in restricted mode is left out: a module of it named like one the app imports later, or a
+        ``.pth`` file of its ``.venv``, would run.
         """
         added: List[str] = []
+        if self.restricted:
+            return added
         for folder in reversed(self.paths()):
             entry = str(folder)
             if entry not in sys.path:
@@ -916,7 +937,14 @@ class Project:
         return environment(self.root)
 
     def _exec(self, args: Sequence[str], *, timeout: Optional[float] = None) -> Result:
-        """Runs ``args`` in the project folder, inside WSL for a WSL project opened from Windows."""
+        """Runs ``args`` in the project folder, inside WSL for a WSL project opened from Windows. In restricted
+        mode it runs nothing: even git runs the programs that a repository's own configuration names."""
+        if self.restricted:
+            return Result([str(a) for a in args], 126, RESTRICTED)
+        return self._run(args, timeout=timeout)
+
+    def _run(self, args: Sequence[str], *, timeout: Optional[float] = None) -> Result:
+        """``_exec`` for programs of the system that read nothing of the project (``uv --version``)."""
         env = self.environment
         if env.remote:
             extra = {"UV_NO_PROGRESS": "1", "NO_COLOR": "1", **_package_managers.environment()}
@@ -930,13 +958,13 @@ class Project:
     def has_uv(self) -> bool:
         """Whether ``uv`` is installed where the project's commands run."""
         if self.environment.remote:
-            return self._exec(["uv", "--version"], timeout=30).ok
+            return self._run(["uv", "--version"], timeout=30).ok
         return find_uv() is not None
 
     def install_uv(self) -> Result:
         """Installs ``uv`` where the project's commands run (inside WSL for a remote WSL project)."""
         if self.environment.remote:
-            return self._exec(["sh", "-c", UV_INSTALL["posix"]], timeout=300)
+            return self._run(["sh", "-c", UV_INSTALL["posix"]], timeout=300)
         return install_uv()
 
     def needs_prepare(self) -> bool:
@@ -971,7 +999,9 @@ class Project:
         return [d for d in deps if d.outdated]
 
     def uv(self, *args: str, timeout: Optional[float] = None) -> Result:
-        """Runs ``uv <args>`` in the project folder."""
+        """Runs ``uv <args>`` in the project folder (never in restricted mode: it can build packages)."""
+        if self.restricted:
+            return Result(["uv", *args], 126, RESTRICTED)
         try:
             if self.environment.remote:
                 return self._exec([self._uv_command(), *args], timeout=timeout)
@@ -1056,7 +1086,7 @@ class Project:
     def git(self, *args: str, timeout: Optional[float] = GIT_TIMEOUT) -> Result:
         """Runs ``git`` with ``args`` in the project folder (exit code 127 if git is not installed, 124 when it
         takes longer than ``timeout`` seconds)."""
-        git = "git" if self.environment.remote else shutil.which("git")
+        git = "git" if self.environment.remote else _platform.program("git")
         if git is None:
             return Result(["git", *args], 127, "git is not installed")
         return self._exec([git, *args], timeout=timeout)
@@ -1078,8 +1108,24 @@ class Project:
 
     def git_branch(self) -> Optional[str]:
         """Returns the current git branch, or ``None`` outside a repository or on a detached HEAD."""
+        if self.restricted:
+            return self._head_branch()
         result = self.git("branch", "--show-current") if self.is_git else None
         return result.output or None if result and result.ok else None
+
+    def _head_branch(self) -> Optional[str]:
+        """The current branch as ``.git/HEAD`` says, without running git."""
+        for folder in (self.root, *self.root.parents):
+            git = folder / ".git"
+            try:
+                if git.is_file():  # a linked worktree or a submodule: "gitdir: <folder>"
+                    git = folder / git.read_text(encoding="utf-8").partition("gitdir:")[2].strip()
+                if git.is_dir():
+                    head = (git / "HEAD").read_text(encoding="utf-8").strip()
+                    return head[len("ref: refs/heads/"):] if head.startswith("ref: refs/heads/") else None
+            except (OSError, UnicodeDecodeError):
+                return None
+        return None
 
     def git_worktree(self) -> Optional[str]:
         """The name of the linked git worktree the project is in (``git worktree add``), or ``None`` in the
@@ -1134,8 +1180,11 @@ class Project:
         return self._popen([self._uv_command(), "run", str(script)], capture, env)
 
     def _popen(self, args: List[str], capture: bool, env: Optional[Dict[str, str]]) -> "subprocess.Popen[bytes]":
+        if self.restricted:
+            raise PermissionError(RESTRICTED)
         pipes = {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT} if capture else {}
         env = {**_clean_env(), **(env or {})}
+        env.pop(_platform.NO_CURRENT_FOLDER, None)  # the designer's own setting, not the app's
         if capture:
             env["PYTHONUNBUFFERED"] = "1"  # lines reach the designer's console as they are printed
         # No console window on Windows (the output goes to the designer), and a process group of its own
@@ -1382,13 +1431,19 @@ def run(form: Optional[PathLike] = None, *, reload: Optional[bool] = None) -> No
 
 
 def clone(url: str, target: PathLike) -> Result:
-    """``git clone url target``; into a folder of WSL opened from Windows, with Linux's git."""
+    """``git clone url target``; into a folder of WSL opened from Windows, with Linux's git. An address can't
+    pass options to git (``--upload-pack=...``) nor name a program to run (``ext::...``)."""
     target = Path(target)
+    if url.startswith("-") or re.match(r"[A-Za-z0-9+.-]+::", url):
+        return Result(["git", "clone", url], 128, f"{url} is not the address of a repository")
     where = environment(target)
     if where.remote:
         target.parent.mkdir(parents=True, exist_ok=True)
-        return execute(where.command(["git", "clone", url, str(target)], target.parent), timeout=600)
-    return execute([shutil.which("git") or "git", "clone", url, str(target)], timeout=600)
+        return execute(where.command(["git", "clone", "--", url, str(target)], target.parent), timeout=600)
+    git = _platform.program("git")
+    if git is None:
+        return Result(["git", "clone", url], 127, "git is not installed")
+    return execute([git, "clone", "--", url, str(target)], timeout=600)
 
 
 def find(start: Optional[PathLike] = None) -> Optional[Project]:

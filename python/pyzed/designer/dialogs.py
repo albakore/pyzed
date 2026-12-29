@@ -67,6 +67,12 @@ def settings(d: "Designer", t: Theme) -> Any:
 def telemetry_group(d: "Designer", t: Theme) -> Any:
     """The telemetry settings: off by default; the data stays on this computer unless an endpoint is set."""
     tel = _telemetry.get()
+
+    def view_data() -> None:
+        path = tel.save()
+        if path:
+            d.open_outside(path)
+
     rows = [
         ui.field(tr("Collect usage and performance data"), ui.switch(tel.enabled, lambda v: tel.configure(enabled=v),
                                                                      theme=t),
@@ -83,8 +89,7 @@ def telemetry_group(d: "Designer", t: Theme) -> Any:
                                               placeholder="https://…", size="sm", width=240, mono=True, theme=t),
                      description=tr("Where to post the data as JSON; leave it empty to send nothing"), theme=t),
             ui.field(tr("Collected data"), _core.row([
-                ui.button(tr("View"), lambda: d.open_url(tel.save().as_uri()) if tel.save() else None, icon="file-json",
-                          variant="ghost", size="sm", theme=t),
+                ui.button(tr("View"), view_data, icon="file-json", variant="ghost", size="sm", theme=t),
                 ui.button(tr("Delete"), tel.clear, icon="trash-2", variant="ghost", size="sm", theme=t),
             ], spacing=4), description=status, theme=t),
         ]

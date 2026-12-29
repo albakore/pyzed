@@ -84,7 +84,7 @@ def test_tab_bar_wires_select_and_close_by_id(tree):
 def test_tab_bar_without_callbacks_or_start(tree):
     bar = nav.tab_bar([nav.Tab("one", "one.py")], None)
     assert bar.button_with("one.py").args[1] is None
-    assert bar.args[0].args[0][0].kind == "row"  # the first item is the tab, no start group
+    assert len(bar.args[0].args[0]) == 1  # only the tabs: no start or end group
 
 
 def test_breadcrumbs(tree):

@@ -263,6 +263,8 @@ def view(state, set_state):
 
 :::tip
 El calendario se abre en un `pz.popup`, una capa dibujada sobre la ventana: nunca la recorta un scrollable ni un contenedor pequeño, se da la vuelta y sale por encima del campo si abajo no hay sitio, y se cierra con Escape o con un clic fuera.
+
+En el campo ↑/↓ mueven un día y Alt+↓ abre el calendario, que toma el foco y lo devuelve.
 :::
 
 ## Propiedades y API
@@ -329,7 +331,18 @@ Lee una fecha escrita con un patrón de `format_date` (meses en el idioma actual
 ### `pz.popup`
 
 ```python
-popup(base, content=None, *, on_dismiss=None, side='bottom', align='start', gap=4.0)
+popup(
+    base,
+    content=None,
+    *,
+    on_dismiss=None,
+    side='bottom',
+    align='start',
+    gap=4.0,
+    at=None,
+    modal=False,
+    keys=None,
+)
 ```
 
 Muestra `content` encima de todo junto a `base`, como el menú de un desplegable: no lo recortan los paneles donde está `base`, se pasa al otro lado cuando no cabe y se queda dentro de la ventana. Un clic fuera (y fuera de `base`) o Escape llama a `on_dismiss`. Con `content=None` solo se muestra `base`. Los selectores de fecha abren su calendario con él.
@@ -341,6 +354,9 @@ Muestra `content` encima de todo junto a `base`, como el menú de un desplegable
 | `side` | `"bottom"` | `"bottom"`, `"top"`, `"right"` o `"left"` de `base`. |
 | `align` | `"start"` | `"start"`, `"center"` o `"end"`: cómo se alinea con `base`. |
 | `gap` | `4.0` | Espacio entre `base` y el contenido. |
+| `at` | `None` | Punto `(x, y)` dentro de `base` donde abrirse, como el de un clic derecho, en vez de a su lado. |
+| `modal` | `False` | El foco entra al abrirse, Tab se queda dentro y al cerrarse vuelve a donde estaba (menús, calendarios). Sin él, el foco no se mueve, como con las sugerencias bajo un campo. |
+| `keys` | `None` | Mensajes para los atajos que su contenido no usa: `{"left": anterior, "right": siguiente}` recorre una barra de menús. |
 
 Eventos: `on_dismiss` ([eventos](#eventos)).
 

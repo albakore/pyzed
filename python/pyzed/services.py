@@ -681,10 +681,12 @@ class HttpRequest(Service):
         import urllib.error
         import urllib.request
 
+        from . import _http
+
         headers.setdefault("User-Agent", "Pyzed")
-        request = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as answer:
+            request = urllib.request.Request(url, data=data, headers=headers, method=method)
+            with _http.urlopen(request, timeout=self.timeout) as answer:
                 response = HttpResponse(answer.status, answer.read(), {k.lower(): v for k, v in answer.headers.items()},
                                         answer.url)
         except urllib.error.HTTPError as err:  # an answer, with an error status

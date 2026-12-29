@@ -197,7 +197,7 @@ pz.container(ui.tree(nodes, expanded={"inbox"}, selected="inbox/1"), width=260)
 
 ## Events
 
-Tree has **4 events of its own**, listed below. Like every widget it also has the **18 common events** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), attached with `.on(...)`: see [Events](/pyzed/guides/events/) and [Events of every component](/pyzed/library/events/).
+Tree has **5 events of its own**, listed below. Like every widget it also has the **18 common events** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), attached with `.on(...)`: see [Events](/pyzed/guides/events/) and [Events of every component](/pyzed/library/events/).
 
 | Event | Handler gets | When |
 | --- | --- | --- |
@@ -205,6 +205,7 @@ Tree has **4 events of its own**, listed below. Like every widget it also has th
 | `on_select` | `(id)` | Called with the id of the clicked file. |
 | `on_open` | `(id)` | Called with the id of a file that is double-clicked. |
 | `on_context` | `(id)` | Called with the id of a row that is right-clicked (show a `ui.menu` there). |
+| `on_focus` | `(id)` | Called with the id of the row the keyboard moves to; keep it and pass it back as `focused`. Without it the tree remembers the row by itself. |
 
 **Handler gets** is what Pyzed passes to your callable: `()` means nothing. Any handler can also be a message (a value that is not callable), which goes to `update()`.
 
@@ -291,6 +292,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Tips
+
+:::tip
+One Tab stop: ↑/↓ move, → opens a folder, ← closes it or goes to its parent, letters jump to a name and Enter selects.
+:::
+
 ## Properties and API
 
 ### `ui.tree`
@@ -305,6 +312,7 @@ tree(
     on_select=None,
     on_open=None,
     on_context=None,
+    on_focus=None,
     focused=None,
     indent=14,
     item_height=24,
@@ -312,7 +320,7 @@ tree(
 )
 ```
 
-A collapsible file tree, like a code editor's project panel.
+A collapsible file tree, like a code editor's project panel. Only the rows in view are built. A click or Tab gives it the keyboard: the arrows move, open and close, Enter opens and typing jumps to a name.
 
 | Property | Default | Description |
 | --- | --- | --- |
@@ -324,7 +332,7 @@ A collapsible file tree, like a code editor's project panel.
 | `item_height` | `24` | Height of each row. |
 | `theme` | `None` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
-Events: `on_toggle`, `on_select`, `on_open`, `on_context` ([events](#events)).
+Events: `on_toggle`, `on_select`, `on_open`, `on_context`, `on_focus` ([events](#events)).
 
 [Full reference →](/pyzed/reference/ui/#tree)
 

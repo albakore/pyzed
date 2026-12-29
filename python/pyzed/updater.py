@@ -283,7 +283,7 @@ def download(asset: Asset, folder: Optional[Union[str, Path]] = None, *, progres
     """
     target_dir = Path(folder) if folder else Path(tempfile.mkdtemp(prefix="pyzed-update-"))
     target_dir.mkdir(parents=True, exist_ok=True)
-    target = target_dir / asset.name
+    target = target_dir / (Path(asset.name).name or "update")
     if asset.sha256 and target.is_file() and _sha256(target) == asset.sha256.lower():
         if progress:
             progress(1.0)
@@ -335,7 +335,9 @@ def extract(archive: Union[str, Path], folder: Optional[Union[str, Path]] = None
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    ditto = sys.platform == "darwin" and shutil.which("ditto")
+    from . import _platform
+
+    ditto = sys.platform == "darwin" and _platform.program("ditto")
     try:
         if ditto:
             # ditto keeps the bundle's symlinks and code signature
@@ -345,6 +347,8 @@ def extract(archive: Union[str, Path], folder: Optional[Union[str, Path]] = None
         with zipfile.ZipFile(archive) as zf:
             for info in zf.infolist():
                 path = folder / info.filename if ditto else Path(zf.extract(info, folder))
+                if folder.resolve() not in path.resolve().parents:  # ditto skipped it; do not touch another file
+                    continue
                 mode = info.external_attr >> 16
                 # zipfile (and ditto, for zips it did not make) drops the executable bit
                 if stat.S_ISREG(mode) and path.is_file() and not path.is_symlink():
@@ -557,6 +561,12 @@ def _fresh_environment() -> Dict[str, str]:
     return env
 
 
+def _private_folder() -> Path:
+    """A new folder only this user can write, for a script that runs after the app exits. The temporary folder is
+    shared on Linux: another user could leave a link with the script's name there, or change it before it runs."""
+    return Path(tempfile.mkdtemp(prefix="pyzed-update-"))
+
+
 def replace_on_exit(bundle: Union[str, Path], target: Optional[Union[str, Path]] = None, *,
                     relaunch: bool = True, args: Tuple[str, ...] = (), keep: Tuple[str, ...] = ()) -> Path:
     """Swaps ``target`` (this app by default) for ``bundle`` once this process exits, then restarts it.
@@ -582,7 +592,7 @@ def replace_on_exit(bundle: Union[str, Path], target: Optional[Union[str, Path]]
     env = _fresh_environment()
     if os.name == "nt":
         q = lambda p: f'"{p}"'  # noqa: E731
-        script = Path(tempfile.gettempdir()) / f"pyzed-update-{os.getpid()}.cmd"
+        script = _private_folder() / f"pyzed-update-{os.getpid()}.cmd"
         free_script = script.with_suffix(".ps1")
         free_script.write_text(_FREE_FOLDER, encoding="utf-8-sig")  # with a BOM: Windows PowerShell reads it as UTF-8
         free = f"powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {q(free_script)}"
@@ -617,7 +627,7 @@ def replace_on_exit(bundle: Union[str, Path], target: Optional[Union[str, Path]]
                    'done\n' for p in keep)
     text = _POSIX_SCRIPT.format(pid=os.getpid(), old=shlex.quote(str(old)), target=shlex.quote(str(target)),
                                 new=shlex.quote(str(bundle)), launch=launch if relaunch else "", keep=kept)
-    script = Path(tempfile.gettempdir()) / f"pyzed-update-{os.getpid()}.sh"
+    script = _private_folder() / f"pyzed-update-{os.getpid()}.sh"
     script.write_text(text, encoding="utf-8")
     script.chmod(0o755)
     with open(script.with_suffix(".log"), "w") as log:
@@ -648,7 +658,7 @@ def install_on_exit(setup: Union[str, Path], *, all_users: bool = False) -> Path
     if os.name != "nt":
         raise UpdateError("only Windows updates with a setup program")
     q = lambda p: f'"{p}"'  # noqa: E731
-    script = Path(tempfile.gettempdir()) / f"pyzed-update-{os.getpid()}-setup.cmd"
+    script = _private_folder() / f"pyzed-update-{os.getpid()}-setup.cmd"
     log = script.with_suffix(".log")
     scope = "/ALLUSERS" if all_users else "/CURRENTUSER"
     command = " ".join([q(setup), *SETUP_ARGS, scope, q(f"/LOG={log.with_name(log.stem + '-inno.log')}")])

@@ -111,6 +111,18 @@ impl Handlers {
         self.0.retain(|(k, _)| *k != kind);
     }
 
+    /// Whether some handler depends on the keyboard focus.
+    fn follows_focus(&self) -> bool {
+        [
+            EventKind::Focus,
+            EventKind::Blur,
+            EventKind::KeyDown,
+            EventKind::KeyUp,
+        ]
+        .iter()
+        .any(|k| self.has(*k))
+    }
+
     fn clickable(&self) -> bool {
         [
             EventKind::Click,
@@ -126,7 +138,7 @@ impl Handlers {
 #[derive(Default)]
 struct State {
     hovered: bool,
-    focused: bool,
+    focus: crate::focus::Follow,
     press: Option<(mouse::Button, Point)>,
     drag: Option<Point>,
     last_click: Option<(Instant, Point)>,
@@ -238,6 +250,15 @@ where
             shell,
             viewport,
         );
+        // Tab, `Command.focus` or Escape in a field move the focus without a press: look for it
+        // before each frame and each key.
+        let within = (self.handlers.follows_focus()
+            && matches!(
+                event,
+                Event::Window(iced::window::Event::RedrawRequested(_))
+                    | Event::Keyboard(keyboard::Event::KeyPressed { .. })
+            ))
+        .then(|| crate::focus::within(&mut self.content, &mut tree.children[0], layout, renderer));
         let state = tree.state.downcast_mut::<State>();
         let bounds = layout.bounds();
         let handlers = &self.handlers;
@@ -268,6 +289,19 @@ where
         }
 
         let position = cursor.position();
+        // A key that takes the focus away (Escape in a field) is still a key of this area.
+        let leaves = within == Some(false) && state.focus.on;
+        if let Some(within) = within
+            && !(leaves && matches!(event, Event::Keyboard(_)))
+            && state.focus.follow(within)
+        {
+            let kind = if state.focus.on {
+                EventKind::Focus
+            } else {
+                EventKind::Blur
+            };
+            publish(base(kind, None, state.modifiers));
+        }
         let over = cursor.position_over(bounds).is_some() && cursor.is_over(*viewport);
         let modifiers = state.modifiers;
         match event {
@@ -318,8 +352,7 @@ where
                         button: name,
                         ..base(EventKind::MouseDown, Some(at), modifiers)
                     });
-                    if !state.focused {
-                        state.focused = true;
+                    if state.focus.press(true) {
                         publish(base(EventKind::Focus, Some(at), modifiers));
                     }
                     let kind = match button {
@@ -333,8 +366,7 @@ where
                             ..base(kind, Some(at), modifiers)
                         });
                     }
-                } else if state.focused {
-                    state.focused = false;
+                } else if state.focus.press(false) {
                     publish(base(EventKind::Blur, position, modifiers));
                 }
             }
@@ -395,7 +427,7 @@ where
                 });
             }
             Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. })
-                if state.focused =>
+                if state.focus.on =>
             {
                 if let Some(combo) = crate::app::key_combo(key, *modifiers) {
                     publish(EventData {
@@ -405,7 +437,7 @@ where
                 }
             }
             Event::Keyboard(keyboard::Event::KeyReleased { key, modifiers, .. })
-                if state.focused =>
+                if state.focus.on =>
             {
                 // Some platforms report no modifiers on release; use the ones still held.
                 let held = *modifiers | state.modifiers;

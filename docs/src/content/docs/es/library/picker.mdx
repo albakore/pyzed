@@ -133,12 +133,13 @@ ui.highlighted("editor: toggle soft wrap", positions, color=t.text, match_color=
 
 ## Eventos
 
-Buscador tiene **2 eventos propios**, en la tabla de abajo. Como todo widget, también tiene los **18 eventos comunes** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), que se conectan con `.on(...)`: mira [Eventos](/pyzed/es/guides/events/) y [Eventos de cada componente](/pyzed/es/library/events/).
+Buscador tiene **3 eventos propios**, en la tabla de abajo. Como todo widget, también tiene los **18 eventos comunes** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), que se conectan con `.on(...)`: mira [Eventos](/pyzed/es/guides/events/) y [Eventos de cada componente](/pyzed/es/library/events/).
 
 | Evento | El handler recibe | Cuándo |
 | --- | --- | --- |
 | `on_query` | `(text)` | Callable que recibe el texto nuevo. |
 | `on_submit` | `()` | Mensaje o callable que se envía al pulsar Enter. |
+| `on_move` | `(x, y)` | Se llama con el índice al que mueven las flechas (y RePág/AvPág) con el foco en el campo; guárdalo en `selected`. |
 
 **El handler recibe** es lo que Pyzed le pasa a tu función: `()` es nada. Cualquier handler también puede ser un mensaje (un valor que no se puede llamar), que va a `update()`.
 
@@ -226,6 +227,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Consejos
+
+:::tip
+Con `on_move`, ↑/↓ y Re Pág/Av Pág mueven la selección mientras el buscador tiene el foco.
+:::
+
 ## Propiedades y API
 
 ### `ui.picker`
@@ -237,12 +244,13 @@ picker(
     items,
     *,
     selected=0,
-    placeholder='Search…',
+    placeholder=None,
     input_id='picker',
     on_submit=None,
+    on_move=None,
     width=560,
     max_height=340,
-    empty_text='No matches',
+    empty_text=None,
     theme=None,
 )
 ```
@@ -254,14 +262,14 @@ Una lista con buscador en una superficie flotante. Es la base de la paleta y del
 | `query` | *obligatorio* | Texto buscado. |
 | `items` | *obligatorio* | Pares `(PaletteItem, posiciones)`, por ejemplo de `fuzzy_filter`. |
 | `selected` | `0` | Índice resaltado. |
-| `placeholder` | `"Search…"` | Texto de ayuda cuando está vacío. |
+| `placeholder` | `None` | Texto de ayuda cuando está vacío. |
 | `input_id` | `"picker"` | Id del campo. |
 | `width` | `560` | Ancho: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
 | `max_height` | `340` | Alto máximo en píxeles. |
-| `empty_text` | `"No matches"` | Texto cuando no hay resultados. |
+| `empty_text` | `None` | Texto cuando no hay resultados. |
 | `theme` | `None` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
 
-Eventos: `on_query`, `on_submit` ([eventos](#eventos)).
+Eventos: `on_query`, `on_submit`, `on_move` ([eventos](#eventos)).
 
 [Referencia completa →](/pyzed/es/reference/ui/#picker)
 

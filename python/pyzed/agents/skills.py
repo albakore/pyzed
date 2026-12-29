@@ -253,13 +253,34 @@ def enabled(skills: Iterable[Skill], settings: Optional["AgentSettings"] = None)
 # Installing --------------------------------------------------------------------------------------------
 
 
-def _ignore(folder: str, names: List[str]) -> List[str]:
-    return [n for n in names if n in SKIP_DIRS or n == ORIGIN_FILE]
+def _copy(src: Path, dest: Path, within: Path, above: Tuple[Path, ...] = ()) -> None:
+    """Copies the files of a skill. Links are copied as what they point to, which must be ``within`` a folder:
+    a repository can hold a link to any file of this computer, and the agent would read it as part of the skill."""
+    real = src.resolve()
+    if real in above:
+        raise SkillError(f"{src.name} is a link to a folder that contains it")
+    dest.mkdir()
+    for path in sorted(src.iterdir()):
+        if path.name in SKIP_DIRS or path.name == ORIGIN_FILE:
+            continue
+        target = path.resolve()
+        if path.is_symlink() and within not in (target, *target.parents):
+            raise SkillError(f"{path.name} is a link to a file outside the skill")
+        if path.is_dir():
+            _copy(path, dest / path.name, within, (*above, real))
+        elif path.is_file():
+            shutil.copy2(target, dest / path.name)
 
 
-def install_folder(src: Path) -> Skill:
-    """Copies the skill in ``src`` to ``<config>/skills/<name>``, replacing an installed one of that name."""
+def install_folder(src: Path, *, within: Optional[Path] = None) -> Skill:
+    """Copies the skill in ``src`` to ``<config>/skills/<name>``, replacing an installed one of that name.
+
+    Its links must point inside ``within`` (the skill's own folder unless you give another, such as the
+    repository it comes from)."""
     src = Path(src)
+    within = Path(within or src).resolve()
+    if within not in (src / SKILL_FILE).resolve().parents:
+        raise SkillError(f"{SKILL_FILE} is a link to a file outside the skill")
     skill = load(src, "pyzed")
     if skill is None:
         raise SkillError(f"{src} has no {SKILL_FILE} with a valid name and description")
@@ -270,7 +291,7 @@ def install_folder(src: Path) -> Skill:
     home.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f".{skill.name}-", dir=home))
     try:
-        shutil.copytree(src, staging / "skill", ignore=_ignore)
+        _copy(src, staging / "skill", within)
         if dest.exists():
             shutil.rmtree(dest)
         (staging / "skill").rename(dest)
@@ -283,9 +304,14 @@ def install_folder(src: Path) -> Skill:
 
 def _git(*args: str, cwd: Optional[Path] = None) -> str:
     """Runs git and returns its output; raises ``SkillError`` when it fails or is missing."""
+    from .. import _platform
+
+    git = _platform.program("git")
+    if git is None:
+        raise SkillError("git is not installed")
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
     try:
-        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=GIT_TIMEOUT,
+        done = subprocess.run([git, *args], cwd=cwd, capture_output=True, text=True, timeout=GIT_TIMEOUT,
                               check=False, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except FileNotFoundError as err:
         raise SkillError("git is not installed") from err
@@ -334,7 +360,7 @@ def install_git(url: str, *, subdir: str = "") -> List[Skill]:
         for folder in folders:
             if load(folder, "pyzed") is None:
                 continue
-            skill = install_folder(folder)
+            skill = install_folder(folder, within=repo)
             origin = {"url": url, "subdir": folder.relative_to(repo).as_posix(), "commit": commit}
             (skill.path / ORIGIN_FILE).write_text(json.dumps(origin, indent=1), encoding="utf-8")
             installed.append(skill)

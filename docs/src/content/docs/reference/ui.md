@@ -137,6 +137,8 @@ icon_button(
     tint=None,
     loading=False,
     indicator=None,
+    focusable=True,
+    id=None,
     theme=None,
 )
 ```
@@ -157,6 +159,8 @@ A square button with just an icon.
 | `tint` | Colors it (`"error"`, `"accent"`…). |
 | `loading` | Swaps the icon for a spinner and ignores presses. |
 | `indicator` | Adds a small dot in this color at the top right (unread, changes…). |
+| `focusable` | `False` takes it out of the Tab order. |
+| `id` | Stable identifier used to focus or scroll it with a `Command`. |
 | `theme` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
 ### `badge`
@@ -270,7 +274,7 @@ A round avatar with initials.
 ### `tooltip`
 
 ```python
-tooltip(content, text, *, keys=None, position='bottom', theme=None)
+tooltip(content, text, *, keys=None, position='bottom', delay=0.4, theme=None)
 ```
 
 Wraps `content` with a themed tooltip, optionally with its shortcut.
@@ -281,6 +285,7 @@ Wraps `content` with a themed tooltip, optionally with its shortcut.
 | `text` | Tooltip text. |
 | `keys` | Shortcut shown at the end, written as a string: `"ctrl-s"`, `"cmd-k cmd-s"`. |
 | `position` | `"top"`, `"bottom"`, `"left"`, `"right"` or `"cursor"`. |
+| `delay` | Seconds before it shows. |
 | `theme` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
 ### `divider`
@@ -386,7 +391,7 @@ A text field. Focus, blur and keys come from the common events: `.on(focus=..., 
 ### `search_input`
 
 ```python
-search_input(value, on_input=None, *, placeholder='Search…', **kwargs)
+search_input(value, on_input=None, *, placeholder=None, **kwargs)
 ```
 
 An `input` with a magnifying glass icon.
@@ -631,7 +636,7 @@ A form row: title and description on the left, control on the right (like a sett
 dialog_layer(base, dialog=None, *, on_dismiss=None, theme=None)
 ```
 
-Shows a dialog centered over `base` with a dimmed backdrop. With `dialog=None` it returns `base` unchanged, so it can always wrap the view. See [Dialogs](/pyzed/guides/i18n/#dialogs).
+Shows a dialog centered over `base` with a dimmed backdrop. With `dialog=None` only `base` shows, so it can always wrap the view. See [Dialogs](/pyzed/guides/i18n/#dialogs).
 
 | Parameter | Description |
 | --- | --- |
@@ -777,7 +782,7 @@ select(
     selected=None,
     on_select=None,
     *,
-    placeholder='Select…',
+    placeholder=None,
     width=None,
     size='md',
     disabled=False,
@@ -861,6 +866,7 @@ number_field(
     drag_step=None,
     placeholder=None,
     start=None,
+    size='md',
     theme=None,
 )
 ```
@@ -888,6 +894,7 @@ A numeric field with −/+ buttons that you can also drag, like Figma's. `on_cha
 | `drag_step` | How much each pixel dragged adds (by default `step`, up to 1; steps under 1 take three pixels each). |
 | `placeholder` | Shown instead of the number while `value` is `None` (a number not set, `"Auto"`). |
 | `start` | The number a drag or a button starts from while `value` is `None`. |
+| `size` | Size. |
 | `theme` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
 ### `split_button`
@@ -933,6 +940,8 @@ toggle_group(
     *,
     disabled=False,
     multiple=False,
+    size='md',
+    id=None,
     theme=None,
 )
 ```
@@ -946,6 +955,8 @@ An icon-only segmented control.
 | `on_select` | Callable that receives the chosen item. |
 | `disabled` | `True`, or the values to disable. |
 | `multiple` | Each button toggles its value on or off. |
+| `size` | Size. |
+| `id` | Stable identifier used to focus or scroll it with a `Command`. |
 | `theme` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
 ### `chip`
@@ -1793,7 +1804,7 @@ table(
 )
 ```
 
-A data table with a fixed header, optional sorting and row selection. Sorting happens here when `sort_by` names a column: clicking a header calls `on_sort(title)` and you update `sort_by`/`descending` in your state. Rows are virtualized: only the ones in view are built, so hundreds of thousands of rows scroll smoothly.
+A data table with a fixed header, optional sorting and row selection. Sorting happens here when `sort_by` names a column: clicking a header calls `on_sort(title)` and you update `sort_by`/`descending` in your state. Rows are virtualized: only the ones in view are built, so hundreds of thousands of rows scroll smoothly. Tab reaches the headers and the rows; ↑ and ↓ move among the rows and Enter presses one.
 
 | Parameter | Description |
 | --- | --- |
@@ -1863,7 +1874,17 @@ A tiny line chart for trends.
 ### `bar_chart`
 
 ```python
-bar_chart(values, *, labels=None, width=320, height=160, tint='accent', theme=None)
+bar_chart(
+    values,
+    *,
+    labels=None,
+    width=320,
+    height=160,
+    tint='accent',
+    colors=None,
+    show_values=False,
+    theme=None,
+)
 ```
 
 A vertical bar chart with optional labels.
@@ -1875,6 +1896,8 @@ A vertical bar chart with optional labels.
 | `width` | Width: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
 | `height` | Height: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
 | `tint` | Semantic color: `"accent"`, `"error"`, `"warning"`, `"success"`, `"info"` or a token. |
+| `colors` | One color (or theme token) per bar; `None` uses `tint`. |
+| `show_values` | Writes each value over its bar; a function writes it its way (`lambda v: f"{v}%"`). |
 | `theme` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
 ### `donut`
@@ -1928,7 +1951,7 @@ A round counter (notifications, problems…). Shows `99+` above `max`.
 ### `facepile`
 
 ```python
-facepile(people, *, size=22, overlap=6, max_shown=5, theme=None)
+facepile(people, *, size=22, overlap=4, max_shown=5, theme=None)
 ```
 
 Overlapping collaborator avatars, as in the title bar of a collaborative editor. Those beyond `max_shown` are grouped into `+N`.
@@ -2351,6 +2374,7 @@ tree(
     on_select=None,
     on_open=None,
     on_context=None,
+    on_focus=None,
     focused=None,
     indent=14,
     item_height=24,
@@ -2358,7 +2382,7 @@ tree(
 )
 ```
 
-A collapsible file tree, like a code editor's project panel.
+A collapsible file tree, like a code editor's project panel. Only the rows in view are built. A click or Tab gives it the keyboard: the arrows move, open and close, Enter opens and typing jumps to a name.
 
 | Parameter | Description |
 | --- | --- |
@@ -2369,6 +2393,7 @@ A collapsible file tree, like a code editor's project panel.
 | `on_select` | Called with the id of the clicked file. |
 | `on_open` | Called with the id of a file that is double-clicked. |
 | `on_context` | Called with the id of a row that is right-clicked (show a `ui.menu` there). |
+| `on_focus` | Called with the id of the row the keyboard moves to; keep it and pass it back as `focused`. Without it the tree remembers the row by itself. |
 | `focused` | Outlines the row the keyboard is on. |
 | `indent` | Left indentation, in pixels. |
 | `item_height` | Height of each row. |
@@ -2401,7 +2426,7 @@ An entry of `ui.menu`.
 menu(items, *, width=240, max_height=None, theme=None)
 ```
 
-A floating context menu. Use `ui.SEPARATOR` between groups; a plain string is a header.
+A floating context menu. Use `ui.SEPARATOR` between groups; a plain string is a header. The arrows, Home, End and the first letters move among the items, and Enter runs one.
 
 | Parameter | Description |
 | --- | --- |
@@ -2427,6 +2452,7 @@ virtual_list(
     height='fill',
     padding=None,
     overscan=4,
+    reveal=None,
     id=None,
     on_scroll=None,
     theme=None,
@@ -2445,6 +2471,7 @@ A scrolling list that only builds the rows in view, for thousands or millions of
 | `height` | Height: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
 | `padding` | Inner padding: `8`, `(vertical, horizontal)` or `(top, right, bottom, left)`. |
 | `overscan` | Extra rows built above and below the visible ones. |
+| `reveal` | Index of a row to keep in view (the selected one). |
 | `id` | Stable identifier used to focus or scroll it with a `Command`. |
 | `on_scroll` | Callable that receives the scroll viewport, as in `pz.scrollable`. |
 | `theme` | Theme to use instead of the current one (`pyzed.theme.current()`). |
@@ -2524,7 +2551,7 @@ tab_bar(
 )
 ```
 
-A row of tabs with optional controls at the start and end (navigation, split, +). The close button appears on the active tab and on hover. Tabs can be dragged to reorder them or out of the window: see [Draggable tabs](/pyzed/guides/windows/#draggable-tabs-and-detachable-windows).
+A row of tabs with optional controls at the start and end (navigation, split, +). The close button appears on the active tab and on hover. Tabs can be dragged to reorder them or out of the window: see [Draggable tabs](/pyzed/guides/windows/#draggable-tabs-and-detachable-windows). When they don't fit, the wheel scrolls them and the active one stays in view.
 
 | Parameter | Description |
 | --- | --- |
@@ -2926,10 +2953,11 @@ layer(
     align_x='center',
     align_y='start',
     offset=72,
+    modal=None,
 )
 ```
 
-Stacks `overlay` on top of `base`. Clicking outside sends `on_dismiss`. With `overlay=None` it returns `base` unchanged.
+Stacks `overlay` on top of `base`. Clicking outside sends `on_dismiss`. With `overlay=None` only `base` shows; wrap the view always, so `base` keeps its scroll and what is being typed when something opens.
 
 | Parameter | Description |
 | --- | --- |
@@ -2940,6 +2968,7 @@ Stacks `overlay` on top of `base`. Clicking outside sends `on_dismiss`. With `ov
 | `align_x` | Horizontal alignment: `"start"`/`"left"`, `"center"`, `"end"`/`"right"`. |
 | `align_y` | Vertical alignment: `"start"`/`"top"`, `"center"`, `"end"`/`"bottom"`. |
 | `offset` | Distance from the top when `align_y` is `"start"`. |
+| `modal` | Whether the focus stays in the overlay and `base` can't be used meanwhile (by default, when there is `on_dismiss` or `backdrop`). |
 
 ### `modal`
 
@@ -2999,7 +3028,8 @@ command_palette(
     *,
     selected=0,
     on_submit=None,
-    placeholder='Execute a command…',
+    on_move=None,
+    placeholder=None,
     input_id='command-palette',
     theme=None,
     **kwargs,
@@ -3015,6 +3045,7 @@ A command palette: fuzzy-filters `commands` by `query` and shows their shortcuts
 | `commands` | List of `PaletteItem`. |
 | `selected` | Highlighted index (for arrow-key navigation). |
 | `on_submit` | Message or callable sent when Enter is pressed. |
+| `on_move` | Called with `(x, y)` when the mouse moves. |
 | `placeholder` | Hint text shown when empty. |
 | `input_id` | Field id (for `Command.focus`). |
 | `theme` | Theme to use instead of the current one (`pyzed.theme.current()`). |
@@ -3029,12 +3060,13 @@ picker(
     items,
     *,
     selected=0,
-    placeholder='Search…',
+    placeholder=None,
     input_id='picker',
     on_submit=None,
+    on_move=None,
     width=560,
     max_height=340,
-    empty_text='No matches',
+    empty_text=None,
     theme=None,
 )
 ```
@@ -3050,6 +3082,7 @@ A searchable list on a floating surface. The basis of the palette and the file f
 | `placeholder` | Hint text shown when empty. |
 | `input_id` | Field id. |
 | `on_submit` | Message or callable sent when Enter is pressed. |
+| `on_move` | Called with the index the arrow keys (and Page Up/Down) move to while the field has the focus; keep it in `selected`. |
 | `width` | Width: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
 | `max_height` | Maximum height in pixels. |
 | `empty_text` | Text shown when there are no results. |
@@ -3412,6 +3445,38 @@ ColorPicker.pick_alpha(event)
 
 Sets the alpha from a press or drag on the alpha bar.
 
+#### `ColorPicker.key_sv`
+
+```python
+ColorPicker.key_sv(combo)
+```
+
+Moves the saturation/value marker with the arrow keys.
+
+#### `ColorPicker.key_hue`
+
+```python
+ColorPicker.key_hue(combo)
+```
+
+Moves the hue marker a degree with the arrow keys.
+
+#### `ColorPicker.key_alpha`
+
+```python
+ColorPicker.key_alpha(combo)
+```
+
+Moves the alpha marker with the arrow keys.
+
+#### `ColorPicker.end_hex`
+
+```python
+ColorPicker.end_hex()
+```
+
+Enter in the hex field: shows the color as it was understood.
+
 #### `ColorPicker.type_hex`
 
 ```python
@@ -3460,6 +3525,14 @@ ColorPicker.move_stop(index, event)
 
 Moves a gradient stop to where the bar is pressed or by a drag's `dx`.
 
+#### `ColorPicker.key_stop`
+
+```python
+ColorPicker.key_stop(index, combo)
+```
+
+A key on a gradient stop: the arrows move it, Enter chooses it and Delete removes it.
+
 #### `ColorPicker.add_stop`
 
 ```python
@@ -3500,6 +3573,14 @@ ColorPicker.move_mask_stop(index, event)
 
 Moves a mask stop to where the bar is pressed or by a drag's `dx`, keeping stops sorted.
 
+#### `ColorPicker.key_mask_stop`
+
+```python
+ColorPicker.key_mask_stop(index, combo)
+```
+
+A key on a mask stop: the arrows move it, Enter chooses it and Delete removes it.
+
 #### `ColorPicker.add_mask_stop`
 
 ```python
@@ -3527,7 +3608,7 @@ Removes the selected mask stop (a mask keeps at least two).
 #### `ColorPicker.marker`
 
 ```python
-ColorPicker.marker(x, y, color, *, size=14, selected=True, **events)
+ColorPicker.marker(x, y, color, *, size=14, selected=True, on_key=None, **events)
 ```
 
 A round handle of `color` centered on `(x, y)`.
@@ -3535,10 +3616,19 @@ A round handle of `color` centered on `(x, y)`.
 #### `ColorPicker.area`
 
 ```python
-ColorPicker.area(layers, height, markers, on_pick, *, width=248)
+ColorPicker.area(
+    layers,
+    height,
+    markers,
+    on_pick,
+    *,
+    width=248,
+    on_key=None,
+    keys=('left', 'right', 'shift-left', 'shift-right', 'home', 'end'),
+)
 ```
 
-A rounded strip of stacked layers that reports where it is pressed and dragged.
+A rounded strip of stacked layers that reports where it is pressed and dragged, and with `on_key` takes the keyboard.
 
 #### `ColorPicker.sv_area`
 
@@ -3567,7 +3657,17 @@ The alpha bar (over a checkerboard) with a marker on the current alpha.
 #### `ColorPicker.stops_bar`
 
 ```python
-ColorPicker.stops_bar(points, preview, selected, on_select, on_move, on_add, *, colors=True)
+ColorPicker.stops_bar(
+    points,
+    preview,
+    selected,
+    on_select,
+    on_move,
+    on_add,
+    *,
+    colors=True,
+    on_key=None,
+)
 ```
 
 A bar previewing `preview` with a draggable handle per `(offset, value)` point.
@@ -3589,7 +3689,7 @@ A small square showing a color, gradient or paint over a checkerboard.
 ### `checkerboard`
 
 ```python
-checkerboard(width, height, size=6)
+checkerboard(width, height, size=6, *, radius=0)
 ```
 
 A light/dark checkerboard to draw under translucent colors.
@@ -3599,6 +3699,7 @@ A light/dark checkerboard to draw under translucent colors.
 | `width` | Width. |
 | `height` | Height. |
 | `size` | Cell size. |
+| `radius` | Corner radius: a number or `(top_left, top_right, bottom_right, bottom_left)`. |
 
 ## Dates and times
 
@@ -4319,6 +4420,14 @@ IconPicker.matches()
 
 The icons shown: those of the chosen category that match the search, best first.
 
+#### `IconPicker.move`
+
+```python
+IconPicker.move(name)
+```
+
+Moves the keyboard's place in the grid to `name`.
+
 #### `IconPicker.pick`
 
 ```python
@@ -4372,6 +4481,8 @@ icon_grid(
     columns=8,
     cell=34,
     height=288,
+    cursor=None,
+    on_move=None,
     id=None,
     theme=None,
 )
@@ -4387,6 +4498,8 @@ The bare grid of icons, virtualized: only the rows in view are built, so thousan
 | `columns` | Icons per row. |
 | `cell` | Side of each cell in pixels. |
 | `height` | Height of the grid. |
+| `cursor` | The icon the keyboard is on, outlined. |
+| `on_move` | Called with the icon the arrows move to; it lets the grid take the keyboard. |
 | `id` | Id of the scrollable, for `Command.scroll_to`. |
 | `theme` | Theme. |
 

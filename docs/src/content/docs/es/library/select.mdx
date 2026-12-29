@@ -246,7 +246,7 @@ select(
     selected=None,
     on_select=None,
     *,
-    placeholder='Select…',
+    placeholder=None,
     width=None,
     size='md',
     disabled=False,
@@ -264,7 +264,7 @@ Un desplegable con el estilo del tema. Las opciones se muestran con `str()`, as�
 | --- | --- | --- |
 | `options` | *obligatorio* | Lista de opciones. |
 | `selected` | `None` | Opción actual. |
-| `placeholder` | `"Select…"` | Texto de ayuda cuando está vacío. |
+| `placeholder` | `None` | Texto de ayuda cuando está vacío. |
 | `width` | `None` | Ancho: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
 | `size` | `"md"` | `"sm"`, `"md"` o `"lg"`. |
 | `disabled` | `False` | Lo atenúa. |

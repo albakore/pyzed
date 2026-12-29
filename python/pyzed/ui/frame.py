@@ -14,13 +14,13 @@ import os
 import sys
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterator, List, Optional, Sequence, Union
+from typing import Any, Iterator, List, Optional, Sequence, Union
 
 from .. import _core
+from .. import bidi as _bidi
 from ..icons import icon as _icon
 from ..theme import Theme, alpha
-from .base import _theme
-from .display import popover
+from .base import _theme, hover_on
 from .lists import MenuItem, menu as _menu
 
 #: The control styles a frame can draw.
@@ -131,13 +131,12 @@ def _current() -> Optional[_Drawing]:
 
 
 class _MenuState:
-    """Which menu of a frame is open, where, and whether the menu button shows every menu's name."""
+    """Which menu of a frame is open, and whether the menu button shows every menu's name."""
 
-    __slots__ = ("open", "x", "expanded")
+    __slots__ = ("open", "expanded")
 
     def __init__(self) -> None:
         self.open: Optional[int] = None
-        self.x = 0.0
         self.expanded = False
 
 
@@ -175,7 +174,8 @@ def _press(content: Any, on_press: Any, width: float, height: float, *, color: s
            hover_color: Optional[str] = None, bg: Optional[str] = None, radius: float = 0) -> Any:
     return _core.button(_core.container(content, width="fill", height="fill", center=True), on_press,
                         width=width, height=height, padding=0, bg=bg or "transparent", color=color,
-                        hover_bg=hover_bg, hover_color=hover_color or color, pressed_bg=hover_bg, radius=radius)
+                        hover_bg=hover_bg, hover_color=hover_color or color, pressed_bg=hover_bg, radius=radius,
+                        focusable=False)  # like the system's: the keyboard has shortcuts of its own for them
 
 
 def _macos(on: dict, focused: bool, t: Theme) -> Any:
@@ -193,7 +193,8 @@ def _macos(on: dict, focused: bool, t: Theme) -> Any:
         callback = on.get(name)
         if callback is None:
             return face
-        return _core.button(face, callback, padding=0, width=12, height=12, bg="transparent", radius=6)
+        return _core.button(face, callback, padding=0, width=12, height=12, bg="transparent", radius=6,
+                            focusable=False)
 
     plain = _core.row([dot(n, f, r, None) for n, f, r, _g in colors], spacing=8, align="center")
     if not on:
@@ -307,36 +308,48 @@ def window_controls(
 
 
 def _menu_bar(menus: Sequence[Menu], state: _MenuState, button: bool, height: float, t: Theme) -> List[Any]:
-    def opener(index: int) -> Callable[[Any], None]:
-        def open_menu(event: Any) -> None:
-            if state.open == index:
-                state.open, state.expanded = None, False
-            else:
-                state.open, state.expanded = index, True
-                state.x = event.window_x - event.x
-        return open_menu
+    """The names of the menus (or the button that hides them), each with its menu below while it is open."""
+    def show(index: Optional[int]) -> None:
+        state.open, state.expanded = index, index is not None
 
-    def hover(index: int) -> Callable[[Any], None]:
-        def switch(event: Any) -> None:
-            if state.open is not None and state.open != index:  # an open menu follows the pointer
-                state.open, state.x = index, event.window_x - event.x
-        return switch
+    def toggle(index: int) -> None:
+        show(None if state.open == index else index)
 
-    def face(content: Any, selected: bool, **size: Any) -> Any:
-        def box(bg: Optional[str]) -> Any:
-            return _core.container(content, height=24, radius=t.radius, bg=bg, **size)
-        if selected:
-            return box(alpha(t.text, 0.1))
-        return _core.hover(box(None), box(alpha(t.text, 0.08)))
+    def follow(index: int) -> None:
+        if state.open is not None and state.open != index:  # an open menu follows the pointer
+            show(index)
+
+    def chosen(callback: Any) -> Any:
+        def run() -> Any:
+            show(None)
+            return callback() if callback is not None else None
+        return run
+
+    def face(content: Any, index: int, selected: bool, **size: Any) -> Any:
+        wash = alpha(t.text, 0.1)
+        return _core.button(_core.container(content, height="fill", align_y="center"), lambda: toggle(index),
+                            height=24, bg=wash if selected else "transparent", color=t.text,
+                            hover_bg=wash if selected else hover_on(t, "title_bar"), radius=t.radius_sm,
+                            focus_color=t.border_focused if state.open is None else "transparent", **size)
 
     if button and not state.expanded:
-        mark = _icon("menu", size=15, color=t.icon_muted)
-        return [face(mark, False, width=28, center=True).on(click=opener(0), cursor="pointer")]
+        return [face(_icon("menu", size=15, color=t.icon_muted), 0, False, padding=(0, 6))]
     out = []
+    last = len(menus) - 1
     for index, m in enumerate(menus):
-        name = _core.text(m.label, size=13, color=t.text, wrap=False)
-        out.append(face(name, state.open == index, padding=(0, 8), align_y="center")
-                   .on(click=opener(index), mouse_enter=hover(index), cursor="pointer"))
+        name = face(_core.text(m.label, size=13, wrap=False), index, state.open == index, padding=(0, 8))
+        content = None
+        if state.open == index:
+            items = [dataclasses.replace(i, on_press=chosen(i.on_press) if i.on_press is not None else None)
+                     if isinstance(i, MenuItem) else i for i in m.items]
+            content = _menu(items, theme=t)
+        before = index - 1 if index else last
+        after = index + 1 if index < last else 0
+        if _bidi.is_rtl():
+            before, after = after, before
+        out.append(_core.popup(name, content, on_dismiss=lambda: show(None), gap=(height - 24) / 2, modal=True,
+                               keys={"left": lambda i=before: show(i), "right": lambda i=after: show(i)})
+                   .on(mouse_enter=lambda i=index: follow(i)))
     return out
 
 
@@ -467,7 +480,9 @@ def window_frame(
     menus = list(menus or [])
     if state.open is not None and state.open >= len(menus):
         state.open, state.expanded = None, False
-    bar_start = [*(_menu_bar(menus, state, menu_button, height, t) if menus else []), *start]
+    # One stop of the Tab key: the arrows go from one name to the next.
+    bar_start = [_core.focus_group(_core.row(_menu_bar(menus, state, menu_button, height, t), spacing=2, align="center"),
+                                   axis="horizontal", current=state.open) if menus else None, *start]
     bar = window_title_bar(
         title, style=style, start=bar_start, center=center, end=end,
         on_drag=lambda: _core.Command.drag_window(window),
@@ -477,22 +492,10 @@ def window_frame(
         on_menu=lambda: _core.Command.show_window_menu(window),
         maximized=maximized, focused=focused, height=height, bg=bg, theme=t,
     )
-    body: Any = _core.column([bar, content], width="fill", height="fill")
+    # A layer of its own: a dialog that opens over the content doesn't make it start over (see src/layer.rs).
+    body: Any = _core.column([bar, _core.layer(content, None)], width="fill", height="fill")
     if style != "overlay" and not maximized:
         body = _core.container(body, width="fill", height="fill", border_color=t.border, border_width=1)
-    if state.open is not None:
-        def close_menu() -> None:
-            state.open, state.expanded = None, False
-
-        def chosen(callback: Any) -> Any:
-            def run() -> Any:
-                close_menu()
-                return callback() if callback is not None else None
-            return run
-
-        items = [dataclasses.replace(i, on_press=chosen(i.on_press) if i.on_press is not None else None)
-                 if isinstance(i, MenuItem) else i for i in menus[state.open].items]
-        body = popover(body, _menu(items, theme=t), x=state.x, y=height, on_dismiss=close_menu)
     if resize_edges:
         body = _core.window_edges(body, border=resize_border, enabled=not maximized and style != "overlay")
     return body

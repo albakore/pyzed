@@ -191,12 +191,21 @@ mcp_client.set_secrets("github", {"GITHUB_TOKEN": "github_pat_…"})   # in the 
 The agent's file tools refuse to list, read, search or write files that usually hold credentials, so a prompt
 injection hidden in a web page or a file can't make it send them to the model:
 
-`.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ecdsa*`, `id_ed25519*`, `.netrc`, `.pypirc`,
-`.npmrc` and `.git-credentials`.
+`.env`, `.env.*`, `.envrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `*.ppk`, `*.kdbx`, `id_rsa*`,
+`id_dsa*`, `id_ecdsa*`, `id_ed25519*`, `.netrc`, `_netrc`, `.pypirc`, `.npmrc`, `.pgpass`, `.htpasswd`,
+`.git-credentials`, `credentials.json`, `client_secret*.json`, `service_account*.json` and `service-account*.json`.
+
+Upper and lower case count the same. The `.git` folder is out of reach too (its config may hold a token, and git
+runs the programs and hooks written there), and so is a link that leads out of the folder.
 
 They are not offered in the <kbd>@</kbd> menu either, and external agents get the same rule when they ask Pyzed for
 files. The list is `pyzed.agents.tools.SECRET_FILES`; pass your own to `file_tools(folder, hidden=...)` in your app.
 Keys are also never written to threads or settings, and the field only shows a masked preview.
+
+## Where a key is sent
+
+A key only travels to the address you set for its provider. If that server redirects to another site, Pyzed drops
+the key and any other header that could identify you, and addresses that are not `http://` or `https://` are refused.
 
 ## Good practices
 

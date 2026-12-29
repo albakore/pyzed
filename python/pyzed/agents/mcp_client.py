@@ -27,6 +27,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
+from .. import _http
 from . import secrets as _secrets
 from .agent import Image, Tool
 from .providers import MCPServerConfig
@@ -234,7 +235,7 @@ class HttpTransport:
             headers["Mcp-Session-Id"] = self.session
         request = urllib.request.Request(self.url, data=json.dumps(message).encode(), headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with _http.urlopen(request, timeout=timeout) as response:
                 self.session = response.headers.get("Mcp-Session-Id") or self.session
                 if "id" not in message:
                     return None

@@ -93,8 +93,13 @@ mix(self.resolved_theme().editor, "#ffffff", 0.05)  # un 5 % más claro
 ```python
 pz.text("Hola", size=16, weight="semibold", color="#dce0e5")
 pz.text("código", font="mono")
-pz.text("una línea muy larga…", wrap=False)
+pz.text("una línea muy larga", wrap=False)            # una línea, aunque se salga
+pz.text("un nombre de archivo largo", ellipsis=True)  # una línea que termina en "…" donde no cabe
 ```
+
+Un texto con `ellipsis=True` cede el sitio al resto de su fila: en
+`pz.row([pz.text(nombre, ellipsis=True), boton])` el botón conserva siempre su tamaño y el nombre ocupa lo
+que queda. Los componentes lo hacen solos en botones, menús, pestañas, listas, tablas, chips y títulos.
 
 Fuentes incluidas: IBM Plex Sans (`"sans"`, por defecto), IBM Plex Mono (`"mono"`) y Lucide
 (`"icons"`). Ver [iconos y fuentes](/pyzed/es/theming/icons-fonts/).

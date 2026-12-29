@@ -413,6 +413,7 @@ text_input(
     selection_color=None,
     icon_color=None,
     align_x=None,
+    draft=False,
 )
 ```
 
@@ -441,6 +442,7 @@ Un campo de texto controlado: muestra `value` y te avisa de los cambios con `on_
 | `selection_color` | `None` | Color de la selección. |
 | `icon_color` | `None` | Color del icono. |
 | `align_x` | `None` | Alineación horizontal: `"start"`/`"left"`, `"center"`, `"end"`/`"right"`. |
+| `draft` | `False` | Conserva lo escrito tal cual mientras cambia el valor que representa (un número, una fecha): «2.» no se convierte en «2». El texto vuelve a `value` con Enter, al salir del campo o cuando `value` cambia por su cuenta. |
 
 Eventos: `on_input`, `on_submit` ([eventos](#eventos)).
 

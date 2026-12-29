@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from ..services import Handler, deliver
-from ._base import Connection, bytes_of, text_of
+from ._base import MAX_SIZE, Connection, bytes_of, text_of
 
 __all__ = ["MqttClient", "MqttError", "MqttMessage", "topic_matches"]
 
@@ -122,7 +122,8 @@ class MqttClient(Connection):
     ``qos`` 0 sends once, 1 at least once (resent until the broker acknowledges it) and 2
     exactly once. A message of QoS 1 or 2 published while disconnected waits for the
     connection. ``will_topic``/``will_message`` is what the broker publishes if the app
-    disappears without disconnecting.
+    disappears without disconnecting. A message longer than ``max_size`` bytes (64 MB; 0: no
+    limit) ends the connection, so a broker cannot fill the memory.
 
     Events:
         ``on_connected()``: The broker accepted the connection.
@@ -140,7 +141,7 @@ class MqttClient(Connection):
                  password: str = "", tls: bool = False, ca_file: str = "", insecure: bool = False,
                  keepalive: float = 60, clean_session: bool = True, subscribe: Union[str, Sequence[Any], None] = None,
                  will_topic: str = "", will_message: Union[str, bytes] = "", will_qos: int = 0,
-                 will_retain: bool = False, timeout: float = 10, reconnect: float = 2000,
+                 will_retain: bool = False, timeout: float = 10, max_size: int = MAX_SIZE, reconnect: float = 2000,
                  on_connected: Optional[Handler] = None, on_disconnected: Optional[Handler] = None,
                  on_failed: Optional[Handler] = None, on_message: Optional[Handler] = None,
                  on_published: Optional[Handler] = None, on_subscribed: Optional[Handler] = None) -> None:
@@ -164,6 +165,7 @@ class MqttClient(Connection):
         self.will_qos = will_qos
         self.will_retain = will_retain
         self.timeout = timeout
+        self.max_size = max_size
         #: The last message received on each topic.
         self.last: Dict[str, MqttMessage] = {}
         self._sock: Optional[socket.socket] = None
@@ -252,7 +254,7 @@ class MqttClient(Connection):
             self._last_sent = time.monotonic()
 
     def _recv(self, size: int) -> bytes:
-        sock, out = self._sock, b""
+        sock, out = self._sock, bytearray()
         while len(out) < size:
             if sock is None or self._stop.is_set():
                 raise MqttError("closed")
@@ -265,7 +267,7 @@ class MqttClient(Connection):
             if not chunk:
                 raise MqttError("the broker closed the connection")
             out += chunk
-        return out
+        return bytes(out)
 
     def _read_packet(self) -> Tuple[int, int, bytes]:
         first = self._recv(1)[0]
@@ -278,6 +280,8 @@ class MqttClient(Connection):
                 break
             if shift > 21:
                 raise MqttError("a malformed packet")
+        if self.max_size and length > int(self.max_size):
+            raise MqttError(f"the broker sent a message of more than {int(self.max_size)} bytes (max_size)")
         return first >> 4, first & 15, self._recv(length) if length else b""
 
     def _serve(self) -> None:

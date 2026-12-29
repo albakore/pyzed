@@ -131,7 +131,7 @@ Los tooltips solo aparecen al pasar el ratón, así que la vista previa muestra 
 ### `ui.tooltip`
 
 ```python
-tooltip(content, text, *, keys=None, position='bottom', theme=None)
+tooltip(content, text, *, keys=None, position='bottom', delay=0.4, theme=None)
 ```
 
 Envuelve `content` con un tooltip con el estilo del tema, opcionalmente con su atajo.
@@ -142,6 +142,7 @@ Envuelve `content` con un tooltip con el estilo del tema, opcionalmente con su a
 | `text` | *obligatorio* | Texto del tooltip. |
 | `keys` | `None` | Atajo que se muestra al final, escrito como texto: `"ctrl-s"`, `"cmd-k cmd-s"`. |
 | `position` | `"bottom"` | `"top"`, `"bottom"`, `"left"`, `"right"` o `"cursor"`. |
+| `delay` | `0.4` | Segundos antes de mostrarse. |
 | `theme` | `None` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
 
 [Referencia completa →](/pyzed/es/reference/ui/#tooltip)
@@ -161,6 +162,7 @@ tooltip(
     border_width=0.0,
     radius=None,
     shadow=None,
+    delay=0.4,
 )
 ```
 
@@ -178,6 +180,7 @@ Muestra `tip` junto a `content` al pasar el ratón. `ui.tooltip` añade el estil
 | `border_width` | `0.0` | Grosor del borde en píxeles. |
 | `radius` | `None` | Radio de las esquinas: un número o `(sup_izq, sup_der, inf_der, inf_izq)`. |
 | `shadow` | `None` | Sombra: `(color, (dx, dy), desenfoque)`. |
+| `delay` | `0.4` | Segundos que el puntero debe estar quieto antes de mostrarse; con uno abierto, los siguientes salen al momento. |
 
 [Referencia completa →](/pyzed/es/reference/widgets/#tooltip)
 

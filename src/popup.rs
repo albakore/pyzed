@@ -5,6 +5,10 @@
 //! a pick list's menu) placed beside the base: below it by default, flipped to the other side
 //! when it does not fit, and kept inside the window. A press outside it or Escape calls
 //! `on_dismiss`; presses on the base are left to the base, so it can toggle the popup.
+//!
+//! With `at` it opens at a point of the base instead (`ui.popover`: a context menu, a menu bar),
+//! and a `modal` one keeps the first press outside for itself and has the keyboard while it is
+//! open, like a dialog (see `layer.rs`).
 
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::renderer;
@@ -13,6 +17,7 @@ use iced::advanced::{Clipboard, Shell, mouse, overlay};
 use iced::{Element, Event, Length, Point, Rectangle, Size, Vector, keyboard, touch};
 
 use crate::app::Message;
+use crate::focus::{self, Note};
 
 type Theme = iced::Theme;
 type Renderer = iced::Renderer;
@@ -42,6 +47,31 @@ pub struct Popup<'a> {
     side: Side,
     align: Align,
     gap: f32,
+    at: Option<Point>,
+    modal: bool,
+    keys: Vec<(String, Message)>,
+}
+
+/// The least space between a pop-up and the edges of the window.
+const MARGIN: f32 = 4.0;
+
+#[derive(Debug, Default)]
+struct State {
+    /// The content opened and took the focus.
+    entered: bool,
+    /// The base gave the focus up, and which of its fields had it.
+    left: bool,
+    focused: Option<usize>,
+}
+
+/// Where a pop-up goes.
+#[derive(Clone, Copy)]
+pub struct Place {
+    pub side: Side,
+    pub align: Align,
+    pub gap: f32,
+    /// A point of the base, from its start (`Align::Start`) or its end and its top, to open at.
+    pub at: Option<Point>,
 }
 
 impl<'a> Popup<'a> {
@@ -49,10 +79,16 @@ impl<'a> Popup<'a> {
         base: impl Into<Element<'a, Message, Theme, Renderer>>,
         content: Option<Element<'a, Message, Theme, Renderer>>,
         on_dismiss: Option<Message>,
-        side: Side,
-        align: Align,
-        gap: f32,
+        place: Place,
+        modal: bool,
+        keys: Vec<(String, Message)>,
     ) -> Self {
+        let Place {
+            side,
+            align,
+            gap,
+            at,
+        } = place;
         let open = content.is_some();
         Self {
             base: base.into(),
@@ -62,11 +98,22 @@ impl<'a> Popup<'a> {
             side,
             align,
             gap,
+            at,
+            modal,
+            keys,
         }
     }
 }
 
 impl Widget<Message, Theme, Renderer> for Popup<'_> {
+    fn tag(&self) -> widget::tree::Tag {
+        widget::tree::Tag::of::<State>()
+    }
+
+    fn state(&self) -> widget::tree::State {
+        widget::tree::State::new(State::default())
+    }
+
     fn children(&self) -> Vec<Tree> {
         vec![Tree::new(&self.base), Tree::new(&self.content)]
     }
@@ -105,6 +152,21 @@ impl Widget<Message, Theme, Renderer> for Popup<'_> {
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
+        let state = tree.state.downcast_mut::<State>();
+        let open = self.open && self.modal;
+        if open && !state.left {
+            state.left = true;
+            state.focused = focus::leave(&mut self.base, &mut tree.children[0], layout, renderer);
+        } else if !open && state.left {
+            state.left = false;
+            if let Some(field) = state.focused.take() {
+                let tree = &mut tree.children[0];
+                focus::restore(field, &mut self.base, tree, layout, renderer);
+            }
+        }
+        if !self.open {
+            state.entered = false;
+        }
         self.base.as_widget_mut().update(
             &mut tree.children[0],
             event,
@@ -175,6 +237,7 @@ impl Widget<Message, Theme, Renderer> for Popup<'_> {
         viewport: &Rectangle,
         translation: Vector,
     ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+        let state = tree.state.downcast_mut::<State>();
         let mut children = tree.children.iter_mut();
         let base_tree = children.next().unwrap();
         let content_tree = children.next().unwrap();
@@ -188,9 +251,15 @@ impl Widget<Message, Theme, Renderer> for Popup<'_> {
                 tree: content_tree,
                 anchor: layout.bounds() + translation,
                 on_dismiss: self.on_dismiss.clone(),
-                side: self.side,
-                align: self.align,
-                gap: self.gap,
+                place: Place {
+                    side: self.side,
+                    align: self.align,
+                    gap: self.gap,
+                    at: self.at,
+                },
+                modal: self.modal,
+                keys: &self.keys,
+                state,
                 node: None,
             }))
         });
@@ -216,9 +285,10 @@ struct Overlay<'a, 'b> {
     /// The base's bounds, in window coordinates.
     anchor: Rectangle,
     on_dismiss: Option<Message>,
-    side: Side,
-    align: Align,
-    gap: f32,
+    place: Place,
+    modal: bool,
+    keys: &'b [(String, Message)],
+    state: &'b mut State,
     /// The content's layout where it was placed, for overlays opened inside it (a pick list).
     node: Option<layout::Node>,
 }
@@ -232,11 +302,29 @@ fn aligned(align: Align, start: f32, span: f32, size: f32) -> f32 {
     }
 }
 
-impl Overlay<'_, '_> {
-    /// The top-left corner of content of `size` in a window of `bounds`.
-    fn place(&self, size: Size, bounds: Size) -> Point {
-        let a = self.anchor;
+impl Place {
+    /// The top-left corner of content of `size` next to `anchor`, in a window of `bounds`.
+    pub fn of(&self, a: Rectangle, size: Size, bounds: Size) -> Point {
         let gap = self.gap;
+        if let Some(at) = self.at {
+            let x = match self.align {
+                Align::End => a.x + a.width - at.x - size.width,
+                _ => a.x + at.x,
+            };
+            // It moves back into the window whole, a little away from its edge.
+            let fit = |start: f32, length: f32, span: f32| {
+                let last = span - length - MARGIN;
+                if start > last {
+                    last.max(MARGIN.min(span - length)).max(0.0)
+                } else {
+                    start.max(0.0)
+                }
+            };
+            return Point::new(
+                fit(x, size.width, bounds.width),
+                fit(a.y + at.y, size.height, bounds.height),
+            );
+        }
         let below = a.y + a.height + gap;
         let above = a.y - gap - size.height;
         let after = a.x + a.width + gap;
@@ -270,7 +358,9 @@ impl Overlay<'_, '_> {
             y.min(bounds.height - size.height).max(0.0),
         )
     }
+}
 
+impl Overlay<'_, '_> {
     fn dismiss(&self, shell: &mut Shell<'_, Message>) {
         if let Some(message) = &self.on_dismiss {
             shell.publish(message.clone());
@@ -285,7 +375,7 @@ impl overlay::Overlay<Message, Theme, Renderer> for Overlay<'_, '_> {
             .content
             .as_widget_mut()
             .layout(self.tree, renderer, &limits);
-        let at = self.place(node.size(), bounds);
+        let at = self.place.of(self.anchor, node.size(), bounds);
         let node = node.move_to(at);
         self.node = Some(node.clone());
         node
@@ -316,9 +406,15 @@ impl overlay::Overlay<Message, Theme, Renderer> for Overlay<'_, '_> {
         renderer: &Renderer,
         operation: &mut dyn widget::Operation,
     ) {
+        if self.modal {
+            operation.custom(None, layout.bounds(), &mut Note::TrapStart);
+        }
         self.content
             .as_widget_mut()
             .operate(self.tree, layout, renderer, operation);
+        if self.modal {
+            operation.custom(None, layout.bounds(), &mut Note::TrapEnd);
+        }
     }
 
     fn update(
@@ -331,26 +427,68 @@ impl overlay::Overlay<Message, Theme, Renderer> for Overlay<'_, '_> {
         shell: &mut Shell<'_, Message>,
     ) {
         let bounds = layout.bounds();
+        if self.modal && !self.state.entered {
+            self.state.entered = true;
+            focus::enter(self.content, self.tree, layout, renderer);
+        }
+        let outside = !cursor.is_over(bounds);
         match event {
+            // The press that closes a menu does nothing else; a right click opens the next one.
+            Event::Mouse(mouse::Event::ButtonPressed(button)) if self.modal && outside => {
+                self.dismiss(shell);
+                if *button == mouse::Button::Left {
+                    shell.capture_event();
+                    return;
+                }
+            }
+            Event::Touch(touch::Event::FingerPressed { .. }) if self.modal && outside => {
+                self.dismiss(shell);
+                shell.capture_event();
+                return;
+            }
             Event::Mouse(mouse::Event::ButtonPressed(_))
             | Event::Touch(touch::Event::FingerPressed { .. })
-                if !cursor.is_over(bounds) && !cursor.is_over(self.anchor) =>
+                if outside && !cursor.is_over(self.anchor) =>
             {
                 self.dismiss(shell);
             }
-            Event::Keyboard(keyboard::Event::KeyPressed {
-                key: keyboard::Key::Named(keyboard::key::Named::Escape),
-                ..
-            }) => {
+            Event::Keyboard(keyboard::Event::KeyPressed { key, .. })
+                if *key == keyboard::Key::Named(keyboard::key::Named::Escape)
+                    && self.on_dismiss.is_some() =>
+            {
                 self.dismiss(shell);
+                crate::app::claim_key(key);
                 shell.capture_event();
                 return;
             }
             _ => {}
         }
+        if matches!(event, Event::Keyboard(keyboard::Event::KeyPressed { .. })) {
+            focus::note_menu(self.content, self.tree, layout, renderer);
+        }
         self.content.as_widget_mut().update(
             self.tree, event, layout, cursor, renderer, clipboard, shell, &bounds,
         );
+        // The keys nothing in it used (← and → go to the next menu of a menu bar).
+        if let Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) = event
+            && !self.keys.is_empty()
+            && !shell.is_event_captured()
+            && let Some(combo) = crate::app::key_combo(key, *modifiers)
+            && let Some((_, message)) = self.keys.iter().find(|(k, _)| *k == combo)
+        {
+            shell.publish(message.clone());
+            crate::app::claim_key(key);
+            shell.capture_event();
+        }
+        // Under the menu, not through it.
+        if !outside
+            && matches!(
+                event,
+                Event::Mouse(mouse::Event::ButtonPressed(_) | mouse::Event::WheelScrolled { .. })
+            )
+        {
+            shell.capture_event();
+        }
     }
 
     fn mouse_interaction(

@@ -1,11 +1,10 @@
 """Layers, modals, the command palette, pickers, fuzzy matching and toasts in ``pyzed.ui.overlays``."""
 
-from types import SimpleNamespace
-
 import pytest
 
 import pyzed as pz
 from pyzed import ui
+from pyzed.theme import mix
 from pyzed.ui import overlays as ov
 from ui_tree import install
 
@@ -23,7 +22,7 @@ def tree(monkeypatch):
 def test_fuzzy_match_positions_and_misses():
     assert ov.fuzzy_match("", "anything") == (0.0, [])
     assert ov.fuzzy_match("fF", "file finder")[1] == [0, 5]
-    assert ov.fuzzy_match("tgl", "toggle")[1] == [0, 2, 4]
+    assert ov.fuzzy_match("tgl", "toggle")[1] == [0, 3, 4]  # the closest together
     assert ov.fuzzy_match("z", "abc") is None
     assert ov.fuzzy_match("ba", "ab") is None  # order matters
     assert ov.fuzzy_match("open file", "open file")[1] == list(range(4)) + list(range(5, 9))  # spaces are ignored
@@ -65,30 +64,27 @@ def test_highlighted_splits_runs(tree):
     ]
 
 
-def test_layer_without_overlay_is_the_base(tree):
-    assert ov.layer("base") == "base"
+def test_layer_without_overlay_keeps_its_place(tree):
+    closed = ov.layer("base")  # the same widget as an open one: the base keeps its state
+    assert closed.kind == "layer" and closed.args == ("base", None)
 
 
-def test_layer_stacks_a_dismissable_backdrop(tree):
-    stack = ov.layer("base", "dialog", on_dismiss="close", backdrop="#00000080", offset=50)
-    assert stack.kind == "stack"
-    base, shade, top = stack.args[0]
-    assert base == "base"
-    assert shade.kind == "mouse_area" and shade.props["on_press"] == "close"
-    assert shade.args[0].props["bg"] == "#00000080"
-    assert top.args[0].kind == "opaque" and top.args[0].args[0] == "dialog"
-    assert top.props["padding"] == (50, 16, 16, 16) and top.props["align_y"] == "start"
+def test_layer_dims_and_dismisses(tree):
+    layer = ov.layer("base", "dialog", on_dismiss="close", backdrop="#00000080", offset=50)
+    assert layer.kind == "layer" and layer.args == ("base", "dialog")
+    assert layer.props["on_dismiss"] == "close" and layer.props["backdrop"] == "#00000080"
+    assert layer.props["padding"] == (50, 16, 16, 16) and layer.props["align_y"] == "start"
 
 
 def test_layer_without_dismiss_or_backdrop(tree):
-    _, shade, top = ov.layer("base", "dialog", align_y="center").args[0]
-    assert shade.kind == "container" and shade.props["bg"] == "transparent"
-    assert top.props["padding"] == 16
+    layer = ov.layer("base", "dialog", align_y="center")
+    assert layer.props["on_dismiss"] is None and layer.props["backdrop"] is None
+    assert layer.props["padding"] == 16
 
 
 def test_modal_header_and_footer(tree):
     dialog = ov.modal("body", title="Rename", on_close="close", footer=["cancel", "ok"], width=400, theme=DARK)
-    assert dialog.kind == "events" and dialog.props["key_down"](SimpleNamespace(key="escape")) == "close"
+    assert dialog.kind == "focusable" and dialog.props["on_escape"] == "close"
     dialog = dialog.args[0]
     assert dialog.props["width"] == 400 and dialog.props["bg"] == DARK.elevated
     assert dialog.props["radius"] == DARK.radius + 4
@@ -112,9 +108,10 @@ def test_picker_rows(tree):
     assert surface.props["width"] == 500 and surface.props["clip"] is True
     search = surface.find("text_input")
     assert search.args[0] == "o" and search.props["on_input"] == "query" and search.props["id"] == "picker"
-    rows = surface.find_all("button", lambda n: n.props.get("height") == 30)
+    rows = [row.find("button") for row in surface.rows()]
     assert [r.args[1] for r in rows] == [pressed, None]
-    assert rows[0].props["bg"] == "transparent" and rows[1].props["bg"] == DARK.ghost_selected
+    assert rows[0].props["bg"] == "transparent" and rows[1].props["bg"] == mix(DARK.elevated, DARK.text, 0.12)
+    assert surface.find("virtual_column").props["reveal"] == 1
     assert "workspace" in rows[0].texts() and "O" in rows[0].texts()  # the key binding's caps
     assert surface.find("container", lambda n: n.props.get("max_height") == 200)
 
@@ -127,9 +124,9 @@ def test_picker_shows_the_empty_text(tree):
 def test_command_palette_filters_commands(tree):
     commands = [ov.PaletteItem("editor: save"), ov.PaletteItem("zed: quit"), ov.PaletteItem("workspace: save all")]
     palette = ov.command_palette("save", "query", commands, theme=DARK)
-    rows = palette.find_all("button", lambda n: n.props.get("height") == 30)
+    rows = palette.rows()
     assert len(rows) == 2
-    assert "quit" not in " ".join(palette.texts())
+    assert not any("quit" in " ".join(row.texts()) for row in rows)
 
 
 def test_picker_shadow_follows_the_theme(tree):
@@ -159,13 +156,12 @@ def test_toast_message_actions_and_dismiss(tree):
 
 
 def test_toasts_stack_in_the_corner(tree):
-    assert ov.toasts("base", []) == "base"
-    stack = ov.toasts("base", ["a", "b"], spacing=4)
-    base, corner = stack.args[0]
-    assert base == "base"
+    assert ov.toasts("base", []).args == ("base", None)
+    corner = ov.toasts("base", ["a", "b"], spacing=4)
+    base, column = corner.args
+    assert base == "base" and corner.props["modal"] is False  # what is under them still works
     assert corner.props["align_x"] == corner.props["align_y"] == "end"
-    column = corner.args[0]
-    assert column.props["spacing"] == 4 and [n.args[0] for n in column.args[0]] == ["a", "b"]
+    assert column.props["spacing"] == 4 and column.args[0] == ["a", "b"]
 
 
 def test_overlays_are_exported_from_ui():

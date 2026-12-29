@@ -1,6 +1,6 @@
 ---
 title: Accessibility
-description: "Accessibility in Pyzed desktop apps: keyboard focus with Tab, the system's reduce motion setting and the state of screen reader support."
+description: "Accessibility in Pyzed desktop apps: every control with the keyboard, readable colors, the system's reduce motion setting and the state of screen reader support."
 sidebar:
   order: 18
 ---
@@ -13,11 +13,14 @@ comes next.
 
 <kbd>Tab</kbd> moves the keyboard focus to the next field of the window and
 <kbd>Shift</kbd>+<kbd>Tab</kbd> to the previous one, in the order they appear in `view()`.
-After the last field it goes back to the first. Fields are `text_input`s, `text_editor`s and
-`code_editor`s (and the components built on them, like `ui.input` or `ui.search`), dropdowns
-(`pz.pick_list` and `ui.select`) and the controls wrapped in `pz.focusable`: the library's
-`ui.switch`, `ui.checkbox`, `ui.slider`, `ui.segmented` and `ui.radio_group`. Each window cycles
-through its own fields only.
+After the last field it goes back to the first. Fields are text fields and editors (and the
+components built on them, like `ui.input`), dropdowns, **buttons** and every control of the
+library. Whatever cannot be used (a disabled button, a field without `on_input`) is skipped. Each
+window cycles through its own fields only, and so does an open dialog.
+
+Controls made of many parts (a menu, a tab bar, a calendar, a tree, the rows of a table) are **one
+stop**: <kbd>Tab</kbd> enters on the selected part, the arrows move inside, and the next
+<kbd>Tab</kbd> leaves.
 
 A `code_editor` with `tab_size` keeps <kbd>Tab</kbd> to indent, like a code editor. Editors without it
 pass the key on, so <kbd>Tab</kbd> leaves them.
@@ -34,6 +37,9 @@ class App(pz.App):
         if combo == "tab" and self.completion_open:
             return self.accept_completion()
 ```
+
+With `tab_focus = "fields"`, <kbd>Tab</kbd> only stops at the controls you type or choose in and
+skips the buttons, as macOS does by default. It suits tools with crowded toolbars.
 
 `Command.focus_next()` and `Command.focus_previous()` do the same from code, and
 `Command.focus(id)` jumps to a specific field (pass `id=` to the control).
@@ -52,6 +58,18 @@ alone draws none, like a browser's `:focus-visible`); a dropdown lights its bord
 | `ui.segmented`, `ui.radio_group` | The arrows pick the previous or next choice, skipping disabled ones; <kbd>Home</kbd>/<kbd>End</kbd> the first and last. |
 | `ui.slider` | The arrows move one `step`, with <kbd>Shift</kbd> (or <kbd>Page Up</kbd>/<kbd>Page Down</kbd>) ten; <kbd>Home</kbd>/<kbd>End</kbd> go to `min`/`max`. |
 | `ui.number_field` | <kbd>↑</kbd>/<kbd>↓</kbd> step it (ten with <kbd>Shift</kbd>), <kbd>Home</kbd>/<kbd>End</kbd> go to `min`/`max`. |
+| `pz.button`, `ui.button`, `ui.icon_button`, `ui.list_item`… | <kbd>Enter</kbd> or <kbd>Space</kbd> press it. |
+| `ui.range_slider`, `ui.rating`, `ui.toggle_group` | The arrows, as in a slider or a segmented control. Each end of a range is a stop. |
+| `ui.tag_input` | <kbd>Enter</kbd> or a comma add a tag; <kbd>Backspace</kbd> in the empty field removes the last one. |
+| `ui.menu`, menu bars | <kbd>↑</kbd>/<kbd>↓</kbd> move, letters jump to an item, <kbd>Enter</kbd> runs it, <kbd>Esc</kbd> closes. In a menu bar <kbd>←</kbd>/<kbd>→</kbd> change menu. |
+| `ui.tab_bar`, `ui.stepper`, `ui.pagination` | <kbd>←</kbd>/<kbd>→</kbd> move, <kbd>Enter</kbd> selects. |
+| `ui.tree` | The arrows move, open and close; letters jump to a name; <kbd>Enter</kbd> selects and a second one opens. |
+| `ui.table` | <kbd>Enter</kbd> on a header sorts; <kbd>↑</kbd>/<kbd>↓</kbd> move among the rows and <kbd>Enter</kbd> presses one. |
+| `ui.picker`, `ui.command_palette` | With `on_move`, <kbd>↑</kbd>/<kbd>↓</kbd> move the selection while you type and <kbd>Enter</kbd> runs it. |
+| `ui.Calendar`, date and time pickers | The arrows move a day or a week, <kbd>Page Up</kbd>/<kbd>Page Down</kbd> a month, <kbd>Enter</kbd> picks. In the field, <kbd>Alt</kbd>+<kbd>↓</kbd> opens it. |
+| `ui.ColorPicker`, `ui.IconPicker` | The arrows move the marker (ten steps with <kbd>Shift</kbd>) or the icon, <kbd>Enter</kbd> picks. |
+| `ui.DropZone` | <kbd>Enter</kbd> opens the file dialog, <kbd>Delete</kbd> removes the last file. |
+| `ui.audio` knobs, faders and sequencers | The arrows change the value (fine with <kbd>Shift</kbd>) or move through the steps, <kbd>Space</kbd> writes one. |
 
 The keys a focused control uses do not reach the app's `on_key`, so <kbd>↓</kbd> on a dropdown
 does not also scroll a list or move a selection elsewhere. Every other key (shortcuts like
@@ -73,10 +91,36 @@ def stars(self):
                         ring_color=self.theme.border_focused)
 ```
 
-:::note
-Plain buttons don't take the focus yet: use them with the mouse or give important actions a
-shortcut (see [Keyboard and shortcuts](/pyzed/guides/keyboard/)).
-:::
+### Groups, dialogs and what comes into view
+
+- `pz.focus_group(content, axis="horizontal", current=2)` makes the buttons in `content` one stop
+  for <kbd>Tab</kbd> that the arrows move through, like a toolbar.
+- `ui.dialog_layer`, `ui.layer` and `pz.popup(..., modal=True)` move the focus into what opens, keep
+  it there and give it back when it closes. `pz.autofocus(field)` chooses the field it starts on.
+- `pz.scroll_into_view(row, when=selected)` scrolls just enough to show the selected row, and
+  `reveal=` does the same in `ui.virtual_list` and `pz.virtual_column`.
+
+```python
+def view(self):
+    dialog = ui.modal(pz.autofocus(ui.input(self.name, self.rename)), title="Rename",
+                      on_close=self.close) if self.renaming else None
+    return ui.dialog_layer(self.page(), dialog, on_dismiss=self.close)
+```
+
+Pass the layer always, with `None` while nothing is open: the page then keeps its scroll position
+and what is being typed when the dialog comes and goes.
+
+## Colors that read
+
+The components pick the color of their text against what is under it: in every theme the text of
+buttons, badges and callouts reaches a contrast close to WCAG's 4.5:1. Do the same with yours:
+
+```python
+from pyzed.theme import contrast, legible
+
+legible(theme.warning, theme.surface)       # the same hue, only as dark or light as it needs
+legible(theme.accent, theme.surface, 3.0)   # 3:1 is enough for icons and large text
+```
 
 ## Reduce motion
 
@@ -128,8 +172,8 @@ Accessibility is on Iced's roadmap and forks of Iced already ship AccessKit, so 
 
 1. Follow Iced upstream and adopt its accessibility support when it lands; Pyzed's widgets
    map one to one to Iced's, so they would gain it with little extra work.
-2. Meanwhile, make the keyboard path complete (focus for buttons and other controls when Iced
-   allows it) and keep labels in the UI text rather than only in icons.
+2. Meanwhile, keep the keyboard path complete and the labels in the text of the interface rather
+   than only in icons.
 
 If screen reader support matters for your app, please say so in the
 [issues](https://github.com/albakore/pyzed/issues): it helps decide priorities.

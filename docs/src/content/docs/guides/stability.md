@@ -32,7 +32,7 @@ older ones, and refuses a file saved by a newer Pyzed instead of silently droppi
 
 | Area | Limitation |
 | --- | --- |
-| Accessibility | No screen reader support yet: Iced does not expose accessibility information. The keyboard works (Tab moves between fields, see [Accessibility](/pyzed/guides/accessibility/)). |
+| Accessibility | No screen reader support yet: Iced does not expose accessibility information. The keyboard reaches every control (see [Accessibility](/pyzed/guides/accessibility/)). |
 | Effects | With the GPU renderer, shadows are not drawn under boxes filled with a gradient. |
 | Animations | 17 properties can be animated (opacity, position, scale, rotation, blur, colors, radius, border width, glow, size, padding and font size); any other style property changes at once. |
 | Large data | Virtual lists and tables need rows of the same height. Every update still calls `view()`; [`@pz.memo`](/pyzed/guides/performance/) skips the subtrees that did not change. |

@@ -184,6 +184,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Consejos
+
+:::tip
+Envuelve siempre la vista y pasa `None` mientras no haya nada abierto, así la página conserva su desplazamiento y lo que se está escribiendo. El foco entra en lo que se abre y vuelve al cerrarlo.
+:::
+
 ## Propiedades y API
 
 ### `ui.layer`
@@ -198,10 +204,11 @@ layer(
     align_x='center',
     align_y='start',
     offset=72,
+    modal=None,
 )
 ```
 
-Apila `overlay` sobre `base`. Hacer clic fuera envía `on_dismiss`. Con `overlay=None` devuelve `base` tal cual.
+Apila `overlay` sobre `base`. Hacer clic fuera envía `on_dismiss`. Con `overlay=None` solo se ve `base`; envuelve la vista siempre, así `base` conserva su desplazamiento y lo que se está escribiendo cuando algo se abre.
 
 | Propiedad | Por defecto | Descripción |
 | --- | --- | --- |
@@ -211,6 +218,7 @@ Apila `overlay` sobre `base`. Hacer clic fuera envía `on_dismiss`. Con `overlay
 | `align_x` | `"center"` | Alineación horizontal: `"start"`/`"left"`, `"center"`, `"end"`/`"right"`. |
 | `align_y` | `"start"` | Alineación vertical: `"start"`/`"top"`, `"center"`, `"end"`/`"bottom"`. |
 | `offset` | `72` | Distancia desde arriba cuando `align_y` es `"start"`. |
+| `modal` | `None` | Si el foco se queda en `overlay` y `base` no se puede usar mientras tanto (por defecto, cuando hay `on_dismiss` o `backdrop`). |
 
 Eventos: `on_dismiss` ([eventos](#eventos)).
 

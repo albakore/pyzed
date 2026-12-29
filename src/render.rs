@@ -10,8 +10,7 @@ use iced::alignment::Horizontal;
 use iced::widget::text::LineHeight;
 use iced::widget::{
     self, Space, button, checkbox, column, container, markdown, mouse_area, progress_bar, qr_code,
-    row, rule, scrollable, slider, svg, text, text_editor, text_input, toggler, tooltip,
-    vertical_slider,
+    row, rule, scrollable, slider, svg, text, text_editor, text_input, vertical_slider,
 };
 use iced::{Background, Border, Color, Element, Font, Length, Pixels, Task, Theme};
 use pyo3::prelude::*;
@@ -266,6 +265,12 @@ pub struct Ctx<'a> {
     font_slot: bool,
     /// Inside a right-to-left part (`pz.direction(..., "rtl")`, `App.direction`).
     rtl: bool,
+    /// Inside a control that has the keyboard focus for its buttons (`focusable`).
+    composite: bool,
+    /// Inside a dialog or a menu that is open.
+    open: bool,
+    /// Inside a menu (`popup`), not a dialog in it.
+    menu: bool,
 }
 
 impl<'a> Ctx<'a> {
@@ -277,6 +282,9 @@ impl<'a> Ctx<'a> {
             pad_slot: false,
             font_slot: false,
             rtl: false,
+            composite: false,
+            open: false,
+            menu: false,
         }
     }
 }
@@ -377,6 +385,7 @@ fn build_box<'a>(
             layout,
             style,
             clip,
+            focus,
         } => {
             let layout = &crate::styled::layout(layout, over);
             let mut b = button(content(
@@ -398,6 +407,9 @@ fn build_box<'a>(
                 (s, Some(o)) => Some(crate::styled::button(s.unwrap_or_default(), o)),
                 (s, None) => s,
             };
+            let radius = style
+                .as_ref()
+                .map_or(iced::border::radius(2.0), |s| s.base.radius);
             match style {
                 None => {
                     b = b.style(|theme: &Theme, status| {
@@ -450,9 +462,92 @@ fn build_box<'a>(
                     })
                 }
             }
-            b.into()
+            match focus {
+                Some(focus) if !ctx.composite => crate::focus::KeyFocus::button(
+                    b.into(),
+                    on_press.clone().map(Message::Py),
+                    focus.id.clone(),
+                    focus.ring,
+                    radius,
+                )
+                .into(),
+                _ => b.into(),
+            }
         }
         _ => build(py, node_ref, ctx),
+    }
+}
+
+/// A page with the layers over it (`layer(...)`, one around the other) as one widget, so a dialog
+/// that opens never moves the page to another place in the tree. What is not a layer is a page
+/// with none: the root of every window is built like this.
+pub fn build_layers<'a>(py: Python<'_>, node: &Py<Widget>, ctx: Ctx<'a>) -> Element<'a, Message> {
+    let mut layers = Vec::new();
+    let mut page = node;
+    while let Kind::Layer {
+        base,
+        content,
+        props,
+    } = &page.bind(py).get().kind
+    {
+        let inside = Ctx {
+            open: ctx.open || props.modal,
+            menu: false,
+            composite: false,
+            ..ctx
+        };
+        layers.push(crate::layer::Layer {
+            content: content.as_ref().map(|c| build(py, c, inside)),
+            props: (**props).clone(),
+        });
+        page = base;
+    }
+    layers.reverse();
+    crate::layer::Layers::new(build(py, page, ctx), layers).into()
+}
+
+/// Whether a node is a container or a button, or one with events (`.on(...)`) or keys
+/// (`focusable(...)`) around it.
+fn is_box(py: Python<'_>, node: &Py<Widget>) -> bool {
+    match &node.bind(py).get().kind {
+        Kind::Container { .. } | Kind::Button { .. } => true,
+        Kind::Events { child, .. } | Kind::Focus { child, .. } => is_box(py, child),
+        _ => false,
+    }
+}
+
+/// `build_box` for what `is_box` says yes to: the style goes to the box itself.
+fn build_wrapped_box<'a>(
+    py: Python<'_>,
+    node: &Py<Widget>,
+    ctx: Ctx<'a>,
+    over: &crate::styled::StyleProps,
+) -> Element<'a, Message> {
+    match &node.bind(py).get().kind {
+        Kind::Events {
+            child,
+            handlers,
+            cursor,
+        } => crate::events::EventArea::new(
+            build_wrapped_box(py, child, ctx, over),
+            handlers.clone(),
+            *cursor,
+        )
+        .into(),
+        Kind::Focus { child, props } => {
+            let (inside, open) = (focus_inside(ctx, props), ctx.open);
+            crate::focus::KeyFocus::new(build_wrapped_box(py, child, inside, over), props, open)
+                .into()
+        }
+        _ => build_box(py, node, ctx, Some(over)),
+    }
+}
+
+/// What has the focus itself is one stop for Tab: the buttons in it don't count.
+fn focus_inside<'a>(ctx: Ctx<'a>, props: &crate::focus::FocusProps) -> Ctx<'a> {
+    Ctx {
+        composite: ctx.composite || props.on_key.is_some(),
+        ..ctx
     }
 }
 
@@ -461,7 +556,10 @@ fn build_box<'a>(
 fn draws_box(py: Python<'_>, node: &Py<Widget>) -> bool {
     match &node.bind(py).get().kind {
         Kind::Container { .. } | Kind::Button { .. } | Kind::Styled(_) => true,
-        Kind::Events { child, .. } | Kind::Animated { child, .. } => draws_box(py, child),
+        Kind::Events { child, .. }
+        | Kind::Animated { child, .. }
+        | Kind::Focus { child, .. }
+        | Kind::Seeker { child, .. } => draws_box(py, child),
         _ => false,
     }
 }
@@ -572,78 +670,266 @@ fn selectable_text<'a>(
     w.into()
 }
 
+/// A `Kind::TextInput` node showing `value`. `typed` gets the text of every key press.
+fn build_text_input<'a>(
+    node: &Widget,
+    value: &str,
+    typed: Option<crate::draft::Typed>,
+    text: crate::styled::TextStyle,
+    defaults: crate::styled::TextStyle,
+    rtl: bool,
+) -> Element<'a, Message> {
+    let Kind::TextInput {
+        placeholder,
+        on_input,
+        on_submit,
+        id,
+        size,
+        font,
+        layout,
+        secure,
+        icon,
+        align_x,
+        style,
+        ..
+    } = &node.kind
+    else {
+        return iced::widget::Space::new().into();
+    };
+    let mut t = text_input(placeholder, value).secure(*secure);
+    if rtl {
+        t = t.align_x(flip_x(true, align_x.unwrap_or(Horizontal::Left)));
+    } else if let Some(a) = align_x {
+        t = t.align_x(*a);
+    }
+    if let Some(cb) = on_input.clone() {
+        t = t.on_input(move |s| {
+            if let Some(typed) = &typed {
+                typed.replace(Some(s.clone()));
+            }
+            Message::Input(cb.clone(), s)
+        });
+    }
+    if let Some(m) = on_submit.clone() {
+        t = t.on_submit(Message::Py(m));
+    }
+    if on_input.is_none() && on_submit.is_none() {
+        t = t.id(crate::focus::INERT); // disabled: Tab goes past it
+    } else if let Some(id) = id {
+        t = t.id(id.clone());
+    }
+    if let Some(s) = text.size(*size, *font, &defaults) {
+        t = t.size(s);
+    }
+    if let Some(f) = text.font(*font, &defaults) {
+        t = t.font(f);
+    }
+    if let Some(p) = layout.padding {
+        t = t.padding(p);
+    }
+    if let Some(w) = layout.width {
+        t = t.width(w);
+    }
+    if let Some((code_point, size)) = icon {
+        t = t.icon(text_input::Icon {
+            font: Font::with_name(ICONS),
+            code_point: *code_point,
+            size: Some(Pixels(*size)),
+            spacing: 8.0,
+            side: text_input::Side::Left,
+        });
+    }
+    let s = style.clone();
+    t = t.style(move |theme: &Theme, status| {
+        let mut out = text_input::default(theme, status);
+        if let Some(bg) = s.background {
+            out.background = Background::Color(bg);
+        }
+        if let Some(c) = s.border_color {
+            out.border.color = c;
+        }
+        if let Some(w) = s.border_width {
+            out.border.width = w;
+        }
+        if let Some(r) = s.radius {
+            out.border.radius = r;
+        }
+        match status {
+            text_input::Status::Hovered => {
+                if let Some(c) = s.hover_border_color {
+                    out.border.color = c;
+                }
+            }
+            text_input::Status::Focused { .. } => {
+                if let Some(c) = s.focus_border_color {
+                    out.border.color = c;
+                }
+            }
+            _ => {}
+        }
+        if let Some(c) = s.text_color {
+            out.value = c;
+        }
+        if let Some(c) = s.placeholder_color {
+            out.placeholder = c;
+        }
+        if let Some(c) = s.selection_color {
+            out.selection = c;
+        }
+        if let Some(c) = s.icon_color {
+            out.icon = c;
+        }
+        crate::animation::fade_text_input(out)
+    });
+    t.into()
+}
+
+fn build_text<'a>(t: &crate::widget::TextProps, ctx: Ctx<'a>) -> Element<'a, Message> {
+    let font = ctx.text.font(t.font, &ctx.text_defaults);
+    let size = ctx.text.size(t.size, t.font, &ctx.text_defaults);
+    let color = ctx.text.color.or(t.color).or(ctx.text_defaults.color);
+    let line_height = ctx
+        .text
+        .line_height
+        .or(t.line_height)
+        .or(ctx.text_defaults.line_height);
+    if let Some(name) = &t.selectable {
+        return selectable_text(t, name, font, size, color, line_height);
+    }
+    let (content, align_x) = if ctx.rtl {
+        // Lines start on the right; arrows and chevrons point the other way.
+        let icons = iced::font::Family::Name(ICONS);
+        let content = if t.font.or(font).is_some_and(|f| f.family == icons) {
+            t.content
+                .chars()
+                .map(crate::direction::mirrored_icon)
+                .collect()
+        } else {
+            crate::direction::rtl_text(&t.content).into_owned()
+        };
+        let align = flip_x(true, t.align_x.unwrap_or(Horizontal::Left));
+        (content, Some(align))
+    } else {
+        (t.content.clone(), t.align_x)
+    };
+    let (align_y, width, height, wrap) = (t.align_y, t.width, t.height, t.wrap);
+    if t.ellipsis {
+        return crate::ellipsis::Ellipsis {
+            content,
+            format: iced::advanced::widget::text::Format {
+                width: width.unwrap_or(Length::Shrink),
+                height: height.unwrap_or(Length::Shrink),
+                size: size.map(iced::Pixels),
+                font,
+                line_height: line_height.map_or_else(LineHeight::default, LineHeight::Relative),
+                align_x: align_x.map_or(iced::advanced::text::Alignment::Default, Into::into),
+                align_y: align_y.unwrap_or(iced::alignment::Vertical::Top),
+                ..Default::default()
+            },
+            color,
+        }
+        .into();
+    }
+    let make = move |size: Option<f32>| {
+        let mut w = text(content.clone());
+        if let Some(size) = size {
+            w = w.size(size);
+        }
+        if let Some(color) = color {
+            w = w.style(move |_| text::Style {
+                color: Some(crate::animation::fade(color)),
+            });
+        }
+        if let Some(font) = font {
+            w = w.font(font);
+        }
+        if let Some(lh) = line_height {
+            w = w.line_height(LineHeight::Relative(lh));
+        }
+        if let Some(a) = align_x {
+            w = w.align_x(a);
+        }
+        if let Some(a) = align_y {
+            w = w.align_y(a);
+        }
+        if let Some(width) = width {
+            w = w.width(width);
+        }
+        if let Some(height) = height {
+            w = w.height(height);
+        }
+        if !wrap {
+            w = w.wrapping(Wrapping::None);
+        }
+        w
+    };
+    if ctx.font_slot {
+        crate::animation::SizedText::new(size, make).into()
+    } else {
+        make(size).into()
+    }
+}
+
+/// Whether a row can leave `node` less than it takes: a text that ends in "…", or a button, a box or a
+/// row without a width of its own around one.
+fn gives_way(node: &Py<Widget>) -> bool {
+    match &node.get().kind {
+        Kind::Text(t) => t.ellipsis && t.selectable.is_none() && t.width.is_none(),
+        Kind::Button { child, layout, .. } | Kind::Container { child, layout, .. } => {
+            layout.width.is_none() && gives_way(child)
+        }
+        Kind::Row {
+            children,
+            layout,
+            wrap: None,
+            ..
+        } => layout.width.is_none() && children.iter().any(gives_way),
+        Kind::Tooltip { child, .. } => gives_way(child),
+        _ => false,
+    }
+}
+
+/// The children of a row, and what each does when there is not enough room if one of them gives way.
+fn build_row<'a>(
+    py: Python<'_>,
+    children: &[Py<Widget>],
+    wraps: bool,
+    ctx: Ctx<'a>,
+) -> (
+    Vec<Element<'a, Message>>,
+    Option<Vec<crate::ellipsis::Child>>,
+) {
+    use crate::ellipsis::{Cap, Capped, Child};
+
+    if wraps || children.len() < 2 || !children.iter().any(gives_way) {
+        return (children.iter().map(|c| build(py, c, ctx)).collect(), None);
+    }
+    let mut roles = Vec::with_capacity(children.len());
+    let elements = children
+        .iter()
+        .map(|child| {
+            let element = build(py, child, ctx);
+            if element.as_widget().size().width.fill_factor() != 0 {
+                roles.push(Child::Fills);
+                element
+            } else if gives_way(child) {
+                let cap = std::rc::Rc::new(Cap::default());
+                roles.push(Child::Gives(cap.clone()));
+                Capped::new(element, cap).into()
+            } else {
+                roles.push(Child::Keeps);
+                element
+            }
+        })
+        .collect();
+    (elements, Some(roles))
+}
+
 pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element<'a, Message> {
     let node = node_ref.bind(py).get();
 
     match &node.kind {
-        Kind::Text(t) => {
-            let font = ctx.text.font(t.font, &ctx.text_defaults);
-            let size = ctx.text.size(t.size, t.font, &ctx.text_defaults);
-            let color = ctx.text.color.or(t.color).or(ctx.text_defaults.color);
-            let line_height = ctx
-                .text
-                .line_height
-                .or(t.line_height)
-                .or(ctx.text_defaults.line_height);
-            if let Some(name) = &t.selectable {
-                return selectable_text(t, name, font, size, color, line_height);
-            }
-            let (content, align_x) = if ctx.rtl {
-                // Lines start on the right; arrows and chevrons point the other way.
-                let icons = iced::font::Family::Name(ICONS);
-                let content = if t.font.or(font).is_some_and(|f| f.family == icons) {
-                    t.content
-                        .chars()
-                        .map(crate::direction::mirrored_icon)
-                        .collect()
-                } else {
-                    crate::direction::rtl_text(&t.content).into_owned()
-                };
-                let align = flip_x(true, t.align_x.unwrap_or(Horizontal::Left));
-                (content, Some(align))
-            } else {
-                (t.content.clone(), t.align_x)
-            };
-            let (align_y, width, height, wrap) = (t.align_y, t.width, t.height, t.wrap);
-            let make = move |size: Option<f32>| {
-                let mut w = text(content.clone());
-                if let Some(size) = size {
-                    w = w.size(size);
-                }
-                if let Some(color) = color {
-                    w = w.style(move |_| text::Style {
-                        color: Some(crate::animation::fade(color)),
-                    });
-                }
-                if let Some(font) = font {
-                    w = w.font(font);
-                }
-                if let Some(lh) = line_height {
-                    w = w.line_height(LineHeight::Relative(lh));
-                }
-                if let Some(a) = align_x {
-                    w = w.align_x(a);
-                }
-                if let Some(a) = align_y {
-                    w = w.align_y(a);
-                }
-                if let Some(width) = width {
-                    w = w.width(width);
-                }
-                if let Some(height) = height {
-                    w = w.height(height);
-                }
-                if !wrap {
-                    w = w.wrapping(Wrapping::None);
-                }
-                w
-            };
-            if ctx.font_slot {
-                crate::animation::SizedText::new(size, make).into()
-            } else {
-                make(size).into()
-            }
-        }
+        Kind::Text(t) => build_text(t, ctx),
         Kind::Column {
             children,
             spacing,
@@ -679,9 +965,8 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             clip,
             wrap,
         } => {
-            let mut r = row(children.iter().map(|c| build(py, c, ctx)))
-                .spacing(*spacing)
-                .clip(*clip);
+            let (elements, roles) = build_row(py, children, wrap.is_some(), ctx);
+            let mut r = row(elements).spacing(*spacing).clip(*clip);
             if let Some(w) = layout.width {
                 r = r.width(w);
             }
@@ -694,105 +979,26 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             if let Some(a) = align {
                 r = r.align_y(*a);
             }
-            match wrap {
-                Some(line_spacing) => r.wrap().vertical_spacing(*line_spacing).into(),
-                None => r.into(),
+            match (wrap, roles) {
+                (Some(line_spacing), _) => r.wrap().vertical_spacing(*line_spacing).into(),
+                (None, Some(roles)) => {
+                    let padding = layout.padding.map_or(0.0, |p| p.x());
+                    crate::ellipsis::GiveWay::new(r, roles, *spacing, padding).into()
+                }
+                (None, None) => r.into(),
             }
         }
         Kind::Container { .. } | Kind::Button { .. } => build_box(py, node_ref, ctx, None),
-        Kind::TextInput {
-            value,
-            placeholder,
-            on_input,
-            on_submit,
-            id,
-            size,
-            font,
-            layout,
-            secure,
-            icon,
-            align_x,
-            style,
-        } => {
-            let mut t = text_input(placeholder, value).secure(*secure);
-            if ctx.rtl {
-                t = t.align_x(flip_x(true, align_x.unwrap_or(Horizontal::Left)));
-            } else if let Some(a) = align_x {
-                t = t.align_x(*a);
+        Kind::TextInput { value, draft, .. } => {
+            let (text, defaults, rtl) = (ctx.text, ctx.text_defaults, ctx.rtl);
+            if *draft {
+                let node = node_ref.clone_ref(py);
+                return crate::draft::Draft::new(value, move |value, typed| {
+                    build_text_input(node.get(), value, Some(typed.clone()), text, defaults, rtl)
+                })
+                .into();
             }
-            if let Some(cb) = on_input.clone() {
-                t = t.on_input(move |s| Message::Input(cb.clone(), s));
-            }
-            if let Some(m) = on_submit.clone() {
-                t = t.on_submit(Message::Py(m));
-            }
-            if let Some(id) = id {
-                t = t.id(id.clone());
-            }
-            if let Some(s) = ctx.text.size(*size, *font, &ctx.text_defaults) {
-                t = t.size(s);
-            }
-            if let Some(f) = ctx.text.font(*font, &ctx.text_defaults) {
-                t = t.font(f);
-            }
-            if let Some(p) = layout.padding {
-                t = t.padding(p);
-            }
-            if let Some(w) = layout.width {
-                t = t.width(w);
-            }
-            if let Some((code_point, size)) = icon {
-                t = t.icon(text_input::Icon {
-                    font: Font::with_name(ICONS),
-                    code_point: *code_point,
-                    size: Some(Pixels(*size)),
-                    spacing: 8.0,
-                    side: text_input::Side::Left,
-                });
-            }
-            let s = style.clone();
-            t = t.style(move |theme: &Theme, status| {
-                let mut out = text_input::default(theme, status);
-                if let Some(bg) = s.background {
-                    out.background = Background::Color(bg);
-                }
-                if let Some(c) = s.border_color {
-                    out.border.color = c;
-                }
-                if let Some(w) = s.border_width {
-                    out.border.width = w;
-                }
-                if let Some(r) = s.radius {
-                    out.border.radius = r;
-                }
-                match status {
-                    text_input::Status::Hovered => {
-                        if let Some(c) = s.hover_border_color {
-                            out.border.color = c;
-                        }
-                    }
-                    text_input::Status::Focused { .. } => {
-                        if let Some(c) = s.focus_border_color {
-                            out.border.color = c;
-                        }
-                    }
-                    _ => {}
-                }
-                if let Some(c) = s.text_color {
-                    out.value = c;
-                }
-                if let Some(c) = s.placeholder_color {
-                    out.placeholder = c;
-                }
-                if let Some(c) = s.selection_color {
-                    out.selection = c;
-                }
-                if let Some(c) = s.icon_color {
-                    out.icon = c;
-                }
-                crate::animation::fade_text_input(out)
-            });
-            t.into()
+            build_text_input(node, value, None, text, defaults, rtl)
         }
         Kind::Scrollable {
             child,
@@ -802,6 +1008,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             anchor_bottom,
             style,
             on_scroll,
+            flip_wheel,
         } => {
             let bar = scrollable::Scrollbar::new()
                 .width(style.width)
@@ -846,6 +1053,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             if *anchor_bottom {
                 s = s.anchor_bottom();
             }
+            let anchored = (rtl && direction != "vertical", *anchor_bottom);
             let st = style.clone();
             s = s.style(move |theme: &Theme, status| {
                 let mut out = scrollable::default(theme, status);
@@ -876,10 +1084,20 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
                 }
                 crate::animation::fade_scrollable(out)
             });
+            let s: Element<'a, Message> = if anchored == (false, false) {
+                s.into()
+            } else {
+                crate::focus::Scope::anchored(anchored.0, anchored.1, s).into()
+            };
+            let s = if *flip_wheel {
+                crate::wheel::FlipWheel::new(s).into()
+            } else {
+                s
+            };
             if rtl {
                 crate::direction::Mirror::new(s).into()
             } else {
-                s.into()
+                s
             }
         }
         Kind::Space { width, height } => Space::new().width(*width).height(*height).into(),
@@ -971,7 +1189,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
         }
         Kind::Opaque { child } => widget::opaque(build(py, child, ctx)),
         Kind::Direction { child, rtl } => {
-            let content = build(py, child, Ctx { rtl: *rtl, ..ctx });
+            let content = build_layers(py, child, Ctx { rtl: *rtl, ..ctx });
             if *rtl == ctx.rtl {
                 content
             } else {
@@ -1010,21 +1228,8 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
                 Kind::Container { .. } | Kind::Button { .. } => {
                     build_box(py, &props.child, inner, Some(props))
                 }
-                Kind::Events {
-                    child,
-                    handlers,
-                    cursor,
-                } if matches!(
-                    child.bind(py).get().kind,
-                    Kind::Container { .. } | Kind::Button { .. }
-                ) =>
-                {
-                    crate::events::EventArea::new(
-                        build_box(py, child, inner, Some(props)),
-                        handlers.clone(),
-                        *cursor,
-                    )
-                    .into()
+                Kind::Events { .. } | Kind::Focus { .. } if is_box(py, &props.child) => {
+                    build_wrapped_box(py, &props.child, inner, props)
                 }
                 _ if inner.pad_slot => {
                     let child = build(
@@ -1080,8 +1285,11 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             side,
             align,
             gap,
+            at,
+            modal,
+            keys,
         } => {
-            use crate::popup::{Align, Side};
+            use crate::popup::{Align, Place, Side};
             // Right to left: "left" and "right" are the start and end sides, and a pop-up below
             // or above lines up with the base's right edge.
             let (side, align) = match (ctx.rtl, *side, *align) {
@@ -1092,13 +1300,27 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
                 (true, side, Align::End) => (side, Align::Start),
                 (true, side, align) => (side, align),
             };
-            crate::popup::Popup::new(
-                build(py, child, ctx),
-                content.as_ref().map(|c| build(py, c, ctx)),
-                on_dismiss.clone().map(Message::Py),
+            let place = Place {
                 side,
                 align,
-                *gap,
+                gap: *gap,
+                at: at.map(|(x, y)| iced::Point::new(x, y)),
+            };
+            let inside = Ctx {
+                open: true,
+                menu: true,
+                composite: false,
+                ..ctx
+            };
+            crate::popup::Popup::new(
+                build(py, child, ctx),
+                content.as_ref().map(|c| build(py, c, inside)),
+                on_dismiss.clone().map(Message::Py),
+                place,
+                *modal,
+                keys.iter()
+                    .map(|(combo, message)| (combo.clone(), Message::Py(message.clone())))
+                    .collect(),
             )
             .into()
         }
@@ -1108,22 +1330,33 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             position,
             gap,
             style,
+            delay,
         } => {
-            let position = match (position.as_str(), ctx.rtl) {
-                ("top", _) => tooltip::Position::Top,
-                ("left", false) | ("right", true) => tooltip::Position::Left,
-                ("right", false) | ("left", true) => tooltip::Position::Right,
-                ("cursor", _) => tooltip::Position::FollowCursor,
-                _ => tooltip::Position::Bottom,
+            use crate::popup::{Align, Place, Side};
+            let side = match (position.as_str(), ctx.rtl) {
+                ("cursor", _) => None,
+                ("top", _) => Some(Side::Top),
+                ("left", false) | ("right", true) => Some(Side::Left),
+                ("right", false) | ("left", true) => Some(Side::Right),
+                _ => Some(Side::Bottom),
             };
+            let place = side.map(|side| Place {
+                side,
+                align: Align::Center,
+                gap: *gap,
+                at: None,
+            });
             let style = style.container();
-            tooltip(
+            crate::tip::Tooltip::new(
                 build(py, child, ctx),
                 container(build(py, tip, ctx))
-                    .style(move |theme| crate::animation::container_style(style, theme)),
-                position,
+                    .padding(5)
+                    .style(move |theme| crate::animation::container_style(style, theme))
+                    .into(),
+                place,
+                *gap,
+                std::time::Duration::from_secs_f32(*delay),
             )
-            .gap(*gap)
             .into()
         }
         Kind::Checkbox {
@@ -1185,49 +1418,21 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             size,
             text_size,
             style,
-        } => {
-            let mut t = toggler(*checked);
-            if let Some(label) = label {
-                t = t.label(label.clone());
-            }
-            if let Some(cb) = on_toggle.clone() {
-                t = t.on_toggle(move |b| Message::Toggle(cb.clone(), b));
-            }
-            if let Some(s) = size {
-                t = t.size(*s);
-            }
-            if let Some(s) = text_size {
-                t = t.text_size(*s);
-            }
-            let st = style.clone();
-            t.style(move |theme: &Theme, status| {
-                let mut out = toggler::default(theme, status);
-                let on = match status {
-                    toggler::Status::Active { is_toggled }
-                    | toggler::Status::Hovered { is_toggled }
-                    | toggler::Status::Disabled { is_toggled } => is_toggled,
-                };
-                if on {
-                    if let Some(a) = st.accent {
-                        out.background = Background::Color(a);
-                    }
-                } else if let Some(bg) = st.background {
-                    out.background = Background::Color(bg);
-                }
-                if let Some(b) = st.border_color {
-                    out.background_border_color = b;
-                    out.background_border_width = 1.0;
-                }
-                if let Some(fg) = st.foreground {
-                    out.foreground = Background::Color(fg);
-                }
-                if st.text_color.is_some() {
-                    out.text_color = st.text_color;
-                }
-                crate::animation::fade_toggler(out)
-            })
-            .into()
-        }
+        } => crate::controls::Switch::new(
+            *checked,
+            label.clone(),
+            on_toggle.clone(),
+            size.unwrap_or(16.0),
+            *text_size,
+            crate::controls::SwitchStyle {
+                on: style.accent,
+                off: style.background,
+                border: style.border_color,
+                knob: style.foreground,
+                text: style.text_color,
+            },
+        )
+        .into(),
         Kind::Slider {
             min,
             max,
@@ -1313,6 +1518,16 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             style,
             radius,
         } => {
+            let Some(value) = value else {
+                return crate::controls::Busy {
+                    width: width.unwrap_or(Length::Fill),
+                    height: height.unwrap_or(Length::Fixed(4.0)),
+                    radius: *radius,
+                    bar: style.accent,
+                    rail: style.background,
+                }
+                .into();
+            };
             let mut p = progress_bar(*min..=*max, *value).rtl(ctx.rtl);
             if let Some(w) = width {
                 p = p.length(*w);
@@ -1575,8 +1790,25 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             })
         }
         Kind::Focus { child, props } => {
-            crate::focus::KeyFocus::new(build(py, child, ctx), props).into()
+            let inside = focus_inside(ctx, props);
+            crate::focus::KeyFocus::new(build(py, child, inside), props, ctx.open).into()
         }
+        Kind::FocusGroup {
+            child,
+            horizontal,
+            current,
+        } => crate::focus::FocusGroup::new(
+            build(py, child, ctx),
+            *horizontal,
+            ctx.menu && !horizontal,
+            ctx.rtl,
+            *current,
+        )
+        .into(),
+        Kind::Seeker { child, when, focus } => {
+            crate::focus::Seeker::new(build(py, child, ctx), *when, *focus).into()
+        }
+        Kind::Layer { .. } => build_layers(py, node_ref, ctx),
         Kind::Draggable {
             child,
             preview,
@@ -1637,6 +1869,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             spacing,
             overscan,
             width,
+            reveal,
         } => {
             let item = item.clone();
             let rtl = ctx.rtl;
@@ -1666,6 +1899,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
                 },
             )
             .rtl(rtl)
+            .reveal(*reveal)
             .into()
         }
     }

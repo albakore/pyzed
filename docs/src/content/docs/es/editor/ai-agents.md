@@ -87,7 +87,7 @@ El perfil dice qué puede hacer Pyzed Agent, como los perfiles de Zed:
 | Perfil | Qué puede hacer el agente |
 | --- | --- |
 | **Escribir** | Edita formularios, código y archivos y ejecuta la app. Las ediciones del formulario abierto nunca preguntan (cada cambio se puede deshacer); con **Preguntar antes de escribir archivos** activado (por defecto, en el mismo menú) pregunta antes de crear documentos o escribir archivos. |
-| **Preguntar** | Solo lee: responde preguntas y sugiere código sin cambiar nada. |
+| **Preguntar** | Solo lee: responde preguntas y sugiere código sin cambiar nada, ni siquiera el formulario abierto. Mirar un formulario ejecuta su código, así que antes pregunta. |
 | **Mínimo** | Sin herramientas: una conversación simple con el modelo. |
 
 ### Editar un mensaje y puntos de control
@@ -166,6 +166,13 @@ Con **Preguntar antes de escribir archivos** activado, las herramientas que **cr
 antes: su tarjeta muestra **Permitir siempre**, **Permitir** y **Rechazar**. **Permitir siempre** se recuerda:
 **Ajustes → Permisos** lista esas herramientas y **Volver a preguntar** lo deshace. Si lo desactivas, no pregunta. Los
 cambios al documento abierto nunca preguntan, porque se pueden deshacer.
+
+El código que escribió el agente solo se ejecuta con tu permiso. `screenshot_form` ejecuta el formulario para
+mirarlo, así que pregunta mientras tenga código del agente que aún no se ha ejecutado; deja de preguntar cuando lo
+permites, ejecutas el formulario o conservas los cambios. Un
+[componente en marcha en el lienzo](/pyzed/es/editor/component-designer/) (**En vivo**) vuelve a **Diseño** cuando
+el agente cambia su código. En un proyecto en [modo restringido](/pyzed/es/editor/projects/#modo-restringido) el
+agente no ejecuta nada, y las reglas y habilidades del propio proyecto se dejan fuera.
 
 ## Imágenes
 

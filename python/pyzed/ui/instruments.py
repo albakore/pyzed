@@ -14,7 +14,7 @@ from typing import Any, Optional
 from .. import _core
 from ..icons import icon as _icon
 from ..theme import Theme, alpha, mix
-from .base import _theme, tooltip_text
+from .base import _theme, hover_on, tooltip_text
 
 
 def led(on: bool = True, *, color: Optional[str] = None, size: float = 7, glow: bool = True,
@@ -46,8 +46,8 @@ def led_toggle(label: str, on: bool, on_toggle: Any = None, *, color: Optional[s
     action = (lambda: on_toggle(not on)) if callable(on_toggle) else on_toggle
     widget = _core.button(
         _core.container(content, height="fill", align_y="center"), action, padding=(0, 9), height=height,
-        bg=t.panel, hover_bg=t.element_hover, pressed_bg=t.element_active, border_color=t.border_variant,
-        hover_border_color=t.border, border_width=1.0, radius=t.radius_sm,
+        bg=t.panel, hover_bg=hover_on(t, "panel"), pressed_bg=t.element_active, border_color=t.border_variant,
+        hover_border_color=t.border, border_width=1.0, radius=t.radius_sm, focus_color=t.border_focused,
     )
     return tooltip_text(widget, tooltip, keys=keys, theme=t) if tooltip else widget
 
@@ -88,6 +88,7 @@ def theme_rack(themes: Any, current: Optional[str], on_pick: Any = None, *, colu
         ``on_pick(name)``: Callable that receives the name of the theme clicked.
     """
     t = _theme(theme)
+    themes = list(themes)
     modules = []
     for item in themes:
         on = item.name == current
@@ -103,10 +104,13 @@ def theme_rack(themes: Any, current: Optional[str], on_pick: Any = None, *, colu
         ], spacing=8, align="center")
         modules.append(_core.button(
             content, (lambda n=item.name: on_pick(n)) if on_pick else None, padding=(6, 10), width="fill",
-            bg=t.editor if on else t.panel, hover_bg=t.element_hover, pressed_bg=t.element_active,
+            bg=t.editor if on else t.panel, hover_bg=hover_on(t, "panel"), pressed_bg=t.element_active,
             border_color=t.border if on else t.border_variant, border_width=1.0, radius=t.radius_sm,
+            focus_color=t.border_focused,
         ))
     rows = [_core.row(modules[i:i + columns] + [_core.space(width="fill")] * (columns - len(modules[i:i + columns])),
                       spacing=6) for i in range(0, len(modules), columns)]
-    return _core.container(_core.column(rows, spacing=6), padding=8, width="fill", bg=mix(t.background, t.panel, 0.5),
-                           border_color=t.border_variant, border_width=1.0, radius=t.radius)
+    chosen = next((i for i, item in enumerate(themes) if item.name == current), None)
+    return _core.container(_core.focus_group(_core.column(rows, spacing=6), current=chosen), padding=8, width="fill",
+                           bg=mix(t.background, t.panel, 0.5), border_color=t.border_variant, border_width=1.0,
+                           radius=t.radius)

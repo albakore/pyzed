@@ -125,12 +125,13 @@ ui.command_palette("", on_query, [
 
 ## Events
 
-Command palette has **3 events of its own**, listed below. Like every widget it also has the **18 common events** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), attached with `.on(...)`: see [Events](/pyzed/guides/events/) and [Events of every component](/pyzed/library/events/).
+Command palette has **4 events of its own**, listed below. Like every widget it also has the **18 common events** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), attached with `.on(...)`: see [Events](/pyzed/guides/events/) and [Events of every component](/pyzed/library/events/).
 
 | Event | Of | Handler gets | When |
 | --- | --- | --- | --- |
 | `on_query` | `ui.command_palette` | `(text)` | Callable that receives the new text. |
 | `on_submit` | `ui.command_palette` | `()` | Message or callable sent when Enter is pressed. |
+| `on_move` | `ui.command_palette` | `(x, y)` | Called with `(x, y)` when the mouse moves. |
 | `on_press` | `ui.PaletteItem` | `()` | Message or callable sent on press. `None` disables the control. |
 
 **Handler gets** is what Pyzed passes to your callable: `()` means nothing. Any handler can also be a message (a value that is not callable), which goes to `update()`.
@@ -215,6 +216,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Tips
+
+:::tip
+With `on_move`, ↑/↓ and Page Up/Down move the selection while you type.
+:::
+
 ## Properties and API
 
 ### `ui.command_palette`
@@ -227,7 +234,8 @@ command_palette(
     *,
     selected=0,
     on_submit=None,
-    placeholder='Execute a command…',
+    on_move=None,
+    placeholder=None,
     input_id='command-palette',
     theme=None,
     **kwargs,
@@ -241,12 +249,12 @@ A command palette: fuzzy-filters `commands` by `query` and shows their shortcuts
 | `query` | *required* | Search text. |
 | `commands` | *required* | List of `PaletteItem`. |
 | `selected` | `0` | Highlighted index (for arrow-key navigation). |
-| `placeholder` | `"Execute a command…"` | Hint text shown when empty. |
+| `placeholder` | `None` | Hint text shown when empty. |
 | `input_id` | `"command-palette"` | Field id (for `Command.focus`). |
 | `theme` | `None` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 | `**kwargs` | — | Same as `picker`. |
 
-Events: `on_query`, `on_submit` ([events](#events)).
+Events: `on_query`, `on_submit`, `on_move` ([events](#events)).
 
 [Full reference →](/pyzed/reference/ui/#command_palette)
 

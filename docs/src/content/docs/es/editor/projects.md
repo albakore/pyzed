@@ -41,7 +41,8 @@ una carpeta descargada): **¿Confías en los autores de los archivos de esta car
 
 - **Seguir en modo restringido**: puedes leer y editar todos los archivos, pero el editor no prepara el entorno, no
   importa los módulos del proyecto, no lo ejecuta, compila ni exporta y no usa las herramientas de su `.venv` (el
-  editor de código usa su propio ruff y ty). Una franja en el panel Proyecto lo indica; **Confiar…** vuelve a
+  editor de código usa su propio ruff y ty) ni git en su carpeta, porque su configuración de git puede nombrar
+  programas para ejecutar. Una franja en el panel Proyecto lo indica; **Confiar…** vuelve a
   preguntar, y también **Ejecutar**.
 - **Confiar en este proyecto**: la carpeta pasa a tus carpetas de confianza y el editor hace lo que había dejado en
   espera.

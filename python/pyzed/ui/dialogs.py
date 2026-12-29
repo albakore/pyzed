@@ -28,15 +28,15 @@ _KIND_ICONS = {"info": "info", "success": "circle-check", "warning": "triangle-a
 
 
 def dialog_layer(base: Any, dialog: Any = None, *, on_dismiss: Any = None, theme: Optional[Theme] = None) -> _core.Widget:
-    """Shows ``dialog`` centered over ``base`` with a dimmed backdrop; clicking the backdrop sends ``on_dismiss``.
+    """Shows ``dialog`` centered over ``base`` with a dimmed backdrop; clicking the backdrop or pressing Escape sends
+    ``on_dismiss``.
 
-    With ``dialog=None`` it returns ``base`` unchanged, so it can always wrap the view.
+    With ``dialog=None`` only ``base`` shows, so it can always wrap the view. The keyboard focus moves into the
+    dialog while it is open (see ``ui.layer``).
 
     Events:
-        ``on_dismiss()``: Sent when the backdrop is clicked.
+        ``on_dismiss()``: Sent when the backdrop is clicked or Escape is pressed.
     """
-    if dialog is None:
-        return base
     return layer(base, dialog, on_dismiss=on_dismiss, backdrop=alpha("#000000", 0.4), align_y="center")
 
 
@@ -69,7 +69,7 @@ def alert(
         title=title,
         on_close=on_close,
         width=width,
-        footer=[button(ok_label or _t("pyzed.ok"), on_close, variant="solid", theme=t)],
+        footer=[_core.autofocus(button(ok_label or _t("pyzed.ok"), on_close, variant="solid", theme=t))],
         theme=t,
     )
 
@@ -89,6 +89,9 @@ def confirm(
 ) -> _core.Widget:
     """Asks a yes/no question. ``danger=True`` paints the confirm button red (deleting, discarding...).
 
+    Enter presses the confirm button, or Cancel with ``danger``, so nothing is lost by accident;
+    Escape cancels.
+
     Events:
         ``on_confirm()``: The confirm button.
         ``on_cancel()``: Cancel, the close icon.
@@ -100,9 +103,9 @@ def confirm(
         on_close=on_cancel,
         width=width,
         footer=[
-            button(cancel_label or _t("pyzed.cancel"), on_cancel, variant="ghost", theme=t),
-            button(confirm_label or (_t("pyzed.delete") if danger else _t("pyzed.ok")), on_confirm,
-                   variant="solid", tint="error" if danger else None, theme=t),
+            _core.autofocus(button(cancel_label or _t("pyzed.cancel"), on_cancel, variant="ghost", theme=t), danger),
+            _core.autofocus(button(confirm_label or (_t("pyzed.delete") if danger else _t("pyzed.ok")), on_confirm,
+                                   variant="solid", tint="error" if danger else None, theme=t), not danger),
         ],
         theme=t,
     )
@@ -134,7 +137,7 @@ def prompt(
     body = _core.column(
         [
             label(message, color="text_muted", theme=t) if isinstance(message, str) else message,
-            _input(value, on_input, placeholder=placeholder, on_submit=on_submit, id=id, theme=t),
+            _core.autofocus(_input(value, on_input, placeholder=placeholder, on_submit=on_submit, id=id, theme=t)),
         ],
         spacing=8,
     )
@@ -167,7 +170,8 @@ def choice(
     """
     t = _theme(theme)
     options = list(options)
-    footer = [button(text, action, variant="solid" if i == len(options) - 1 else "ghost", theme=t)
+    last = len(options) - 1
+    footer = [_core.autofocus(button(text, action, variant="solid" if i == last else "ghost", theme=t), i == last)
               for i, (text, action) in enumerate(options)]
     return modal(_message(message, None, t), title=title, on_close=on_cancel, width=width, footer=footer, theme=t)
 
@@ -197,7 +201,7 @@ def unsaved_changes(
         footer=[
             button(_t("pyzed.dont_save"), on_discard, variant="ghost", theme=t),
             button(_t("pyzed.cancel"), on_cancel, variant="ghost", theme=t),
-            button(_t("pyzed.save"), on_save, variant="solid", theme=t),
+            _core.autofocus(button(_t("pyzed.save"), on_save, variant="solid", theme=t)),
         ],
         theme=t,
     )

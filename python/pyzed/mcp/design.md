@@ -96,7 +96,9 @@ Pyzed ships IBM Plex Sans (UI) and IBM Plex Mono (code). The type scale of `ui.l
 - Use the named sizes, not arbitrary pixels: a screen with 13, 14, 15 and 17 px text looks unplanned.
 - **Sentence case** everywhere ("Save changes", not "Save Changes" or "SAVE CHANGES"). Uppercase only for
   tiny overlines, with letter spacing, and rarely.
-- Line length 45–90 characters; long text wraps (`wrap=True`) inside a width-limited box.
+- Line length 45–90 characters; long text wraps (`wrap=True`) inside a width-limited box. Names, paths and
+  titles that come from data stay in one line with `ellipsis=True` (`pz.text`, `ui.label`): they end in "…" and
+  never push the button or the icon after them out of the row.
 - **Numbers**: right-align numeric columns, use the same decimals in a column, put the unit in the header
   (`"Size (MB)"`), and use `mono=True` for ids, hashes, paths and code.
 - Never use text smaller than 11 px, nor `text_placeholder`/`text_disabled` for information (they are too
@@ -137,8 +139,8 @@ Rules:
 - **Never rely on color alone**: pair it with an icon, a label or a shape (`ui.callout` and `ui.badge` do).
 - **Contrast**: body text needs 4.5:1 against its background, large text (≥ 18 px, or 14 px bold) and icons
   3:1. `text` and `text_muted` pass on every Pyzed surface; `text_placeholder` does not (2.3–3:1), so it is
-  never used for real content. In Pyzed Light the status colors are ~4.4:1 on `panel`: put status text on
-  `surface` or pair it with an icon.
+  never used for real content. Text in a status color or the accent goes through `pyzed.theme.legible(color,
+  background)`, which keeps the hue and only darkens or lightens it as needed; the components already do it.
 - **Both themes**: check every screen with `screenshot(code, theme="Pyzed Light")` and
   `theme="Pyzed Dark"`, and offer `pz.themes.auto()` (follows the system) as the app's theme.
 - Shadows only on raised layers (`elevated`): `shadow="shadow"` token, never black on light themes.
@@ -181,7 +183,7 @@ selected and invalid. `pz.ui` draws them; for your own styled boxes use
 | Ideal | The content | Lists, tables, cards |
 
 Also design: the first run (no data, no settings yet), a search with no results ("No results for "x"", with a
-Clear button), offline / permission denied, and very long or missing values (truncate, show "—").
+Clear button), offline / permission denied, and very long or missing values (`ellipsis=True`, show "—").
 
 ## 8. Feedback and response times
 
@@ -236,8 +238,12 @@ Clear button), offline / permission denied, and very long or missing values (tru
 
 ## 11. Accessibility
 
-- **Keyboard first**: `Tab` order follows `view()` order, so build the tree in reading order. Custom controls use
-  `pz.focusable(...)`; give the important actions shortcuts (plain buttons don't take the focus yet).
+- **Keyboard first**: `Tab` order follows `view()` order, so build the tree in reading order. Buttons and
+  every `pz.ui` control take the focus. Custom controls use `pz.focusable(...)`; a toolbar or a grid of buttons
+  goes in `pz.focus_group(...)`, one `Tab` stop that the arrows move through. Give the important actions shortcuts.
+- **Focus follows what opens**: dialogs, menus and `pz.popup(..., modal=True)` take the focus, keep it and give it
+  back. Mark the field to start on with `pz.autofocus(field)`, and wrap the view in `ui.dialog_layer(view, None)`
+  always, not only while a dialog is open, so the page keeps its scroll and what is being typed.
 - **Visible focus**: keep the focus rings `pz.ui` draws; custom focusables pass
   `ring_color=theme.border_focused`.
 - **Contrast** as in section 5, and never color alone.

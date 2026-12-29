@@ -133,12 +133,13 @@ ui.highlighted("editor: toggle soft wrap", positions, color=t.text, match_color=
 
 ## Events
 
-Picker has **2 events of its own**, listed below. Like every widget it also has the **18 common events** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), attached with `.on(...)`: see [Events](/pyzed/guides/events/) and [Events of every component](/pyzed/library/events/).
+Picker has **3 events of its own**, listed below. Like every widget it also has the **18 common events** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), attached with `.on(...)`: see [Events](/pyzed/guides/events/) and [Events of every component](/pyzed/library/events/).
 
 | Event | Handler gets | When |
 | --- | --- | --- |
 | `on_query` | `(text)` | Callable that receives the new text. |
 | `on_submit` | `()` | Message or callable sent when Enter is pressed. |
+| `on_move` | `(x, y)` | Called with the index the arrow keys (and Page Up/Down) move to while the field has the focus; keep it in `selected`. |
 
 **Handler gets** is what Pyzed passes to your callable: `()` means nothing. Any handler can also be a message (a value that is not callable), which goes to `update()`.
 
@@ -226,6 +227,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Tips
+
+:::tip
+With `on_move`, ↑/↓ and Page Up/Down move the selection while the search box has the focus.
+:::
+
 ## Properties and API
 
 ### `ui.picker`
@@ -237,12 +244,13 @@ picker(
     items,
     *,
     selected=0,
-    placeholder='Search…',
+    placeholder=None,
     input_id='picker',
     on_submit=None,
+    on_move=None,
     width=560,
     max_height=340,
-    empty_text='No matches',
+    empty_text=None,
     theme=None,
 )
 ```
@@ -254,14 +262,14 @@ A searchable list on a floating surface. The basis of the palette and the file f
 | `query` | *required* | Search text. |
 | `items` | *required* | `(PaletteItem, positions)` pairs, for example from `fuzzy_filter`. |
 | `selected` | `0` | Highlighted index. |
-| `placeholder` | `"Search…"` | Hint text shown when empty. |
+| `placeholder` | `None` | Hint text shown when empty. |
 | `input_id` | `"picker"` | Field id. |
 | `width` | `560` | Width: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
 | `max_height` | `340` | Maximum height in pixels. |
-| `empty_text` | `"No matches"` | Text shown when there are no results. |
+| `empty_text` | `None` | Text shown when there are no results. |
 | `theme` | `None` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
-Events: `on_query`, `on_submit` ([events](#events)).
+Events: `on_query`, `on_submit`, `on_move` ([events](#events)).
 
 [Full reference →](/pyzed/reference/ui/#picker)
 

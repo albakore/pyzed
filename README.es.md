@@ -315,7 +315,7 @@ de cada editor vive en Rust y el GIL se libera mientras corre el bucle de evento
 
 ```bash
 git clone https://github.com/albakore/pyzed && cd pyzed
-uv sync                     # compila el núcleo de Rust (1.88 o superior) e instala pyzed editable
+uv sync                     # compila el núcleo de Rust (1.89 o superior) e instala pyzed editable
 uv run pytest tests
 uv run python examples/gallery.py
 ```

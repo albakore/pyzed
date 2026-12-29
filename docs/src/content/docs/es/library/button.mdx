@@ -453,6 +453,8 @@ def view(state, set_state):              # a pure function: state in, widgets ou
 
 :::tip
 Para pasarle un valor al callback, átalo con un argumento por defecto: `ui.button(nombre, lambda n=nombre: self.abrir(n))`.
+
+Un clic o Tab le da el foco del teclado; entonces Enter y Espacio lo pulsan.
 :::
 
 ## Propiedades y API
@@ -527,10 +529,14 @@ button(
     pressed_bg=None,
     disabled_color=None,
     clip=False,
+    id=None,
+    focusable=True,
+    focus_color=None,
+    focus_bg=None,
 )
 ```
 
-Un botón sin estilo predefinido. Para el botón con tema usa `ui.button`.
+Un botón sin estilo predefinido. Para el botón con tema usa `ui.button`. Un clic o Tab le da el foco del teclado; entonces Enter y Espacio lo pulsan.
 
 | Propiedad | Por defecto | Descripción |
 | --- | --- | --- |
@@ -550,6 +556,10 @@ Un botón sin estilo predefinido. Para el botón con tema usa `ui.button`.
 | `pressed_bg` | `None` | Fondo mientras se pulsa. |
 | `disabled_color` | `None` | Color del texto cuando está deshabilitado. |
 | `clip` | `False` | Recorta el contenido que se sale de los límites. |
+| `id` | `None` | Le da nombre: `Command.focus(id)` le da el foco. |
+| `focusable` | `True` | `False` lo saca del orden de Tab (una x pequeña dentro de algo que ya atiende las teclas). |
+| `focus_color` | `None` | Color del borde mientras tiene el foco del teclado. |
+| `focus_bg` | `None` | Fondo mientras tiene el foco del teclado (opciones de menú, filas). |
 
 Eventos: `on_press` ([eventos](#eventos)).
 
