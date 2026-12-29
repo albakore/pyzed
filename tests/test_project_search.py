@@ -65,6 +65,8 @@ def test_the_panel_searches_the_project_and_opens_a_match(tmp_path):
     d.search.search(wait=True)
     assert d.search.error and not d.search.results
     d.search.close()
+    assert docks.PANELS["search"].available(d)  # its icon stays in the side bar
+    d.prefs.side_bar = "tabs"
     assert not docks.PANELS["search"].available(d)
 
 

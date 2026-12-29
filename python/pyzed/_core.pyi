@@ -663,7 +663,7 @@ def autofocus(content: Any, when: Any = ...) -> Any:
     ``Command.focus(id)``.
     """
     ...
-def board(content: Any, *, id: Any = ..., zoom: Any = ..., fit: Any = ..., fit_area: Any = ..., fit_max: Any = ..., min_zoom: Any = ..., max_zoom: Any = ..., margin: Any = ..., inert: Any = ..., scrollbar_color: Any = ..., marquee: Any = ..., marquee_color: Any = ..., on_zoom: Any = ..., on_move: Any = ..., on_press: Any = ..., on_right_press: Any = ..., on_release: Any = ...) -> Any:
+def board(content: Any, *, id: Any = ..., zoom: Any = ..., fit: Any = ..., fit_area: Any = ..., fit_max: Any = ..., min_zoom: Any = ..., max_zoom: Any = ..., margin: Any = ..., inert: Any = ..., scrollbar_color: Any = ..., marquee: Any = ..., marquee_color: Any = ..., floating: Any = ..., floating_at: Any = ..., floating_gap: Any = ..., on_zoom: Any = ..., on_move: Any = ..., on_press: Any = ..., on_right_press: Any = ..., on_release: Any = ...) -> Any:
     """A canvas you move around and zoom, like the ones of design tools: `content` at its own size,
     moved and scaled inside a box that fills the space it gets.
 
@@ -677,6 +677,10 @@ def board(content: Any, *, id: Any = ..., zoom: Any = ..., fit: Any = ..., fit_a
     keeps its own position, so one board can show several documents. With `inert` it is only a picture
     of its content, made to fit (a thumbnail): it takes no input. `marquee` ``(x, y, width, height)`` draws a
     rectangle over everything (what a dragged selection covers), outside the content too.
+
+    `floating` is a widget that goes next to a part of the content, `floating_at` ``(x, y, width, height)``: over
+    it, or under it where there is no room. It follows it at its own size whatever the zoom, and hides while that
+    part is out of sight. `floating_gap` ``(over, under)`` is the space left between them.
 
     Events:
     - `on_zoom(zoom)`: The zoom changed by the wheel, a pinch or a fit.

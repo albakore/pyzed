@@ -432,15 +432,22 @@ def rows_editor(value: Any, on_change: Callable[[str], Any], t: Theme) -> Any:
 # -- toolbox ---------------------------------------------------------------------
 
 
+#: How far from the panel's sides an ``inset`` row's highlight stays.
+INSET = 6.0
+
+
 def press_row(d: "Designer", key: str, label: str, on_press: Callable[[], Any], t: Theme, *, icon: Optional[str] = None,
               selected: bool = False, height: float = spacing.ITEM_HEIGHT, indent: float = 0, start: Any = None, end: Any = None,
               color: Optional[str] = None, on_right_press: Any = None, on_move: Any = None, on_exit: Any = None,
               drop: Optional[str] = None, icon_color: Optional[str] = None, on_double_click: Any = None,
-              hover_end: Any = None, field: Any = None) -> Any:
+              hover_end: Any = None, field: Any = None, note: str = "", inset: bool = False) -> Any:
     """A list row that reacts on press (not on click, like ``ui.list_item``), so it can start a drag.
 
     ``hover_end`` takes the place of ``end`` while the pointer is over the row, and ``field`` (a text field
     renaming it) the place of its label.
+
+    ``note`` goes after the label, muted, and is cut first when both do not fit. ``inset`` keeps the highlight
+    of the row off the panel's sides, with round corners.
 
     ``icon_color`` paints the icon (a component's role color, see ``roles``) instead of the muted icon color.
 
@@ -453,10 +460,15 @@ def press_row(d: "Designer", key: str, label: str, on_press: Callable[[], Any], 
         start,
         _icon(icon, size=14, color=icon_color or t.icon_muted) if icon else None,
         field if field is not None else
+        _core.row([_core.text(label, size=13.5, color=text_color, wrap=False),
+                   _core.container(_core.text(note, size=12, color=t.text_muted, ellipsis=True), width="fill")],
+                  spacing=6, align="center", width="fill", clip=True) if note else
         _core.container(_core.text(label, size=13.5, color=text_color, wrap=False), width="fill", clip=True),
         end,
     ], spacing=6, align="center")
-    body = _core.container(row, padding=(0, spacing.GUTTER), width="fill", height=height, align_y="center",
+    margin = INSET if inset else 0
+    body = _core.container(row, padding=(0, spacing.GUTTER - margin), width="fill", height=height, align_y="center",
+                           radius=t.radius_sm if inset else 0,
                            bg=t.ghost_selected if selected else None,
                            border_color=t.accent if drop == "inside" else None,
                            border_width=1.5 if drop == "inside" else 0)
@@ -468,6 +480,8 @@ def press_row(d: "Designer", key: str, label: str, on_press: Callable[[], Any], 
 
     if not selected:  # highlighted under the pointer by the widget itself: hovering redraws nothing in Python
         body = body.style(hover={"background": t.ghost_hover})
+    if inset:
+        body = _core.container(body, padding=(0, margin), width="fill")
     if field is not None:  # typing its new name: the row itself does nothing
         return body
     row = _core.mouse_area(body, on_press=on_press, on_right_press=on_right_press, on_exit=on_exit,
@@ -478,52 +492,6 @@ def press_row(d: "Designer", key: str, label: str, on_press: Callable[[], Any], 
                                                          height="fill"),
                                                padding=(0, spacing.GUTTER), width="fill", height=height))
     return row
-
-
-def toolbox(d: "Designer", t: Theme) -> Any:
-    """Builds the toolbox: a search box, the pointer, and the components by category, each of which can be
-    picked or dragged onto the form. It is built again only when the search, the picked tool, the
-    components or the theme change."""
-    key = (_component._token(), t, d.toolbox_query, d.tool, tuple(_components.all_components()))
-    cached = d.__dict__.get("_toolbox_drawn")
-    if cached is not None and cached[0] == key:
-        return cached[1]
-    widget = _toolbox(d, t)
-    d._toolbox_drawn = (key, widget)
-    return widget
-
-
-def _toolbox(d: "Designer", t: Theme) -> Any:
-    query = d.toolbox_query.strip().lower()
-    rows: List[Any] = [
-        press_row(d, "tool:", tr("Pointer"), d.pick_tool(None), t, icon="mouse-pointer-2", selected=d.tool is None),
-    ]
-    for category, items in _components.categories().items():
-        shown = [c for c in items if not query or query in c.label.lower() or query in tr(c.label).lower()
-                 or query in c.type]
-        if not shown:
-            continue
-        rows.append(section(tr(category), t))
-        for spec in shown:
-            # press and drag onto the form (or a container), or click to pick it and then click on the form
-            role = _roles.of(spec)
-            rows.append(ui.tooltip(
-                press_row(d, f"tool:{spec.type}", tr(spec.label), lambda type_=spec.type: d.press_tool(type_), t,
-                          icon=spec.icon, selected=d.tool == spec.type, icon_color=_roles.color(role, t)),
-                f"{_roles.name(role)} · {plain_doc(tr(spec.description)) if spec.description else tr(spec.label)}",
-                position="right", theme=t))
-    if not query:  # a reusable component of your own joins the toolbox once it is created
-        rows.append(ui.tooltip(press_row(d, "tool:+component", tr("New component…"), d.new_component, t,
-                                         icon="plus", color="text_muted"),
-                               tr("A reusable piece for forms and other components, not a window"), position="right",
-                               theme=t))
-    search = ui.search_input(d.toolbox_query, d.set_toolbox_query, placeholder=tr("Search components…"), size="sm",
-                             theme=t)
-    return _core.column([
-        _core.container(_core.row([_core.container(search, width="fill"), role_legend(t)], spacing=6, align="center"),
-                        padding=(spacing.BLOCK, spacing.GUTTER)),
-        scroll_panel(_core.column(rows, width="fill", padding=(0, 0, spacing.BLOCK, 0))),
-    ], width="fill", height="fill")
 
 
 def role_legend(t: Theme) -> Any:
@@ -544,135 +512,6 @@ def legend_card(t: Theme) -> Any:
                                                   color="text_muted", theme=t), *lines], spacing=5), padding=(8, 10))
 
 
-OUTLINE_ROW = 24
-#: The text field that renames a control in the outline.
-RENAME_ID = "outline-rename"
-OUTLINE_ID = "outline"
-
-
-def _outline_children(form: Any, parent: Optional[str]) -> List[Any]:
-    """The visual children of ``parent`` in the order the outline lists them: the top-most first, like layers in
-    a drawing app; flex rows and grids in reading order."""
-    children = [c for c in form.children(parent) if _components.spec(c.type).visual]
-    holder = form.get(parent) if parent else None
-    if holder is not None and _components.spec(holder.type).container in ("flex", "grid"):
-        return children
-    return children[::-1]
-
-
-def outline_names(d: "Designer") -> List[str]:
-    """The controls in the outline, from top to bottom (the ones in a folded container are not there)."""
-    form = d.doc.form
-    out: List[str] = []
-
-    def add(parent: Optional[str]) -> None:
-        for c in _outline_children(form, parent):
-            out.append(c.name)
-            if _components.spec(c.type).container is not None and c.name not in d.folded:
-                add(c.name)
-
-    add(None)
-    return out + [c.name for c in form.controls if not _components.spec(c.type).visual]
-
-
-def outline(d: "Designer", t: Theme) -> Any:
-    """The form's controls as a tree: containers can be folded and get a "+" to add controls inside them."""
-    from . import component_view, scene_panel
-
-    doc = d.doc
-    form = doc.form
-    editor_eye = d.prefs.outline_eye == "editor"
-    token = (_component._token(), t)
-    drawn = d.__dict__.get("_outline_rows") or {}
-    kept: dict = {}  # each control's row, built again only when what it shows changes
-    root_end = _core.row([component_view.script_button(d, t),
-                          ui.icon_button("plus", lambda: d.open_add_child(None), size="xs",
-                                         tooltip=tr("Add a control"), theme=t)], spacing=0)
-    scene = getattr(doc, "is_scene", False)
-    rows: List[Any] = [press_row(d, "outline:", form.name, d.select_form, t, icon="component" if scene else "app-window",
-                                 icon_color=t.accent if scene else None, selected=not doc.selection,
-                                 height=OUTLINE_ROW, end=root_end)]
-
-    def add(parent: Optional[str], depth: int) -> None:
-        for c in _outline_children(form, parent):  # the non-visual components are listed at the end
-            spec = _components.spec(c.type)
-            container = spec.container is not None
-            folded = c.name in d.folded
-            members = None if container else scene_panel.child_members(c.type)  # a component placed here
-            opened = c.name in d.members_open
-            target = d.outline_target
-            drop = target[1] if target is not None and target[0] == c.name else None
-            key = (token, id(doc), c.type, c.visible, c.hidden_in_editor, editor_eye, c.locked, folded, depth,
-                   doc.is_selected(c.name), drop, bool(members), opened,
-                   d.name_buffer if d.renaming == c.name else None)
-            hit = drawn.get(c.name)
-            row = hit[1] if hit is not None and hit[0] == key else \
-                _outline_row(d, c, spec, depth, container, folded, bool(members), opened, drop, editor_eye, t)
-            kept[c.name] = (key, row)
-            rows.append(row)
-            if container and not folded:
-                add(c.name, depth + 1)
-            if members and opened:
-                rows.extend(scene_panel.member_rows(d, c, members, 4 + (depth + 1) * 14 + 20, t))
-
-    add(None, 0)
-    d._outline_rows = kept
-    tray = [c for c in form.controls if not _components.spec(c.type).visual]
-    if tray:  # timers, watchers... belong to the form but have no place on it
-        rows.append(_core.container(ui.label(tr("Non-visual"), size="xs", color="text_muted", theme=t),
-                                    padding=(6, spacing.GUTTER, 2, spacing.GUTTER + 4), width="fill"))
-        for c in tray:
-            spec = _components.spec(c.type)
-            rows.append(press_row(
-                d, f"outline:{c.name}", c.name, lambda n=c.name: d.press_outline(n), t,
-                icon=spec.icon, icon_color=_roles.icon_color(spec, t), selected=doc.is_selected(c.name), indent=4,
-                height=OUTLINE_ROW,
-                start=_core.space(width=20), color=None if c.enabled else "text_muted",
-                on_right_press=lambda n=c.name: d.open_outline_menu(n)))
-    return scroll_panel(_core.column(rows, width="fill"), id=OUTLINE_ID, on_scroll=d.outline_scrolled)
-
-
-def _outline_row(d: "Designer", c: Any, spec: Any, depth: int, container: bool, folded: bool, members: bool,
-                 opened: bool, drop: Optional[str], editor_eye: bool, t: Theme) -> Any:
-    """One control's row in the outline (``outline`` keeps it while what it shows stays the same)."""
-    from . import component_view
-
-    script = component_view.script_button(d, t, c.name)  # a designed component placed here: its own script
-    hidden = c.hidden_in_editor if editor_eye else not c.visible
-    eye = ui.icon_button("eye-off" if hidden else "eye", lambda n=c.name: d.toggle_eye(n), size="xs",
-                         tooltip=tr("Hide in the editor") if editor_eye else tr("Visible"), theme=t)
-    lock = ui.icon_button("lock" if c.locked else "lock-open",
-                          lambda n=c.name, v=c.locked: d.set_field(n, "locked", not v), size="xs",
-                          selected=c.locked, tooltip=tr("Lock"), theme=t)
-    # Only what is not as usual shows all the time; the rest of the buttons come up under the pointer.
-    end = _core.row([script, eye if hidden else None, lock if c.locked else None], spacing=0)
-    buttons = _core.row([
-        script,
-        ui.icon_button("plus", lambda n=c.name: d.open_add_child(n), size="xs", tooltip=tr("Add inside"),
-                       theme=t) if container else None,
-        eye, lock], spacing=0)
-    field = None
-    if d.renaming == c.name:
-        field = _core.container(
-            ui.input(d.name_buffer, d.set_name_buffer, id=RENAME_ID, size="sm", mono=True, theme=t), width="fill")
-    if container:
-        chevron = ui.icon_button("chevron-right" if folded else "chevron-down",
-                                 lambda n=c.name: d.toggle_folded(n), size="xs", theme=t)
-    elif members:
-        chevron = ui.icon_button("chevron-down" if opened else "chevron-right",
-                                 lambda n=c.name: d.toggle_members(n), size="xs",
-                                 tooltip=tr("Its properties and methods"), theme=t)
-    else:
-        chevron = _core.space(width=20)
-    # press to select, drag to reorder or to move into another container (or onto the form)
-    return press_row(
-        d, f"outline:{c.name}", c.name, lambda n=c.name: d.press_outline(n), t, icon=spec.icon,
-        icon_color=_roles.icon_color(spec, t), selected=d.doc.is_selected(c.name), indent=4 + depth * 14, start=chevron, height=OUTLINE_ROW,
-        end=end, hover_end=buttons, field=field, on_double_click=lambda n=c.name: d.start_rename(n),
-        color=None if c.visible and not c.hidden_in_editor else "text_muted",
-        on_right_press=lambda n=c.name: d.open_outline_menu(n),
-        on_move=lambda _x, y, n=c.name: d.hover_outline(n, y, OUTLINE_ROW),
-        on_exit=lambda n=c.name: d.leave_outline(n), drop=drop)
 
 # -- properties ------------------------------------------------------------------
 
@@ -1183,6 +1022,12 @@ def prop_color_editor(d: "Designer", value: Any, on_change: Callable[[Any], Any]
     """A color property: its swatch (click it for the color picker) and the token or ``#hex`` as text.
 
     Text that is not a color yet (``#`` while typing) leaves the swatch empty."""
+    return _core.row([prop_swatch(d, value, on_change, key), ui.input(str(value or ""), on_change, placeholder=tr(placeholder), size="sm",
+                                    mono=True, theme=t)], spacing=6, align="center")
+
+
+def prop_swatch(d: "Designer", value: Any, on_change: Callable[[Any], Any], key: str) -> Any:
+    """The swatch of a color property alone: a click opens the color picker."""
     from .runtime import theme_for
     from .styling import _using
 
@@ -1190,10 +1035,8 @@ def prop_color_editor(d: "Designer", value: Any, on_change: Callable[[Any], Any]
     d.picker_targets[picker] = (value, on_change)
     ft = theme_for(d.doc.form)
     with _using(ft):
-        box = ui.color_swatch(valid_color(value, ft) or "transparent", size=18,
-                              on_press=lambda: d.toggle_color_picker(None, picker))
-    return _core.row([box, ui.input(str(value or ""), on_change, placeholder=tr(placeholder), size="sm",
-                                    mono=True, theme=t)], spacing=6, align="center")
+        return ui.color_swatch(valid_color(value, ft) or "transparent", size=18,
+                               on_press=lambda: d.toggle_color_picker(None, picker))
 
 
 def color_popover(d: "Designer", t: Theme) -> Any:

@@ -3,7 +3,7 @@
 import pytest
 
 from pyzed import _core, designer, ui
-from pyzed.designer import canvas, commands, components, geometry, menus, panels, surface, thumbnails
+from pyzed.designer import canvas, commands, components, geometry, layers_panel, menus, panels, surface, thumbnails
 from pyzed.designer.app import Designer
 from pyzed.designer.document import Document
 from pyzed.designer.model import Form
@@ -377,7 +377,7 @@ def test_the_outline_scrolls_to_the_selection(app):
     for i in range(40):
         add(app.doc.form, "label", f"row{i}", 0, 0, 20, 10)
     app.folded = {"box"}
-    names = panels.outline_names(app)
+    names = layers_panel.names(app)
     assert "inner" not in names and len(names) == 44
     app.outline_scrolled({"y": 0, "height": 200})
     app.doc.select(names[0])

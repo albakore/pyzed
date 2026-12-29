@@ -9,6 +9,9 @@
 //! What is inside sees the pointer in its own coordinates, so gestures work the same at any zoom.
 //! `on_move` reports the pointer in those coordinates too, also outside the content and while a
 //! button pressed on the board is held, past its edges.
+//!
+//! A second child can float next to a part of the content (the bar of the selected control). It
+//! follows that part while the board moves, at its own size whatever the zoom.
 
 use std::collections::HashMap;
 
@@ -31,6 +34,8 @@ const ZOOM_STEP: f32 = 1.12;
 const TIGHT_MARGIN: f32 = 8.0;
 /// How many pixels of the content always stay in sight.
 const KEEP: f32 = 48.0;
+/// How far what floats stays from the edges of the board.
+const EDGE: f32 = 8.0;
 /// Thickness of the scroll bars and their distance to the edges.
 const BAR: f32 = 6.0;
 const BAR_GAP: f32 = 3.0;
@@ -43,6 +48,15 @@ pub struct Fit {
     pub area: Option<Rectangle>,
     /// The largest zoom it may use.
     pub max: f32,
+}
+
+/// What the floating child goes next to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Anchor {
+    /// In content coordinates.
+    pub area: Rectangle,
+    /// The space left between them when it goes over the area, and under it.
+    pub gap: (f32, f32),
 }
 
 #[derive(Debug, Clone)]
@@ -59,6 +73,7 @@ pub struct BoardProps {
     /// A rectangle drawn over everything, in content coordinates, and its color: what a selection dragged on the
     /// board covers, also outside the content.
     pub marquee: Option<(Rectangle, Color)>,
+    pub anchor: Option<Anchor>,
     pub on_zoom: Option<PyMsg>,
     pub on_move: Option<PyMsg>,
     pub on_press: Option<PyMsg>,
@@ -97,6 +112,8 @@ struct State {
     /// The board and content sizes of the last layout.
     size: Size,
     content: Size,
+    /// The size of what floats.
+    floating: Size,
     modifiers: keyboard::Modifiers,
     space: bool,
     grab: Option<Grab>,
@@ -187,6 +204,44 @@ impl State {
         view.auto = fit.area.is_none();
     }
 
+    /// Where the floating child goes in the board: centered over its area, under it when there is no room over
+    /// it, or inside its top edge when it takes all the height. `None` while the area is out of sight.
+    fn beside(&self, anchor: Anchor) -> Option<Vector> {
+        let view = self.view.unwrap_or(START);
+        let area = Rectangle::new(
+            Point::new(
+                anchor.area.x * view.zoom + view.offset.x,
+                anchor.area.y * view.zoom + view.offset.y,
+            ),
+            Size::new(
+                anchor.area.width * view.zoom,
+                anchor.area.height * view.zoom,
+            ),
+        );
+        let (size, room) = (self.floating, self.size);
+        let hidden = area.x > room.width
+            || area.y > room.height
+            || area.x + area.width < 0.0
+            || area.y + area.height < 0.0;
+        if hidden || size.width <= 0.0 {
+            return None;
+        }
+        let fits = |at: f32, length: f32, room: f32| at.min(room - length - EDGE).max(EDGE);
+        let over = area.y - anchor.gap.0 - size.height;
+        let under = area.y + area.height + anchor.gap.1;
+        let y = if over >= EDGE {
+            over
+        } else if under + size.height + EDGE <= room.height {
+            under
+        } else {
+            area.y + EDGE
+        };
+        Some(Vector::new(
+            fits(area.center_x() - size.width / 2.0, size.width, room.width).round(),
+            fits(y, size.height, room.height).round(),
+        ))
+    }
+
     /// The scroll bars' handles in the board (horizontal, vertical), where there is something out of sight.
     fn bars(&self) -> [Option<Rectangle>; 2] {
         let shown = self.shown();
@@ -256,12 +311,26 @@ const START: View = View {
 
 pub struct Board<'a> {
     content: Element<'a, Message>,
+    floating: Element<'a, Message>,
     props: BoardProps,
 }
 
 impl<'a> Board<'a> {
-    pub fn new(content: Element<'a, Message>, props: BoardProps) -> Self {
-        Self { content, props }
+    pub fn new(
+        content: Element<'a, Message>,
+        floating: Option<Element<'a, Message>>,
+        props: BoardProps,
+    ) -> Self {
+        Self {
+            content,
+            floating: floating.unwrap_or_else(|| iced::widget::Space::new().into()),
+            props,
+        }
+    }
+
+    /// How far the floating child is moved from its layout, at the board's corner; `None` if it does not show.
+    fn float_by(&self, state: &State) -> Option<Vector> {
+        self.props.anchor.and_then(|anchor| state.beside(anchor))
     }
 }
 
@@ -278,7 +347,7 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
     }
 
     fn children(&self) -> Vec<Tree> {
-        vec![Tree::new(&self.content)]
+        vec![Tree::new(&self.content), Tree::new(&self.floating)]
     }
 
     fn diff(&self, tree: &mut Tree) {
@@ -292,7 +361,7 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
             state.grab = None;
             state.held = false;
         }
-        tree.diff_children(std::slice::from_ref(&self.content));
+        tree.diff_children(&[self.content.as_widget(), self.floating.as_widget()]);
     }
 
     fn size(&self) -> Size<Length> {
@@ -311,10 +380,16 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
             renderer,
             &layout::Limits::new(Size::ZERO, Size::INFINITE),
         );
+        let floating = self.floating.as_widget_mut().layout(
+            &mut tree.children[1],
+            renderer,
+            &layout::Limits::new(Size::ZERO, size),
+        );
         let state = tree.state.downcast_mut::<State>();
         let resized = state.size != size;
         state.size = size;
         state.content = node.size();
+        state.floating = floating.size();
         let BoardProps {
             zoom,
             fit,
@@ -348,7 +423,7 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
                 }
             }
         }
-        layout::Node::with_children(size, vec![node])
+        layout::Node::with_children(size, vec![node, floating])
     }
 
     fn operate(
@@ -368,6 +443,14 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
                 renderer,
                 operation,
             );
+            if self.props.anchor.is_some() {
+                self.floating.as_widget_mut().operate(
+                    &mut tree.children[1],
+                    layout.child(1),
+                    renderer,
+                    operation,
+                );
+            }
         });
     }
 
@@ -402,6 +485,48 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
         let child = layout.child(0);
         let state = tree.state.downcast_mut::<State>();
         let props = &self.props;
+
+        // What floats goes first: it is over the content.
+        let mut cursor_inside = cursor;
+        if let Some(by) = props.anchor.and_then(|anchor| state.beside(anchor)) {
+            let floating = layout.child(1);
+            let busy = state.held || state.grab.is_some();
+            let on_it = !busy && cursor.is_over(floating.bounds() + by);
+            let moved;
+            let event = match event {
+                Event::Mouse(mouse::Event::CursorMoved { position }) => {
+                    moved = Event::Mouse(mouse::Event::CursorMoved {
+                        position: *position - by,
+                    });
+                    &moved
+                }
+                _ => event,
+            };
+            self.floating.as_widget_mut().update(
+                &mut tree.children[1],
+                event,
+                floating,
+                if busy || !cursor.is_over(bounds) {
+                    mouse::Cursor::Unavailable
+                } else {
+                    cursor * Transformation::translate(-by.x, -by.y)
+                },
+                renderer,
+                clipboard,
+                shell,
+                &(viewport.intersection(&bounds).unwrap_or(bounds) - by),
+            );
+            if on_it {
+                cursor_inside = mouse::Cursor::Unavailable;
+                if matches!(event, Event::Mouse(mouse::Event::ButtonPressed(_))) {
+                    shell.capture_event(); // between its buttons: not a press on the content under it
+                }
+                if shell.is_event_captured() {
+                    return;
+                }
+            }
+        }
+
         let over = cursor.position_over(bounds);
         let inside = over.map(|p| Point::new(p.x - bounds.x, p.y - bounds.y));
 
@@ -500,7 +625,7 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
         if !shell.is_event_captured() {
             // What is out of the board (cut off) must not take the pointer.
             let reach = if over.is_some() || state.held {
-                cursor * inverse
+                cursor_inside * inverse
             } else {
                 mouse::Cursor::Unavailable
             };
@@ -618,6 +743,23 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
         if state.over_bar.is_some() {
             return mouse::Interaction::Idle;
         }
+        if let Some(by) = self.float_by(state)
+            && !state.held
+            && cursor.is_over(layout.child(1).bounds() + by)
+        {
+            let shown = self.floating.as_widget().mouse_interaction(
+                &tree.children[1],
+                layout.child(1),
+                cursor * Transformation::translate(-by.x, -by.y),
+                &(viewport.intersection(&bounds).unwrap_or(bounds) - by),
+                renderer,
+            );
+            return if shown == mouse::Interaction::None {
+                mouse::Interaction::Idle
+            } else {
+                shown
+            };
+        }
         if state.space {
             return mouse::Interaction::Grab;
         }
@@ -650,7 +792,11 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
         let child = layout.child(0);
         let transformation = state.transformation(bounds, child.position());
         let inverse = transformation.inverse();
-        let reach = if cursor.is_over(bounds) && state.grab.is_none() && !self.props.inert {
+        let floating = self.float_by(state);
+        let on_floating =
+            floating.is_some_and(|by| !state.held && cursor.is_over(layout.child(1).bounds() + by));
+        let free = cursor.is_over(bounds) && state.grab.is_none() && !self.props.inert;
+        let reach = if free && !on_floating {
             cursor * inverse
         } else {
             mouse::Cursor::Unavailable
@@ -668,6 +814,25 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
                 );
             });
         });
+        if let Some(by) = floating {
+            renderer.with_layer(visible, |renderer| {
+                renderer.with_translation(by, |renderer| {
+                    self.floating.as_widget().draw(
+                        &tree.children[1],
+                        renderer,
+                        theme,
+                        style,
+                        layout.child(1),
+                        if free && on_floating {
+                            cursor * Transformation::translate(-by.x, -by.y)
+                        } else {
+                            mouse::Cursor::Unavailable
+                        },
+                        &(visible - by),
+                    );
+                });
+            });
+        }
         let bars = state.bars();
         if bars.iter().all(Option::is_none) && self.props.marquee.is_none() {
             return;
@@ -726,18 +891,40 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Board<'_> {
         let child = layout.child(0);
         let transformation = Transformation::translate(translation.x, translation.y)
             * state.transformation(layout.bounds(), child.position());
-        let content = self.content.as_widget_mut().overlay(
-            &mut tree.children[0],
-            child,
-            renderer,
-            &(*viewport * transformation.inverse()),
-            Vector::ZERO,
-        )?;
-        Some(overlay::Element::new(Box::new(Scaled {
-            content,
-            transformation,
-            node: layout::Node::default(),
-        })))
+        let by = self.float_by(state);
+        let (first, second) = tree.children.split_at_mut(1);
+        let content = self
+            .content
+            .as_widget_mut()
+            .overlay(
+                &mut first[0],
+                child,
+                renderer,
+                &(*viewport * transformation.inverse()),
+                Vector::ZERO,
+            )
+            .map(|content| {
+                overlay::Element::new(Box::new(Scaled {
+                    content,
+                    transformation,
+                    node: layout::Node::default(),
+                }))
+            });
+        let floating = by.and_then(|by| {
+            self.floating.as_widget_mut().overlay(
+                &mut second[0],
+                layout.child(1),
+                renderer,
+                viewport,
+                translation + by,
+            )
+        });
+        match (content, floating) {
+            (Some(content), Some(floating)) => {
+                Some(overlay::Group::with_children(vec![content, floating]).overlay())
+            }
+            (content, floating) => content.or(floating),
+        }
     }
 }
 

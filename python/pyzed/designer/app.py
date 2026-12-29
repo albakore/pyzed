@@ -36,7 +36,8 @@ from . import canvas as _canvas
 from . import spacing
 from . import code as _code
 from . import components as _components
-from . import agent_panel, code_panel, dialogs, docks, file_scan, geometry, panels, preferences, project_panel, surface
+from . import agent_panel, code_panel, dialogs, docks, file_scan, geometry, insert_panel, layers_panel, panels
+from . import preferences, project_panel, surface
 from . import agent_thread
 from . import component_view
 from . import profiles as _profiles
@@ -259,10 +260,17 @@ class Designer(App):
         self.left_ratio = 0.62
         #: How much of the area under the toolbox the Outline takes in a component (the Members list gets the rest).
         self.members_ratio = 0.5
+        #: What the Insert panel is filtered by: the text searched, the kind picked and the sections folded.
         self.toolbox_query = ""
+        self.insert_kind = ""
+        self.insert_folded: set = set()
+        self.insert_recent: Tuple[str, ...] = tuple(self.prefs.recent_components[:insert_panel.RECENT])
+        #: What the Layers panel is filtered by.
+        self.layers_query = ""
         #: What the Properties panel is filtered by.
         self.prop_query = ""
         self.name_buffer = ""
+        self.quick_menu: Optional[str] = None  # the menu open in the quick bar (see ``quick_bar``)
         self.renaming: Optional[str] = None  # the control being renamed in the outline
         self.outline_view: Tuple[float, float] = (0.0, 200.0)  # the part of the outline in sight: from, height
         self.folded: set = set()  # containers folded in the outline
@@ -443,6 +451,7 @@ class Designer(App):
         primary = self.doc.primary
         self.name_buffer = primary.name if primary else ""
         self.menu = None
+        self.quick_menu = None
         self.color_picker = None
         self.renaming = None
 
@@ -462,12 +471,14 @@ class Designer(App):
         if primary is None:
             return None
         self.folded.difference_update(c.name for c in self.doc.form.ancestors(primary.name))
-        names = panels.outline_names(self)
-        y = (names.index(primary.name) + 1) * panels.OUTLINE_ROW  # the form's row goes first
-        top, height = self.outline_view
-        if top <= y and y + panels.OUTLINE_ROW <= top + height:
+        names = layers_panel.names(self)
+        if primary.name not in names:  # the search leaves it out
             return None
-        return _core.Command.scroll_to(panels.OUTLINE_ID, y=max(y - height / 2, 0))
+        y = (names.index(primary.name) + 1) * layers_panel.ROW  # the form's row goes first
+        top, height = self.outline_view
+        if top <= y and y + layers_panel.ROW <= top + height:
+            return None
+        return _core.Command.scroll_to(layers_panel.LIST_ID, y=max(y - height / 2, 0))
 
     def select_parent(self) -> Any:
         """Selects the container that holds the selection, or the form when nothing does."""
@@ -552,14 +563,26 @@ class Designer(App):
         doc = self.doc
         parent = doc.form.get(self.add_parent) if self.add_parent else None
         self.dialog = None
+        self.note_used(type_)
         if parent is not None:
-            doc.add(type_, 8, 8, snap=self.snap, parent=parent.name)
+            doc.add(type_, *self._free_spot(8, 8, parent.name), snap=self.snap, parent=parent.name)
             self.folded.discard(parent.name)
         else:
             spec = _components.get(type_)
-            doc.add(type_, (doc.form.width - spec.size[0]) / 2, (doc.form.height - spec.size[1]) / 2, snap=self.snap)
+            at = (doc.form.width - spec.size[0]) / 2, (doc.form.height - spec.size[1]) / 2
+            doc.add(type_, *self._free_spot(*at, None), snap=self.snap)
         self.right_tab = "properties"
         self._selection_changed()
+
+    def _free_spot(self, x: float, y: float, parent: Optional[str]) -> Tuple[float, float]:
+        """``(x, y)`` inside ``parent``, or a little further down and right while another control starts there, so
+        a new one never hides the one added before."""
+        form = self.doc.form
+        step = max(form.grid, 8) * 2
+        taken = [(c.x, c.y) for c in form.children(parent)]
+        while any(abs(x - left) < step / 2 and abs(y - top) < step / 2 for left, top in taken):
+            x, y = x + step, y + step
+        return x, y
 
     def set_picker_query(self, text: str) -> None:
         """Filters the component picker or palette by ``text`` and moves the highlight to the first row."""
@@ -601,6 +624,7 @@ class Designer(App):
     def add_non_visual(self, type_: str) -> None:
         """Adds a non-visual component (a timer, a file watcher...) to the form's tray and selects it."""
         self.doc.add(type_, 0, 0, snap=False)
+        self.note_used(type_)
         self.tool = None
         self.focus = "canvas"
         self.right_tab = "properties"
@@ -614,12 +638,70 @@ class Designer(App):
         self.doc.select(name)
         self._selection_changed()
 
+    def note_used(self, type_: str) -> None:
+        """Puts the component ``type_``, just placed, first in the Insert panel's recent ones."""
+        if self.prefs.recent_components[:1] != [type_]:
+            self.prefs.use_component(type_)
+            preferences.save(self.prefs)
+
+    def refresh_recent(self) -> None:
+        """Shows the components placed last in the Insert panel. They are not brought up to date as each one is
+        placed, which would move the others from under the pointer."""
+        self.insert_recent = tuple(self.prefs.recent_components[:insert_panel.RECENT])
+
     def set_toolbox_query(self, text: str) -> None:
-        """Filters the toolbox by ``text``."""
+        """Filters the components of the Insert panel by ``text``."""
+        self.focus = "panel"  # Backspace and Delete are for the text
+        if not text:
+            self.refresh_recent()
         self.toolbox_query = text
+
+    def set_insert_kind(self, kind: str) -> None:
+        """Keeps only one kind of component in the Insert panel (``""`` for all, see ``insert_panel.KINDS``)."""
+        self.refresh_recent()
+        self.insert_kind = "" if kind == self.insert_kind else kind
+
+    def fold_insert(self, title: str) -> None:
+        """Folds or unfolds the section ``title`` of the Insert panel."""
+        self.insert_folded ^= {title}
+
+    def found_components(self) -> List[Any]:
+        """The components the search of the Insert panel finds, of the kind picked there, the best first."""
+        kind = self.insert_kind
+        return insert_panel.found(self.toolbox_query, [spec for spec in _components.all_components()
+                                                       if not kind or insert_panel.kind_of(spec) == kind])
+
+    def pick_found(self) -> Any:
+        """Enter in the search of the Insert panel: picks the first component found, ready to place."""
+        specs = self.found_components() if self.toolbox_query.strip() else []
+        if not specs:
+            return None
+        self.set_toolbox_query("")
+        if self.tool != specs[0].type:
+            self.pick_tool(specs[0].type)()
+        self.focus = "panel"  # this same Enter would open the selected control's code
+        return _core.Command.focus("canvas")  # out of the search: the next keys are for the form
+
+    def place_component(self, type_: str) -> None:
+        """Double click on a component of the Insert panel: puts it in the selected container, or in the middle of
+        the form."""
+        self.carry = self.tool = None
+        if not _components.get(type_).visual:  # its first click has already added it
+            return
+        primary = self.doc.primary
+        holder = primary is not None and _components.spec(primary.type).container is not None
+        self.add_parent = primary.name if primary is not None and holder else None
+        self.add_child(type_)
+        self.focus = "canvas"
+
+    def set_layers_query(self, text: str) -> None:
+        """Filters the Layers panel by ``text``."""
+        self.focus = "panel"
+        self.layers_query = text
 
     def set_prop_query(self, text: str) -> None:
         """Shows only the properties whose name has ``text``."""
+        self.focus = "panel"
         self.prop_query = text
 
     # -- pointer gestures on the surface ------------------------------------
@@ -721,7 +803,7 @@ class Designer(App):
 
     def _outline_range(self, first: str, last: str) -> List[str]:
         """The controls listed in the outline from ``first`` to ``last``, in whichever order they are."""
-        names = panels.outline_names(self)
+        names = layers_panel.names(self)
         if first not in names or last not in names:
             return [last]
         a, b = sorted((names.index(first), names.index(last)))
@@ -805,6 +887,7 @@ class Designer(App):
         index = self._flow_index(parent, *at)
         ox, oy = _layout.origin(doc.form, rects, parent)
         control = doc.add(type_, at[0] - ox, at[1] - oy, snap=self.snap, parent=parent)
+        self.note_used(type_)
         if index is not None:
             doc.reparent([control.name], parent, index=index)
         self.tool = None
@@ -841,11 +924,8 @@ class Designer(App):
             parent = control.parent
             siblings = [c.name for c in form.children(parent) if c.name not in names]
             position = siblings.index(target)
-            holder = form.get(parent) if parent else None
-            flowing = holder is not None and _layout.kind(holder) in ("flex", "grid")
-            # the outline lists flex and grid children in order, and the others top-most first
-            below = zone == "after"
-            index = position + 1 if below == flowing else position
+            # the panel lists them in the form's order, or what is in front first
+            index = position + 1 if (zone == "after") == layers_panel.in_order(self, parent) else position
         if parent is not None and not all(doc.can_contain(parent, n) for n in names):
             return
         if doc.reparent(names, parent, index=index, at=at):
@@ -1161,6 +1241,7 @@ class Designer(App):
                 doc.add(self.tool, band[0] - ox, band[1] - oy, band[2], band[3], snap=self.snap, parent=parent)
             else:
                 doc.add(self.tool, drag.start[0] - ox, drag.start[1] - oy, snap=self.snap, parent=parent)
+            self.note_used(self.tool)
             self.tool = None
             self.right_tab = "properties"
             self._selection_changed()
@@ -1207,6 +1288,30 @@ class Designer(App):
     def close_menu(self) -> None:
         """Closes the control context menu."""
         self.menu = None
+
+    # -- quick bar --------------------------------------------------------------
+    def toggle_quick_menu(self, menu: str) -> None:
+        """Opens the menu ``menu`` of the quick bar, or closes it if it is open."""
+        self.quick_menu = None if self.quick_menu == menu else menu
+
+    def close_quick_menu(self) -> None:
+        """Closes the menu of the quick bar."""
+        self.quick_menu = None
+
+    def change_type(self, name: str, type_: str) -> None:
+        """Turns the control ``name`` into a ``type_`` with what both have (see ``Document.change_type``)."""
+        self.quick_menu = None
+        if self.doc.change_type(name, type_):
+            self.color_picker = None
+
+    def set_quick(self, name: str, key: str, value: Any) -> None:
+        """A choice of the quick bar: sets the property ``key`` of the control ``name``."""
+        self.quick_menu = None
+        self.doc.set_prop(name, key, value)
+
+    def ask_agent(self, names: Sequence[str]) -> Any:
+        """Opens the Agent panel with a message about the controls ``names``, ready to be finished."""
+        return self.agent.compose(tr("Change {names} so that ", names=", ".join(f"`{n}`" for n in names)))
 
     def _menu_action(self, action: Callable[[], Any]) -> Callable[[], Any]:
         def run() -> Any:
@@ -1575,16 +1680,17 @@ class Designer(App):
         self.name_buffer = text
 
     def start_rename(self, name: str) -> Any:
-        """Turns the name of control ``name`` in the outline into a text field, to type a new one."""
+        """Turns the name of control ``name`` in the Layers panel into a text field, to type a new one."""
         if self.doc.form.get(name) is None:
             return None
         self.carry = None
         self.doc.select(name)
         self._selection_changed()
-        shown = self.show_panel("design")
+        self.layers_query = ""
+        shown = self.show_panel(self.layers_place)
         self.renaming = name
         self.focus = "rename"  # what is typed is not for the canvas
-        field = _core.Command.select_all(panels.RENAME_ID)
+        field = _core.Command.select_all(layers_panel.RENAME_ID)
         return field if shown is None else [shown, field]
 
     def finish_rename(self, name: Optional[str] = None) -> Optional[str]:
@@ -1620,9 +1726,14 @@ class Designer(App):
 
     # -- docks ------------------------------------------------------------------
     @property
+    def layers_place(self) -> str:
+        """The panel with the layers: their own, or Insert while they are shown under the components."""
+        return "design" if self.prefs.layers_below else "layers"
+
+    @property
     def left_tab(self) -> str:
-        """The panel shown with the toolbox ("design" or "project"), wherever it is docked."""
-        return "project" if self.layout.is_showing("project", self) else "design"
+        """The panel shown on the side of the components ("design", "layers" or "project"), wherever it is docked."""
+        return next((panel for panel in ("project", "layers") if self.layout.is_showing(panel, self)), "design")
 
     @left_tab.setter
     def left_tab(self, tab: str) -> None:
@@ -1638,7 +1749,7 @@ class Designer(App):
         self.layout.show(tab)
 
     def set_left_tab(self, tab: str) -> None:
-        """Shows the panel ``tab`` ("design" or "project")."""
+        """Shows the panel ``tab`` ("design", "layers" or "project")."""
         self.left_tab = tab
 
     def set_right_tab(self, tab: str) -> None:
@@ -1659,6 +1770,8 @@ class Designer(App):
             self.console.pinned = True
         if panel == "logs":
             self.logs.pinned = True
+        if panel == "design":
+            self.refresh_recent()
         _logs.log("layout").debug("Showed the %s panel", panel)
         shown = self.dock_windows.reveal(panel)
         self.layout.menu = None
@@ -1667,8 +1780,12 @@ class Designer(App):
 
     def toggle_agent(self) -> Any:
         """Shows the Agent panel and focuses its message box, or hides its dock when it is showing."""
-        if self.layout.is_showing("agent", self):
-            place = self.layout.docks["agent"]
+        return self.toggle_panel("agent")
+
+    def toggle_panel(self, panel: str) -> Any:
+        """Shows the panel ``panel``, ready to type where it takes text, or hides its dock when it is showing."""
+        if self.layout.is_showing(panel, self):
+            place = self.layout.docks[panel]
             if place in preferences.DOCKS:
                 self.toggle_dock(place)
             else:  # in the center or a window: the document comes back to the front
@@ -1676,8 +1793,16 @@ class Designer(App):
                 if pane is not None and pane.docs:
                     pane.front = None
             return None
-        self.show_panel("agent")
-        return _core.Command.focus(agent_panel.INPUT_ID)
+        if panel == "search":
+            return self.search.open()
+        shown = self.show_panel(panel)
+        return _core.Command.focus(agent_panel.INPUT_ID) if panel == "agent" else shown
+
+    def open_panel_menu(self, panel: str) -> Any:
+        """Right click on the icon of ``panel`` in the side bar: shows it with the menu that moves it open."""
+        shown = None if self.layout.is_showing(panel, self) else self.show_panel(panel)
+        self.layout.menu = self.layout.docks[panel]
+        return shown
 
     def move_panel(self, panel: str, dock: str) -> Any:
         """Moves the panel ``panel`` to the dock ``dock`` (or a panel window) and saves the layout."""
@@ -3017,6 +3142,8 @@ class Designer(App):
                 self.tab_editor.stop()
             elif self.tool:
                 self.tool = None
+            elif self.focus == "panel" and (self.toolbox_query or self.layers_query):
+                self.toolbox_query = self.layers_query = ""
             elif self.focus == "canvas" and self.revealed[0] is not None:
                 self.select_form()  # leave the hidden dialog being edited
             elif self.focus == "canvas" and self.doc.selection:
