@@ -120,7 +120,7 @@ plurales, idiomas de respaldo y cambiar el idioma en tiempo de ejecución.
 
 ## Vista previa con otro tema o idioma
 
-**Ver → Vista previa con tema…** y **Ver → Vista previa con idioma…** eligen un tema y un idioma para el lienzo sin
+**Ver → Vista previa → Vista previa con tema…** y **Ver → Vista previa → Vista previa con idioma…** eligen un tema y un idioma para el lienzo sin
 tocar el formulario: el formulario conserva su tema y la app su idioma, y la primera entrada de cada selector vuelve a
 ellos.
 

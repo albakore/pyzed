@@ -386,11 +386,11 @@
       "fps": 24,
       "duration": 7.92,
       "recorded": "off-screen",
-      "quality": 58,
+      "quality": 62,
       "webp": "media/designer-place-controls.webp",
-      "webp_bytes": 195348,
+      "webp_bytes": 199168,
       "poster": "media/designer-place-controls.poster.webp",
-      "poster_bytes": 41280
+      "poster_bytes": 43146
     },
     {
       "name": "designer-tabs-anywhere",

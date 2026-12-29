@@ -1270,7 +1270,7 @@ Detects mouse events over its content.
 | `on_scroll` | Callable that receives `(dx, dy)` in lines when the wheel is used. |
 | `on_middle_press` | Middle-button click. |
 | `on_middle_release` | Middle button released (pan gestures, for example). |
-| `cursor` | `"pointer"`, `"text"`, `"grab"`, `"grabbing"`, `"crosshair"`, `"not-allowed"`, `"resize-horizontal"`, `"resize-vertical"`, `"move"` or `"default"`. |
+| `cursor` | `"pointer"`, `"text"`, `"grab"`, `"grabbing"`, `"crosshair"`, `"not-allowed"`, `"resize-horizontal"`, `"resize-vertical"`, `"resize-diagonal-down"`, `"resize-diagonal-up"`, `"move"` or `"default"`. |
 
 ### `hover`
 

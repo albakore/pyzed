@@ -45,7 +45,7 @@ shows the traceback, with a notification naming the error.
 
 ## The console
 
-The **Console** panel (bottom dock, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd> or **View → Console**) shows what
+The **Console** panel (bottom dock, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd> or **View → Panels → Console**) shows what
 the running form does, without leaving the editor:
 
 ![The console after a few clicks and an error](../../../../screenshots/designer-console.png)
@@ -92,7 +92,7 @@ A **right click** on a line opens its menu:
 
 ## The Logs panel
 
-**View → Logs** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd>) opens the **Logs** panel, the editor's own log:
+**View → Panels → Logs** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd>) opens the **Logs** panel, the editor's own log:
 everything Pyzed Design does and every error it meets, while the console is about your running form. Like any
 panel, it can go to another dock or a window of its own.
 

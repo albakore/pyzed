@@ -859,6 +859,8 @@ number_field(
     steppers=True,
     drag=True,
     drag_step=None,
+    placeholder=None,
+    start=None,
     theme=None,
 )
 ```
@@ -884,6 +886,8 @@ Un campo numérico con botones −/+ que también se puede arrastrar, como en Fi
 | `steppers` | Muestra los botones −/+ (`False`: un campo compacto, como en una rejilla de propiedades). |
 | `drag` | Deja cambiarlo arrastrando el ratón (`False`: un campo de texto normal). |
 | `drag_step` | Cuánto suma cada píxel arrastrado (por defecto `step`, hasta 1; los pasos menores de 1 piden tres píxeles cada uno). |
+| `placeholder` | Se muestra en lugar del número cuando `value` es `None` (un número sin fijar, `"Auto"`). |
+| `start` | El número del que parten el arrastre y los botones cuando `value` es `None`. |
 | `theme` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
 
 ### `split_button`

@@ -121,7 +121,7 @@ cambia desde un script y `Control.animations` las lee. Para reproducir una desde
 ## Animaciones con línea de tiempo
 
 Para animaciones que mueven varios controles a la vez (una entrada, una transición entre estados), abre
-el panel **Animation** desde **View → Animation** (`Ctrl+Shift+M`). Edita **clips**: líneas de tiempo
+el panel **Animation** desde **View → Panels → Animation** (`Ctrl+Shift+M`). Edita **clips**: líneas de tiempo
 guardadas en el `.pzform` que se reproducen igual que con [`pz.AnimationPlayer`](/pyzed/es/animation/timeline/)
 en código.
 

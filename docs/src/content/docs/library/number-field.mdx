@@ -247,6 +247,8 @@ number_field(
     steppers=True,
     drag=True,
     drag_step=None,
+    placeholder=None,
+    start=None,
     theme=None,
 )
 ```
@@ -270,6 +272,8 @@ A numeric field with −/+ buttons that you can also drag, like Figma's. `on_cha
 | `steppers` | `True` | Shows the −/+ buttons (`False`: a compact field, as in a property grid). |
 | `drag` | `True` | Lets the mouse change it by dragging (`False`: a plain text field). |
 | `drag_step` | `None` | How much each pixel dragged adds (by default `step`, up to 1; steps under 1 take three pixels each). |
+| `placeholder` | `None` | Shown instead of the number while `value` is `None` (a number not set, `"Auto"`). |
+| `start` | `None` | The number a drag or a button starts from while `value` is `None`. |
 | `theme` | `None` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
 Events: `on_change`, `on_submit` ([events](#events)).

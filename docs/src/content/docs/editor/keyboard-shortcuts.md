@@ -72,21 +72,35 @@ the code editor keeps it while you type; click the canvas again to get the canva
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Redo |
 | <kbd>Enter</kbd> | Open the code of the selected control's main event |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Select the container that holds the selection |
+| <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>←</kbd> | Select the next or previous control beside it |
+| <kbd>F2</kbd> | Rename the selected control in the outline |
+| <kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd> | Zoom the canvas in, out, back to 100% |
+| <kbd>Shift</kbd>+<kbd>1</kbd>, <kbd>Shift</kbd>+<kbd>2</kbd> | Zoom to fit the form, zoom to the selection |
 | <kbd>G</kbd> | Show or hide the grid |
-| <kbd>Esc</kbd> | Cancel a drag, close a menu, leave the [tab order](/pyzed/editor/toolbox-and-canvas/#tab-order) mode, or drop the placing tool and go back to the pointer |
+| <kbd>Esc</kbd> | Cancel a drag, close a menu, leave the [tab order](/pyzed/editor/toolbox-and-canvas/#tab-order) mode, drop the placing tool, or select the container of the selection (the form, when there is none) |
 
 ## Mouse
 
 | Gesture | Action |
 | --- | --- |
 | Click | Select a control (on a selected one: make it the primary one) |
+| <kbd>Shift</kbd>+click, <kbd>Ctrl</kbd>+click | Add a control to the selection, or take it out |
 | Drag a control | Move the selection; drop on a container to put it inside |
-| Drag a handle | Resize |
-| Drag on an empty spot | Rubber-band selection |
+| <kbd>Alt</kbd>+drag a control | Move a copy of it |
+| <kbd>Shift</kbd> while moving | Keep to one axis |
+| Drag a handle | Resize (<kbd>Shift</kbd> keeps the proportions) |
+| <kbd>Ctrl</kbd> while moving or resizing | No snapping |
+| Hold <kbd>Alt</kbd> and point at a control | Distance from the selection to it |
+| Drag on an empty spot | Rubber-band selection (<kbd>Shift</kbd> adds to it) |
+| Wheel on the canvas | Move the canvas (<kbd>Shift</kbd>: sideways) |
+| <kbd>Ctrl</kbd>+wheel on the canvas | Zoom around the pointer |
+| <kbd>Space</kbd>+drag, or drag with the middle button | Move the canvas |
 | Double-click a control | Open its main event's code, or a designed component in its tab |
 | Right-click | Context menu |
 | Drag a number sideways (Properties) | Lower or raise it; double-click it to type |
 | Drag from the toolbox | Place a control where you drop it |
+| Double-click an outline name | Rename the control |
 | Drag an outline row | Reorder, or move into another container |
 | Drag the grip under the form | Resize the form |
 | <kbd>Ctrl</kbd>+wheel in the code editor | Font size |

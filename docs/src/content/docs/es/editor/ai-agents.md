@@ -14,7 +14,7 @@ normal de deshacer, y puedes rechazar toda la ejecución de una vez.
 
 ## Primeros pasos
 
-1. Abre el panel: la pestaña **Agente** del dock derecho, **Ver → Panel del agente** o <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>.
+1. Abre el panel: la pestaña **Agente** del dock derecho, **Ver → Paneles → Agente** o <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>.
 2. La primera vez el panel te pide **conectar un modelo** y muestra los proveedores principales. Pulsa uno para
    [iniciar sesión con el navegador](#iniciar-sesión), o **Todos los proveedores…** para el resto.
 3. Escribe lo que quieres y pulsa <kbd>Intro</kbd>.
@@ -208,8 +208,8 @@ archivos y antes de ejecutar la app.
 
 ## Generar formularios y componentes
 
-**Ver → Generar un formulario con IA…** y **Generar un componente con IA…** (también en la paleta de comandos)
-abren el panel con el principio de la petición ya escrito: termina la frase y pulsa <kbd>Intro</kbd>. Por ejemplo:
+**☰ → Generar con IA** ofrece un formulario o un componente (también en la paleta de comandos):
+los dos abren el panel con el principio de la petición ya escrito: termina la frase y pulsa <kbd>Intro</kbd>. Por ejemplo:
 
 > Crea un formulario nuevo para un cliente: nombre, correo, un desplegable de país y botones Guardar / Cancelar;
 > Guardar valida el correo y muestra un aviso.

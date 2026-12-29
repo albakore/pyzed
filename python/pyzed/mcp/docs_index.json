@@ -4622,7 +4622,7 @@
      "on_double_click": "Double click.",
      "on_enter": "The mouse enters.",
      "on_exit": "The mouse leaves.",
-     "cursor": "`\"pointer\"`, `\"text\"`, `\"grab\"`, `\"grabbing\"`, `\"crosshair\"`, `\"not-allowed\"`, `\"resize-horizontal\"`, `\"resize-vertical\"`, `\"move\"` or `\"default\"`.",
+     "cursor": "`\"pointer\"`, `\"text\"`, `\"grab\"`, `\"grabbing\"`, `\"crosshair\"`, `\"not-allowed\"`, `\"resize-horizontal\"`, `\"resize-vertical\"`, `\"resize-diagonal-down\"`, `\"resize-diagonal-up\"`, `\"move\"` or `\"default\"`.",
      "on_scroll": "Callable that receives `(dx, dy)` in lines when the wheel is used."
     }
    },
@@ -5225,6 +5225,8 @@
     "params": {
      "steppers": "Shows the −/+ buttons (`False`: a compact field, as in a property grid).",
      "drag": "Lets the mouse change it by dragging (`False`: a plain text field).",
+     "placeholder": "Shown instead of the number while `value` is `None` (a number not set, `\"Auto\"`).",
+     "start": "The number a drag or a button starts from while `value` is `None`.",
      "drag_step": "How much each pixel dragged adds (by default `step`, up to 1; steps under 1 take three pixels each).",
      "min": "Minimum.",
      "max": "Maximum.",

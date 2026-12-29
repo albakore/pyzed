@@ -156,11 +156,15 @@ def window_frames(width=1100, gap=12):
 
 @shot
 def menus():
-    for name in ("file", "view", "help"):
+    for name, submenu in (("file", "arrange"), ("view", "canvas"), ("help", None)):
         app = make()
         for recent in ("settings.pzform", "orders.pzform", "login.pzform"):
             app.prefs.remember(EXAMPLES / recent)
+        app.doc.select("sign_in" if submenu else None)  # the commands for a selection are enabled
+        app._selection_changed()
         app.toggle_app_menu(name)
+        if submenu:
+            app.open_submenu(submenu)
         save(app, EDITOR / f"menu-{name}.png")
 
 
