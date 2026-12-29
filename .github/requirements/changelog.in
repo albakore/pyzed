@@ -1,0 +1,2 @@
+# What the release writes CHANGELOG.md and its notes with (scripts/changelog.py).
+git-cliff

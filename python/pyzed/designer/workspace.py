@@ -274,10 +274,7 @@ class Workspace:
                 return self.d.edit_whole_file()
         if self.d.buffers.open(path):
             return _core.Command.focus(self.d.editor_id)
-        try:
-            open_with_system(path)
-        except OSError as err:
-            self.d.notify(tr("Could not open {name}", name=path.name), str(err), kind="error", seconds=5)
+        self.open_default(rel)
         return None
 
     def edit(self, rel: str) -> Any:
@@ -609,7 +606,11 @@ class Workspace:
         self.refresh()
 
     def open_default(self, rel: str) -> None:
+        """Opens ``rel`` with the system's app for it, which runs it when it is a program or a shortcut: not in
+        restricted mode."""
         path = self.path_of(rel)
+        if path.is_file() and not self.d.trust.allow(lambda: self.open_default(rel)):
+            return
         try:
             open_with_system(path)
         except OSError as err:

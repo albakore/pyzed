@@ -76,7 +76,8 @@ class ToolServer:
                 # its own address only (no DNS rebinding, no web page), with the token it was handed
                 origin = self.headers.get("Origin")
                 return (self.path == server.path and self.headers.get("Host") == server.host
-                        and self.headers.get("Authorization") == f"Bearer {server.token}"
+                        and _random.compare_digest((self.headers.get("Authorization") or "").encode(),
+                                                   f"Bearer {server.token}".encode())
                         and (origin is None or origin == f"http://{server.host}"))
 
             def do_POST(self) -> None:  # noqa: N802 - http.server API
@@ -141,7 +142,7 @@ class ToolServer:
         if method == "tools/list":
             return {"tools": [{"name": t.name, "description": t.description, "inputSchema": t.schema,
                                **({"title": t.title} if t.title else {}),
-                               "annotations": {"readOnlyHint": not t.writes}}
+                               "annotations": {"readOnlyHint": not (t.writes or t.edits or t.runs)}}
                               for t in self.agent.active_tools()]}
         if method == "tools/call":
             name, args = str(params.get("name") or ""), params.get("arguments") or {}

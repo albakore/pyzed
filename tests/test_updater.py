@@ -162,7 +162,7 @@ def test_windows_setup_runs_after_the_app_exits(tmp_path, monkeypatch):
     what keeps its files open and starts the app again."""
     started = []
     monkeypatch.setattr(updater.subprocess, "Popen", lambda args, **kw: started.append(args))
-    monkeypatch.setattr(updater.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(updater.tempfile, "tempdir", str(tmp_path))
     with pytest.raises(updater.UpdateError):
         updater.install_on_exit(tmp_path / "setup.exe")
     fake_os = types.ModuleType("os")

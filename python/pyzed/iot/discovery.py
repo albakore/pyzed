@@ -9,6 +9,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 from ..services import Handler, Service
 
@@ -16,6 +17,8 @@ __all__ = ["Device", "DeviceDiscovery", "resolve_local"]
 
 MDNS = ("224.0.0.251", 5353)
 SSDP = ("239.255.255.250", 1900)
+#: The answers a scan reads at most: anyone on the network can send them.
+MAX_ANSWERS = 5000
 _PTR, _A, _TXT, _AAAA, _SRV = 12, 1, 16, 28, 33
 _ALL_SERVICES = "_services._dns-sd._udp.local"
 
@@ -67,6 +70,8 @@ def _read_name(data: bytes, offset: int) -> Tuple[str, int]:
     while True:
         if offset >= len(data):
             raise ValueError("truncated name")
+        if len(".".join(labels)) > 255:
+            raise ValueError("a name too long")
         size = data[offset]
         if size & 0xC0 == 0xC0:
             if end is None:
@@ -130,7 +135,7 @@ def _udp(ttl: int = 255) -> socket.socket:
 
 def _collect(sock: socket.socket, seconds: float) -> List[Tuple[bytes, str]]:
     end, out = time.monotonic() + seconds, []
-    while True:
+    while len(out) < MAX_ANSWERS:
         left = end - time.monotonic()
         if left <= 0:
             return out
@@ -140,6 +145,7 @@ def _collect(sock: socket.socket, seconds: float) -> List[Tuple[bytes, str]]:
         except (socket.timeout, OSError):
             return out
         out.append((data, sender[0]))
+    return out
 
 
 def resolve_local(name: str, timeout: float = 1.5, address: Tuple[str, int] = MDNS) -> Optional[str]:
@@ -200,7 +206,7 @@ class DeviceDiscovery(Service):
         self.ssdp_address = SSDP
         self._found: Dict[str, Device] = {}
         self._missed: Dict[str, int] = {}
-        self._descriptions: Dict[str, Dict[str, str]] = {}
+        self._descriptions: Dict[Tuple[str, str], Dict[str, str]] = {}  # by address and who gave it
         self._scanning = threading.Lock()
         self._stop = threading.Event()
         self._stop.set()
@@ -323,16 +329,16 @@ class DeviceDiscovery(Service):
             answers = _collect(sock, seconds)
         finally:
             sock.close()
-        locations = set()
-        for data, _ in answers:
+        locations: Dict[Tuple[str, str], None] = {}
+        for data, sender in answers:
             match = re.search(rb"(?im)^location:\s*(\S+)", data)
-            if match:
-                locations.add(match.group(1).decode("utf-8", "replace"))
+            if match and sum(who == sender for _, who in locations) < 8:  # one device cannot keep a scan busy
+                locations[match.group(1).decode("utf-8", "replace"), sender] = None
         if self.describe and locations:  # every description at once: a slow device does not hold up the rest
             from concurrent.futures import ThreadPoolExecutor
 
             with ThreadPoolExecutor(max_workers=min(8, len(locations))) as pool:
-                list(pool.map(self._description, locations))
+                list(pool.map(lambda found: self._description(*found), locations))
         out: Dict[str, Device] = {}
         for data, sender in answers:
             headers: Dict[str, str] = {}
@@ -349,7 +355,7 @@ class DeviceDiscovery(Service):
             # Several answers per device (one per service): keep the one naming the device itself.
             if previous is not None and not target.startswith("urn:schemas-upnp-org:device:"):
                 continue
-            info = self._description(location) if self.describe and location else {}
+            info = self._descriptions.get((location, sender), {}) if self.describe else {}
             match = re.match(r"https?://([^/:]+)(?::(\d+))?", location)
             host = match.group(1) if match else sender
             port = int(match.group(2)) if match and match.group(2) else 0
@@ -360,14 +366,19 @@ class DeviceDiscovery(Service):
                               info.get("deviceType", target), "", properties, location, key)
         return out
 
-    def _description(self, url: str) -> Dict[str, str]:
-        if url in self._descriptions:
-            return self._descriptions[url]
-        import urllib.request
+    def _description(self, url: str, sender: str) -> Dict[str, str]:
+        """What the device at ``sender`` says of itself at ``url``. Any program of the network can answer a scan
+        with any address, so only one of the device itself is opened, and its redirects are not followed: the
+        others could be a file of this computer, or make it call the router or a service only it can reach."""
+        if (url, sender) in self._descriptions:
+            return self._descriptions[url, sender]
+        from .. import _http
 
         info: Dict[str, str] = {}
         try:
-            with urllib.request.urlopen(url, timeout=2) as answer:  # noqa: S310 - a device's own address
+            if urlsplit(url).hostname != sender:
+                raise ValueError("not an address of the device that answered")
+            with _http.urlopen(url, timeout=2, redirects=False, proxies=False) as answer:
                 xml = answer.read(65536).decode("utf-8", "replace")
             for tag in ("friendlyName", "manufacturer", "modelName", "modelNumber", "deviceType", "presentationURL"):
                 match = re.search(rf"<{tag}>([^<]*)</{tag}>", xml)
@@ -375,7 +386,7 @@ class DeviceDiscovery(Service):
                     info[tag] = match.group(1).strip()
         except (OSError, ValueError):
             pass
-        self._descriptions[url] = info
+        self._descriptions[url, sender] = info
         return info
 
     # -- running -----------------------------------------------------------------------------------------------

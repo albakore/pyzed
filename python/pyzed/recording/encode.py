@@ -9,10 +9,11 @@ frames are piped to it raw, without writing a PNG per frame.
 from __future__ import annotations
 
 import io
-import shutil
 import subprocess
 from pathlib import Path
 from typing import Any, Callable, List, Optional, Sequence, Tuple
+
+from .. import _platform
 
 __all__ = ["FORMATS", "VIDEO", "encode", "encode_webp", "fit_quality", "merge", "save_poster"]
 
@@ -122,7 +123,7 @@ def _apng(frames: Sequence[Any], fps: float, merged: Optional[tuple] = None) -> 
 
 def _video(frames: Sequence[Any], out: Path, fmt: str, fps: float, quality: int) -> None:
     """Pipes the frames to ffmpeg. ``quality`` (0-100, higher is better) becomes its CRF."""
-    if shutil.which("ffmpeg") is None:
+    if _platform.program("ffmpeg") is None:
         raise RuntimeError(f"{fmt.upper()} needs ffmpeg on the PATH (https://ffmpeg.org/download.html)")
     w, h = frames[0].size
     w2, h2 = w - w % 2, h - h % 2

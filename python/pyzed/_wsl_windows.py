@@ -51,7 +51,7 @@ import sys
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from . import _platform
 
@@ -96,7 +96,7 @@ _WINDOWS_DRIVE = re.compile(r"^([a-zA-Z]):[\\/]*(.*)$")
 
 
 def _wslpath(flag: str, path: str) -> Optional[str]:
-    tool = shutil.which("wslpath")
+    tool = _platform.program("wslpath")
     if tool is None:
         return None
     try:
@@ -202,11 +202,47 @@ def host(refresh: bool = False) -> Optional[Host]:
         lad, profile = (to_linux(v) for v in values)
         if lad is None or profile is None:
             return None
-        uv = _first_file(shutil.which("uv.exe"), f"{profile}/.local/bin/uv.exe", f"{profile}/.cargo/bin/uv.exe",
+        uv = _first_file(_platform.program("uv.exe"), f"{profile}/.local/bin/uv.exe", f"{profile}/.cargo/bin/uv.exe",
                          f"{lad}/Microsoft/WinGet/Links/uv.exe", f"{profile}/scoop/shims/uv.exe")
-        py = _first_file(shutil.which("py.exe"), "/mnt/c/Windows/py.exe", f"{lad}/Programs/Python/Launcher/py.exe")
+        py = _first_file(_platform.program("py.exe"), "/mnt/c/Windows/py.exe", f"{lad}/Programs/Python/Launcher/py.exe")
         _host = Host(lad, profile, uv, py)
         return _host
+
+
+def trusted(root: Path) -> bool:
+    """Whether Pyzed Design on Windows may run the code of the project at ``root``: the folder, or one holding
+    it, is in its ``trusted.json`` there, or restricted mode is off (see ``designer.trust``). It is read from
+    here because the environment with the project's packages, which can run their build scripts, is made before
+    the designer opens."""
+    if os.environ.get("PYZED_TRUST_ALL", "").strip() not in ("", "0"):
+        return True
+    found = host()
+    if found is None:
+        return False
+    config = Path(os.environ.get("PYZED_CONFIG_DIR") or Path(found.local_app_data).parent / "Roaming" / "pyzed")
+
+    def read(name: str) -> Dict[str, Any]:
+        try:
+            data = json.loads((config / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    prefs = read("designer.json").get("designer")
+    if isinstance(prefs, dict) and prefs.get("restricted_mode") is False:
+        return True
+    from .project import _WSL_UNC, linux_path
+
+    here = Path(root).resolve()
+    for folder in read("trusted.json").get("folders") or ():
+        unc = _WSL_UNC.match(folder) if isinstance(folder, str) else None
+        if unc and unc.group(1).lower() == os.environ.get("WSL_DISTRO_NAME", "").lower():
+            known: Optional[Path] = Path(linux_path(folder))
+        else:
+            known = Path(linux_form(folder) or folder) if isinstance(folder, str) and folder and not unc else None
+        if known is not None and known.is_absolute() and (here == known or known in here.parents):
+            return True
+    return False
 
 
 def install_uv(on_output: Callable[[str], None] = print) -> bool:
@@ -379,7 +415,7 @@ def targets() -> List[str]:
     wanted = os.environ.get("PYZED_WINDOWS_TARGET", "").strip()
     if wanted:
         return [wanted]
-    return [t for t, tools in TARGETS.items() if all(shutil.which(tool) for tool in tools)]
+    return [t for t, tools in TARGETS.items() if all(_platform.program(tool) for tool in tools)]
 
 
 def _maturin() -> Optional[List[str]]:
@@ -389,7 +425,7 @@ def _maturin() -> Optional[List[str]]:
         return [sys.executable, "-m", "maturin"]
     except ImportError:
         pass
-    found = shutil.which("maturin")
+    found = _platform.program("maturin")
     if found:
         return [found]
     from .project import find_uv
@@ -399,7 +435,7 @@ def _maturin() -> Optional[List[str]]:
 
 
 def _rustup() -> Optional[str]:
-    found = shutil.which("rustup") or str(Path.home() / ".cargo" / "bin" / "rustup")
+    found = _platform.program("rustup") or str(Path.home() / ".cargo" / "bin" / "rustup")
     return found if os.path.isfile(found) else None
 
 

@@ -26,6 +26,10 @@ def bytes_of(data: Any, encoding: str = "utf-8") -> bytes:
     return str(data).encode(encoding or "utf-8")
 
 
+#: The bytes a message may have unless a client says otherwise (``max_size``).
+MAX_SIZE = 64 * 1024 * 1024
+
+
 class Connection(Service):
     """A service connected to a device or a server: ``connect()``, ``disconnect()`` and the events around them.
 
@@ -113,6 +117,7 @@ class Connection(Service):
             try:
                 self._open()
             except Exception as error:  # noqa: BLE001 - every failure is reported the same way
+                self._safe_close()  # what it opened before failing (a socket whose handshake was refused)
                 self._failed(error)
             else:
                 if self._stop.is_set():

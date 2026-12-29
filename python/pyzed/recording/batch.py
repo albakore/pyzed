@@ -62,6 +62,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 
+from .. import _platform
 from .encode import FORMATS, VIDEO, encode, save_poster
 
 __all__ = ["CACHE", "Job", "Task", "expand", "iter_tasks", "load_jobs", "parse_size", "run", "run_task", "save_jobs"]
@@ -387,9 +388,8 @@ def run(tasks: Sequence[Task], *, jobs: int = 0, force: bool = False, cache: Opt
                 progress(result)
             continue
         if any(f in VIDEO for f in task.outputs):
-            import shutil
-
-            if shutil.which("ffmpeg") is None:
+            
+            if _platform.program("ffmpeg") is None:
                 result = {"label": task.label, "name": task.job.name, "files": [],
                           "error": "MP4 and WebM need ffmpeg on the PATH"}
                 results.append(result)

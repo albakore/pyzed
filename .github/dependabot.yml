@@ -19,3 +19,24 @@ updates:
       rust:
         patterns: ["*"]
         update-types: [minor, patch]
+  # The tools of the release, pinned by hash.
+  - package-ecosystem: pip
+    directory: /.github/requirements
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "⬆️"
+    groups:
+      release-tools:
+        patterns: ["*"]
+  # The documentation site.
+  - package-ecosystem: npm
+    directory: /docs
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "⬆️"
+    groups:
+      docs:
+        patterns: ["*"]
+        update-types: [minor, patch]

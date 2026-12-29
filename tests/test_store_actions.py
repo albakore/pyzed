@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import threading
 
 import pytest
@@ -115,6 +116,8 @@ def test_persist(tmp_path, monkeypatch):
     saved = json.loads((tmp_path / "settings" / "prefs.store.json").read_text())
     assert saved == {"theme": "light", "recent": []}
     assert Prefs().theme == "light"
+    if os.name != "nt":  # it may hold a session: only this user can read it
+        assert (tmp_path / "settings" / "prefs.store.json").stat().st_mode & 0o077 == 0
 
 
 def test_action_runs_off_the_ui_thread_and_keeps_its_state():

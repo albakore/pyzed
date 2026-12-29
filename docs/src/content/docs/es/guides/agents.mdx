@@ -78,9 +78,9 @@ agent = agents.Agent(tools=[stock], settings=settings)
 | `model` | Modelo predeterminado. |
 | `effort` | `low`, `medium`, `high`, `xhigh` o `max` (Claude). |
 | `fast` | Modo rápido en los modelos de `providers.FAST_MODELS` (Claude Opus 5.5 y Opus 5, solo la API de Claude): respuestas más rápidas a mayor precio. |
-| `profile` | `"write"` (todas las herramientas), `"ask"` (solo las que no tienen `writes=True`) o `"minimal"` (ninguna). |
+| `profile` | `"write"` (todas las herramientas), `"ask"` (solo las que no tienen `writes=True` ni `edits=True`) o `"minimal"` (ninguna). |
 | `mode` | El modo de permisos del panel del agente, un atajo sobre `profile` y `confirm_writes`: `"ask"`, `"bypass"`, `"read"` o `"chat"`. |
-| `confirm_writes` | Llama a `confirm(tool, args)` antes de una herramienta con `writes=True` (activo por defecto). Sin un callback `confirm` esas herramientas se rechazan; desactívalo para que se ejecuten sin preguntar. |
+| `confirm_writes` | Llama a `confirm(tool, args)` antes de una herramienta con `writes=True` o `runs=True` (activo por defecto). Sin un callback `confirm` esas herramientas se rechazan; desactívalo para que se ejecuten sin preguntar. |
 | `rules` | Texto añadido al prompt de sistema. |
 | `keep_history` | Si Pyzed Design guarda las conversaciones en este equipo (activo por defecto). |
 | `providers[id].base_url` / `.models` | URL del servidor y modelos ofrecidos para un proveedor. |
@@ -105,6 +105,8 @@ def order(product: str, units: int) -> dict:
 | Opción | Significado |
 | --- | --- |
 | `writes=True` | Cambia algo: se omite en el perfil `"ask"` y se confirma antes cuando `confirm_writes` está activo. |
+| `edits=True` | Cambia algo que el usuario puede deshacer al momento (el documento abierto): se omite en el perfil `"ask"`, pero nunca se confirma. |
+| `runs=True` | Ejecuta código que pudo escribir el modelo: se confirma antes cuando `confirm_writes` está activo, y siempre en el perfil `"ask"`, que la conserva. |
 | `ui=True` | Se ejecuta a través del `executor` del agente (ver abajo). |
 | `title` | Texto corto para tu UI mientras corre. |
 
@@ -113,9 +115,12 @@ ausente, o una excepción, vuelve al modelo como error para que corrija la llama
 
 Herramientas listas: `agents.pyzed_tools()` (componentes, iconos, temas, documentación, generadores y
 comprobaciones de Pyzed, lo mismo que el [servidor MCP](/pyzed/es/guides/mcp/)) y `agents.file_tools(carpeta)`
-(listar, leer, buscar y escribir archivos, nunca fuera de `carpeta`). Las herramientas de archivos nunca abren
-claves ni credenciales (`.env`, `*.pem`, `*.key`, claves SSH...; `agents.tools.SECRET_FILES`), así que una
+(listar, leer, buscar y escribir archivos, nunca fuera de `carpeta`, ni siquiera por un enlace). Las herramientas de
+archivos nunca abren claves ni credenciales (`.env`, `*.pem`, `*.key`, claves SSH...;
+`agents.tools.SECRET_FILES`) ni la carpeta `.git`, así que una
 inyección de prompt en un archivo del proyecto no puede enviarlas al proveedor; pasa `hidden=` para cambiar la lista.
+Tus propias herramientas de archivos pueden seguir las mismas reglas: `agents.tools.inside(carpeta, ruta)` resuelve
+una ruta o lanza `PermissionError`, y `agents.tools.walk(carpeta)` recorre los archivos que un agente puede ver.
 
 ## Imágenes
 

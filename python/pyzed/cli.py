@@ -218,10 +218,11 @@ def design(path=None) -> int:
     when it has no main form (an app written in code); the project alone when it has neither.
     """
     from .designer import design as open_designer
-    from .project import activate_for
+    from .project import Project
 
-    # With no form (or a project folder), open the file the project starts from.
-    project = activate_for(path or ".")
+    # With no form (or a project folder), open the file the project starts from. The designer makes the project
+    # importable itself, once it knows that the user trusts it (restricted mode).
+    project = Project.find(path or ".")
     if project is not None and project.is_pyzed and (path is None or Path(path).is_dir()):
         path = project.startup
         if not path.is_file():  # a main form that is gone is not made again, empty: open the project alone
@@ -278,6 +279,8 @@ def on_windows(args, argv) -> Optional[int]:
         return None
     target = args.script if args.command == "dev" else args.form
     project = Project.find(target or ".")
+    if args.command == "design" and project is not None and not _wsl_windows.trusted(project.root):
+        project = None  # restricted mode: the designer opens it without its packages, and asks
     script = Path(args.script).resolve() if args.command == "dev" and project is None else None
     return _wsl_windows.handoff(["-m", "pyzed", *(sys.argv[1:] if argv is None else argv)], project=project,
                                 script=script)

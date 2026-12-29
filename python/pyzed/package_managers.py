@@ -21,10 +21,11 @@ Adding a manager is a subclass with its ``name``, ``executable`` and ``fields`` 
 from __future__ import annotations
 
 import os
-import shutil
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from . import _platform
 
 if TYPE_CHECKING:  # pragma: no cover
     from .project import Result
@@ -120,7 +121,7 @@ class PackageManager:
 
     def system(self) -> Optional[str]:
         """The executable installed on this computer (on ``PATH``, not the included one)."""
-        found = shutil.which(self.executable)
+        found = _platform.program(self.executable)
         return found if found and not _same(found, self.bundled()) else None
 
     def custom(self, values: Dict[str, Any]) -> Optional[str]:

@@ -14,7 +14,9 @@
 happens through ``on_event(Event)``: text and reasoning as they stream, every tool call and its
 result, and the end of each turn. Tools marked ``writes=True`` ask ``confirm(tool, args)`` first when
 the settings say so (``confirm_writes``, on by default); with no ``confirm`` they are refused, so pass
-one, or turn ``confirm_writes`` off to let them run unasked. ``stop()`` cancels from any thread.
+one, or turn ``confirm_writes`` off to let them run unasked. ``runs=True`` (it runs code the model may
+have written) asks like them, also in the read-only profile, and ``edits=True`` (it changes something the
+user can undo) never asks but is left out of that profile. ``stop()`` cancels from any thread.
 """
 
 from __future__ import annotations
@@ -90,6 +92,11 @@ class Tool:
     func: Callable[..., Any]
     #: Changes something outside the conversation (files, the open form): asks first when configured.
     writes: bool = False
+    #: Changes something the user can undo at once (the open form): never asks, but is not for the read-only profile.
+    edits: bool = False
+    #: Runs code that the model may have written (a screenshot of a form...): asks first like ``writes``. The
+    #: read-only profile keeps it and always asks.
+    runs: bool = False
     #: Runs through the agent's ``executor`` (the designer uses it to run on the UI thread).
     ui: bool = False
     #: The short text shown in the UI while it runs ("Reading the form"...).
@@ -158,7 +165,7 @@ def _json_type(annotation: Any) -> Dict[str, Any]:
 
 
 def tool(func: Optional[Callable[..., Any]] = None, *, name: Optional[str] = None, writes: bool = False,
-         ui: bool = False, title: str = "") -> Any:
+         edits: bool = False, runs: bool = False, ui: bool = False, title: str = "") -> Any:
     """Turns a function into a ``Tool``; the JSON schema comes from its signature and docstring.
 
     The docstring's first paragraph describes the tool; ``name: text`` lines after it describe the
@@ -183,7 +190,8 @@ def tool(func: Optional[Callable[..., Any]] = None, *, name: Optional[str] = Non
             if param.default is inspect.Parameter.empty:
                 required.append(param.name)
         schema = {"type": "object", "properties": props, "required": required}
-        return Tool(name or fn.__name__, summary or fn.__name__, schema, fn, writes=writes, ui=ui, title=title)
+        return Tool(name or fn.__name__, summary or fn.__name__, schema, fn, writes=writes, edits=edits, runs=runs, ui=ui,
+                    title=title)
 
     return make(func) if func is not None else make
 
@@ -242,11 +250,17 @@ class Agent:
 
     # -- tools ------------------------------------------------------------------------------------
     def active_tools(self) -> List[Tool]:
-        """The tools the current profile allows (``"ask"`` keeps the read-only ones)."""
+        """The tools the current profile allows (``"ask"`` leaves out the ones that ``writes`` or ``edits``)."""
         profile = self.settings.profile
         if profile == "minimal":
             return []
-        return [t for t in self.tools.values() if profile == "write" or not t.writes]
+        return [t for t in self.tools.values() if profile == "write" or not (t.writes or t.edits)]
+
+    def _asks(self, tool_: Tool) -> bool:
+        """Whether ``tool_`` needs the user's OK before it runs."""
+        if tool_.runs and self.settings.profile != "write":
+            return True
+        return (tool_.writes or tool_.runs) and self.settings.confirm_writes
 
     def _system(self) -> str:
         rules = self.settings.rules.strip()
@@ -262,10 +276,10 @@ class Agent:
             result, error = f"No tool named {name!r} is available.", True
         elif (problem := tool_.validate(args)) is not None:
             result, error = json.dumps({"INVALID_INPUT": problem, "received": args}, default=str), True
-        elif tool_.writes and self.settings.confirm_writes and self.confirm is None:
-            # Nobody can be asked, so writing is refused rather than allowed silently.
+        elif self._asks(tool_) and self.confirm is None:
+            # Nobody can be asked, so it is refused rather than allowed silently.
             result, error = "This action needs the user's confirmation, and nobody can be asked.", True
-        elif tool_.writes and self.settings.confirm_writes and not self.confirm(tool_, args):
+        elif self._asks(tool_) and not self.confirm(tool_, args):  # type: ignore[misc]
             result, error = "The user did not allow this action.", True
         elif self._cancel.is_set():
             result, error = "Cancelled by the user.", True
