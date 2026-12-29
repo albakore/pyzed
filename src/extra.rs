@@ -920,6 +920,8 @@ fn cursor_kind(value: Option<&str>) -> PyResult<Option<mouse::Interaction>> {
         Some("not-allowed") => Some(Interaction::NotAllowed),
         Some("resize-horizontal") => Some(Interaction::ResizingHorizontally),
         Some("resize-vertical") => Some(Interaction::ResizingVertically),
+        Some("resize-diagonal-up") => Some(Interaction::ResizingDiagonallyUp),
+        Some("resize-diagonal-down") => Some(Interaction::ResizingDiagonallyDown),
         Some("move") => Some(Interaction::Move),
         Some("idle" | "default") => Some(Interaction::Idle),
         Some(other) => return Err(PyValueError::new_err(format!("unknown cursor {other:?}"))),

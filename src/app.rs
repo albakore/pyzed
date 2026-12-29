@@ -2685,9 +2685,42 @@ fn track_keys(event: &iced::Event) {
                 pressed.remove(&name);
             }
         }
-        iced::Event::Window(window::Event::Unfocused) => pressed.clear(),
+        iced::Event::Keyboard(keyboard::Event::ModifiersChanged(modifiers)) => {
+            hold_modifiers(*modifiers);
+        }
+        iced::Event::Window(window::Event::Unfocused) => {
+            pressed.clear();
+            hold_modifiers(keyboard::Modifiers::empty());
+        }
         _ => {}
     }
+}
+
+/// The modifiers held down right now (the bits of `keyboard::Modifiers`).
+static MODIFIERS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Notes the modifiers held down for [`modifiers`].
+pub fn hold_modifiers(held: keyboard::Modifiers) {
+    MODIFIERS.store(held.bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The modifier keys held down right now: any of `"ctrl"`, `"shift"`, `"alt"` and `"cmd"`.
+///
+/// For presses and drags whose callbacks do not say it (`mouse_area`, `board`).
+#[pyfunction]
+pub fn modifiers() -> Vec<&'static str> {
+    let held = keyboard::Modifiers::from_bits_truncate(
+        MODIFIERS.load(std::sync::atomic::Ordering::Relaxed),
+    );
+    [
+        ("ctrl", held.control()),
+        ("shift", held.shift()),
+        ("alt", held.alt()),
+        ("cmd", held.logo()),
+    ]
+    .into_iter()
+    .filter_map(|(name, on)| on.then_some(name))
+    .collect()
 }
 
 /// The names of the keys held down right now, such as `["left", "space"]`.
