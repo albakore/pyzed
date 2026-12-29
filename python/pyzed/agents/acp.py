@@ -16,7 +16,6 @@ generators, checks) and the MCP servers of the settings are handed to the agent,
 
 from __future__ import annotations
 
-import fnmatch
 import os
 import subprocess
 import sys
@@ -29,7 +28,7 @@ from . import mcp_client
 from . import providers as _providers
 from . import secrets as _secrets
 from .agent import Event, Tool
-from .tools import SECRET_FILES
+from .tools import inside
 
 PROTOCOL_VERSION = 1
 
@@ -613,13 +612,7 @@ class ACPAgent:
 
     def _path(self, raw: str) -> Path:
         """A path the agent asked for, which must be inside the project and not a secrets file."""
-        path = Path(raw)
-        target = (path if path.is_absolute() else self.root / path).resolve()
-        if target != self.root and self.root not in target.parents:
-            raise PermissionError(f"{raw} is outside the project folder")
-        if any(fnmatch.fnmatch(target.name, pattern) for pattern in SECRET_FILES):
-            raise PermissionError(f"{raw} may hold secrets, so the agent cannot open it")
-        return target
+        return inside(self.root, raw)
 
     def _permission(self, params: Dict[str, Any]) -> Dict[str, Any]:
         options = [o for o in params.get("options") or [] if isinstance(o, dict)]

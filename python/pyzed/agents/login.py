@@ -31,7 +31,6 @@ import http.server
 import json
 import os
 import secrets as _random
-import shutil
 import subprocess
 import time
 import urllib.error
@@ -42,6 +41,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from .. import _platform
 from . import _localhttp
 
 OPENROUTER_AUTH = "https://openrouter.ai/auth"
@@ -63,7 +63,7 @@ class LoginError(RuntimeError):
 
 def ant_path() -> Optional[str]:
     """The ``ant`` executable, if installed."""
-    return shutil.which("ant")
+    return _platform.program("ant")
 
 
 def ant_config_dir() -> Path:

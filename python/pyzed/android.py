@@ -45,6 +45,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence
 
+from . import _platform
+
 PYTHON_VERSION = "3.13"
 PYTHON_RELEASE = "3.13.16-0"
 MAVEN = "https://repo1.maven.org/maven2/com/chaquo/python/target/" + PYTHON_RELEASE
@@ -232,7 +234,7 @@ def java_tool(name: str) -> str:
             for exe in (name, name + ".exe"):
                 if (Path(place) / "bin" / exe).exists():
                     return str(Path(place) / "bin" / exe)
-    found = shutil.which(name)
+    found = _platform.program(name)
     if not found:
         raise AndroidError(f"{name} not found: install a JDK (17 or newer) or set JAVA_HOME")
     return found
@@ -553,7 +555,7 @@ def _aab(work: Path, out: Path, libs: Dict[str, Path], signing: Signing) -> None
         z.write(work / "pyzed-bundle.zip", "assets/pyzed-bundle.zip", zipfile.ZIP_STORED)
         for name, lib in libs.items():
             z.write(lib, name)
-    java = shutil.which("java") or java_tool("java")
+    java = _platform.program("java") or java_tool("java")
     if out.exists():
         out.unlink()
     _run([java, "-jar", bundletool(), "build-bundle", f"--modules={module}", f"--output={out}"])

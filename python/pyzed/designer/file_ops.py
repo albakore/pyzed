@@ -16,10 +16,16 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 from urllib.parse import quote
 
+from .. import _platform
 from .. import project as _project
 
 
 # -- the system --------------------------------------------------------------------------------
+
+
+#: Moves the file given after it to macOS' trash: as an argument, so quotes in its name are not AppleScript.
+TRASH_SCRIPT = ("osascript", "-e", "on run argv", "-e", 'tell application "Finder" to delete (POSIX file (item 1 of argv))',
+                "-e", "end run")
 
 
 def send_to_trash(path: Path) -> None:
@@ -28,12 +34,11 @@ def send_to_trash(path: Path) -> None:
     if not path.exists() and not path.is_symlink():
         raise FileNotFoundError(str(path))
     if sys.platform == "darwin":
-        script = f'tell application "Finder" to delete POSIX file "{path}"'
-        subprocess.run(["osascript", "-e", script], check=True, capture_output=True)  # noqa: S603, S607
+        subprocess.run([*TRASH_SCRIPT, str(path)], check=True, capture_output=True)  # noqa: S603
     elif sys.platform == "win32":
         _windows_trash(path)
     else:
-        gio = shutil.which("gio")
+        gio = _platform.program("gio")
         if gio is not None:
             if subprocess.run([gio, "trash", str(path)], capture_output=True).returncode == 0:  # noqa: S603
                 return
@@ -80,18 +85,23 @@ TERMINALS = (("x-terminal-emulator", None), ("gnome-terminal", "--working-direct
              ("alacritty", "--working-directory={}"), ("wezterm", "start --cwd {}"), ("foot", None), ("xterm", None))
 
 
+def _wt(text: object) -> str:
+    """``text`` as an argument of Windows Terminal, where a ``;`` would start another command."""
+    return str(text).replace(";", "\\;")
+
+
 def terminal_command(folder: Path) -> List[str]:
     """The command that opens the system's terminal in ``folder`` (``OSError`` when none is found)."""
     if sys.platform == "darwin":
         return ["open", "-a", "Terminal", str(folder)]
     if sys.platform == "win32":
-        wt = shutil.which("wt")
-        return [wt, "-d", str(folder)] if wt else ["cmd", "/c", "start", "cmd"]
+        wt = _platform.program("wt")
+        return [wt, "-d", _wt(folder)] if wt else ["cmd", "/c", "start", "cmd"]
     choices = [(os.environ["TERMINAL"], None)] if os.environ.get("TERMINAL") else []
     for name, arg in [*choices, *TERMINALS]:
-        found = shutil.which(name)
+        found = _platform.program(name)
         if found:
-            return [found, *(arg.format(folder).split(" ") if arg else [])]
+            return [found, *(part.format(folder) for part in (arg.split(" ") if arg else ()))]
     raise OSError("No terminal app was found")
 
 
@@ -108,15 +118,15 @@ def run_in_terminal_command(args: List[str], folder: Path) -> List[str]:
         script = 'tell application "Terminal" to do script "{}"'.format(line.replace("\\", "\\\\").replace('"', '\\"'))
         return ["osascript", "-e", script, "-e", 'tell application "Terminal" to activate']
     if sys.platform == "win32":
-        wt = shutil.which("wt")
-        return [wt, "-d", str(folder), "cmd", "/k", *args] if wt else ["cmd", "/c", "start", "", "cmd", "/k", *args]
+        wt = _platform.program("wt")
+        return [wt, "-d", _wt(folder), "cmd", "/k", *args] if wt else ["cmd", "/c", "start", "", "cmd", "/k", *args]
     names = [os.environ["TERMINAL"]] if os.environ.get("TERMINAL") else []
     if not names:
         wsl = _windows_terminal_command(args, folder)
         if wsl:
             return wsl
     for name in [*names, *RUN_FLAGS]:
-        found = shutil.which(name)
+        found = _platform.program(name)
         if found:
             return [found, *RUN_FLAGS.get(Path(name).name, ["-e"]), *args]
     raise OSError("No terminal app was found")
@@ -135,7 +145,7 @@ def _windows_terminal_command(args: List[str], folder: Path) -> Optional[List[st
               shlex.join(args)]
     wt = windows_command("wt.exe")
     if wt:
-        return [wt, *inside]
+        return [wt, *map(_wt, inside)]
     cmd = windows_command("cmd.exe")
     return [cmd, "/c", "start", "", *inside] if cmd else None
 
@@ -196,13 +206,16 @@ def git_command(root: Path, *args: str) -> Optional[Tuple[List[str], Optional[Pa
     where = _project.environment(root)
     if where.remote:
         return where.command(["git", *args], root), None, 15
-    git = shutil.which("git")
+    git = _platform.program("git")
     return ([git, *args], root, 5) if git else None
 
 
 def run_git(root: Path, *args: str) -> Optional["subprocess.CompletedProcess[bytes]"]:
     """Runs ``git args`` in ``root`` without a window or stdin, and with a time limit (``None`` when it could
-    not run or took too long)."""
+    not run or took too long). In a folder in restricted mode it does not run: a repository's own configuration
+    names programs that git starts, even for ``git status``."""
+    if not _project.allowed(root):
+        return None
     found = git_command(root, *args)
     if found is None:
         return None

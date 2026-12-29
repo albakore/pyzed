@@ -16,11 +16,12 @@ import importlib.util
 import inspect
 import json
 import re
-import shutil
 import subprocess
 from typing import Any, Dict, List, Optional, Sequence, Set
 
 import pyzed
+
+from .. import _platform
 
 #: Calls that should not happen while building the widget tree.
 _SIDE_EFFECTS = {"sleep", "urlopen", "get", "post", "put", "delete", "request", "system", "run", "Popen", "remove",
@@ -235,7 +236,7 @@ class _Checker(ast.NodeVisitor):
 
 
 def _ruff(source: str) -> List[Dict[str, Any]]:
-    exe = shutil.which("ruff")
+    exe = _platform.program("ruff")
     if exe is None:
         return []
     try:

@@ -111,24 +111,39 @@ class ProjectController:
             return None
         if project.root not in self.window:
             self.window.append(project.root)
-        project.activate()
-        if changed and self.d.trust.trusted(project.root):  # its components join the toolbox for its forms
-            from . import scene as _scene
+        if self.d.trust.trusted(project.root):
+            self._enter(project)
+            if changed:  # its components join the toolbox for its forms
+                from . import scene as _scene
 
-            _scene.discover_project(project.root)
-        elif changed:  # restricted mode: nothing of it runs until the user trusts it
-            self.d.trust.opened(project.root)
+                _scene.discover_project(project.root)
+        else:  # restricted mode: nothing of it runs until the user trusts it
+            _trust.isolate(project)
+            if changed:
+                self.d.trust.opened(project.root)
         _project.remember(project)
-        try:
-            os.chdir(project.root)
-        except OSError:
-            pass
         self.refresh()
         if changed and self.problems:
             first = self.problems[0]
             self.d.notify(tr(first.title, **first.values), tr("See the Dependencies tab to fix it"), kind="warning",
                           seconds=8)
         return None
+
+    @staticmethod
+    def _enter(project: Project) -> None:
+        """Makes ``project`` importable and its folder the working one."""
+        project.activate()
+        try:
+            os.chdir(project.root)
+        except OSError:
+            pass
+
+    def trusted(self, folder: Path) -> None:
+        """The user just trusted ``folder``: when the active project is in it, it is no longer left out."""
+        project = self.project
+        if project is not None and self.d.trust.trusted(project.root):
+            self._enter(project)
+            self.refresh()
 
     def load_tools(self) -> Any:
         """Looks up uv, ruff, ty and git (their versions) in the background."""
@@ -314,12 +329,14 @@ class ProjectController:
         if problem is not None:  # the dialog stays open to choose another location
             self.d.notify(tr("Could not create the project"), problem, kind="error", seconds=8)
             return None
+        if (target / "pyproject.toml").exists() and not self.d.trust.trusted(target):
+            return self.open(str(target))  # someone's project is there already: it opens in restricted mode
         self.d.dialog = None
         git, package = self.new_git, self.new_package
 
         def work() -> Any:
             try:
-                return _project.init(target, git=git, package=package)
+                return _trust.create(target, lambda: _project.init(target, git=git, package=package))
             except PermissionError as err:
                 return Result(["uv", "init"], 1, tr("Pyzed cannot write in {folder}. Choose another location, "
                                                     "like {suggested}.", folder=err.filename or target,
@@ -332,7 +349,6 @@ class ProjectController:
                 self.last = result
                 self.d.notify(tr("Could not create the project"), result.output, kind="error", seconds=6)
                 return None
-            _trust.trust(result.root)  # made here: nothing to ask
             return self.open(str(result.root))
 
         return self._task(f"Creating {name} with uv", work, done)
@@ -460,7 +476,7 @@ class ProjectController:
         """Looks up newer versions of the dependencies in the background, stores them in ``latest`` and
         notifies how many there are."""
         project = self.project
-        if project is None or self.busy:
+        if project is None or self.busy or not self.d.trust.allow(self.check_updates):
             return None
 
         def found(outdated: List[Dependency]) -> None:

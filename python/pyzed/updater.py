@@ -335,7 +335,9 @@ def extract(archive: Union[str, Path], folder: Optional[Union[str, Path]] = None
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    ditto = sys.platform == "darwin" and shutil.which("ditto")
+    from . import _platform
+
+    ditto = sys.platform == "darwin" and _platform.program("ditto")
     try:
         if ditto:
             # ditto keeps the bundle's symlinks and code signature

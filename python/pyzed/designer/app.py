@@ -314,6 +314,8 @@ class Designer(App):
         # The project's components (.pzcomp and pz.Component classes) join the toolbox (once trusted).
         start = found.root if found is not None else Path(path).resolve().parent if path else None
         if self.trust.trusted(start or Path.cwd()):
+            if found is not None:
+                found.activate()  # a plain uv project too: its forms import its modules
             _scene.discover_project(start)
         elif start is not None and found is None:
             self.trust.opened(start)
@@ -1203,11 +1205,13 @@ class Designer(App):
         once trusted."""
         return action() if self.trust.allow(action) else None
 
-    def trust_changed(self, then: Optional[Callable[[], Any]] = None) -> Any:
-        """The active folder was just trusted: its components join the toolbox, its environment gets ready, the
-        code editor's servers use its ``.venv``, and ``then`` (what restricted mode held back) runs."""
-        folder = self.trust.folder()
+    def trust_changed(self, then: Optional[Callable[[], Any]] = None, folder: Optional[Path] = None) -> Any:
+        """``folder`` (default: the active one) was just trusted: its modules can be imported and its components
+        join the toolbox, its environment gets ready, the code editor's servers use its ``.venv``, git shows its
+        changes, and ``then`` (what restricted mode held back) runs."""
+        folder = folder or self.trust.folder()
         if folder is not None:
+            self.projects.trusted(folder)
             _scene.discover_project(folder)
         self.assist.environment_changed()
         commands = [self.projects.prepare(), self.projects.load_tools(), then() if then is not None else None]
@@ -2348,10 +2352,11 @@ class Designer(App):
             return self._show_tab(*found)  # already open: keep its unsaved changes
         if not self._leave_doc():
             return
-        if self.trust.trusted(path.resolve().parent):
+        root = self.trust.root_of(path)
+        if self.trust.trusted(root):
             _scene.discover_project(path)  # a form of another folder may use its components
         else:
-            self.trust.opened(path.resolve().parent)
+            self.trust.opened(root)
         try:
             self.doc = _scene.open_document(path)
         except (OSError, ValueError) as err:
@@ -2569,6 +2574,7 @@ class Designer(App):
         if not self._flush_code():
             self.notify(tr("Fix the code before running"), self.code_error, kind="error", seconds=4)
             return None
+        self.agent.saw_code(self.doc)
         if scene_panel.is_scene(self):
             return scene_panel.run(self)
         if shader_editor.is_shader(self):
@@ -3420,11 +3426,12 @@ def design(path: Optional[Union[str, Path]] = None, *, theme: Any = None) -> Non
     before = _platform.process_age()  # the time the process took to get here (None where it can't be told)
     # opened from the desktop's menu, the app lacks the PATH of the user's shell (Node from nvm, ~/.local/bin...)
     threading.Thread(target=_platform.use_user_path, daemon=True, name="pyzed-user-path").start()
+    _platform.ignore_current_folder()  # Windows would start a project's ``powershell.exe`` in place of its own
     first_folder = Path.cwd()
+    path = Path(path).resolve() if path is not None else None  # opening a project changes the current folder
     if not _workspace.usable(Path.cwd()):
         # The installed app starts in its own folder (C:\\Program Files\\Pyzed Design), where new files must not
         # go: what falls back on the current folder (a form saved without a project...) uses the home folder.
-        path = Path(path).resolve() if path is not None else None
         os.chdir(Path.home())
     designer = Designer(path, theme=theme)
     designer.startup.update(started=started, system=before)

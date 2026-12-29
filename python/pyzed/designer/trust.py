@@ -4,7 +4,9 @@ Opening a project can run its code: ``uv sync`` installs its packages (and build
 their build scripts), the toolbox imports its components, and Run starts its forms. Like Zed and
 VS Code, Pyzed Design asks first. A folder you did not create opens in **restricted mode**: you can
 read and edit every file, but the designer does not prepare its environment, import its modules,
-run it, export it or use the tools of its ``.venv`` until you choose **Trust this project**.
+run it, export it, use the tools of its ``.venv`` or run git in it (a repository's own configuration
+names programs that git starts) until you choose **Trust this project**. The controller installs the
+same answer in ``pyzed.project.allowed``, so nothing that goes through a ``Project`` runs either.
 
 The folders you trust are saved in ``trusted.json`` in the Pyzed config folder (a folder inside a
 trusted one is trusted too). Projects created by the designer (New project, an example of the
@@ -16,10 +18,13 @@ from __future__ import annotations
 
 import json
 import os
+import sys
+import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
 
 from .. import _core, ui
+from .. import project as _project
 from ..icons import icon as _icon
 from ..theme import Theme, alpha
 from . import logs as _logs
@@ -108,14 +113,43 @@ def forget(folder: Union[str, Path]) -> bool:
     return _write([f for f in folders if f != here])
 
 
+def create(folder: Path, make: Callable[[], Any]) -> Any:
+    """Runs ``make``, which creates a project in ``folder``: it is made here, so it is trusted from the start
+    (``uv`` installs its packages as it is made), unless making it fails."""
+    known = is_trusted(folder, enabled=True)
+    trust(folder)
+    try:
+        return make()
+    except BaseException:
+        if not known:
+            forget(folder)
+        raise
+
+
+def isolate(project: "_project.Project") -> None:
+    """Keeps this process out of ``project``, which is in restricted mode: its folders and the current one leave
+    ``sys.path`` (``pyzed design`` run in the project puts them there), and a designer working in it goes to the
+    home folder, where Windows does not find the project's programs by name."""
+    own = {_resolve(folder) for folder in (project.root, *project.paths())}
+    sys.path[:] = [entry for entry in sys.path if entry not in ("", ".") and _resolve(entry) not in own]
+    try:
+        here, root = Path.cwd().resolve(), project.root.resolve()
+        if here == root or root in here.parents:
+            os.chdir(Path.home())
+    except OSError:
+        pass
+
+
 class TrustController:
-    """Restricted mode in a ``Designer``: whether the active project (or the folder of the open form) is
-    trusted, the question asked when it is not, and what happens when the user trusts it."""
+    """Restricted mode in a ``Designer``: whether the active project and the open form's folder are
+    trusted, the question asked when one is not, and what happens when the user trusts it."""
 
     def __init__(self, designer: "Designer") -> None:
         global _enabled
         self.d = designer
         _enabled = lambda: self.enabled  # noqa: E731 - the code editor's servers ask too (``lsp``)
+        _project.allowed = is_trusted
+        self._roots: Dict[Path, Tuple[float, Path]] = {}
         #: The folder the trust dialog asks about.
         self.asking: Optional[Path] = None
         #: What the user tried to do when the dialog opened (run, export...), done once trusted.
@@ -131,26 +165,53 @@ class TrustController:
         except (KeyError, AttributeError):
             return bool(getattr(self.d.prefs, "restricted_mode", True))
 
-    def folder(self) -> Optional[Path]:
-        """The folder whose code the designer would run: the active project's, else the open form's."""
+    def root_of(self, path: Union[str, Path]) -> Path:
+        """The folder whose code a form or component at ``path`` uses: its project's, else its own."""
+        here = _resolve(path)
+        folder = here if here.is_dir() else here.parent
+        known = self._roots.get(folder)
+        if known is None or time.monotonic() - known[0] > 1.0:  # looked at on every frame
+            found = _project.Project.find(folder)
+            known = self._roots[folder] = (time.monotonic(), found.root if found is not None else folder)
+        return known[1]
+
+    def folders(self) -> List[Path]:
+        """The folders whose code the designer would run: the active project's and, when it is not in it, the
+        open form's (a trusted project does not vouch for a form of another folder)."""
         project = self.d.projects.project
-        if project is not None:
-            return project.root
+        found = [project.root] if project is not None else []
         path = getattr(self.d.doc, "path", None)
-        return Path(path).resolve().parent if path else None
+        if path:
+            here = _resolve(path)
+            if not any(_resolve(root) in here.parents for root in found):
+                found.append(self.root_of(path))
+        return found
+
+    def folder(self) -> Optional[Path]:
+        """The first of ``folders`` that is not trusted, else the active project's (or the open form's)."""
+        folders = self.folders()
+        return next((f for f in folders if not self.trusted(f)), folders[0] if folders else None)
 
     def trusted(self, folder: Union[str, Path, None] = None) -> bool:
-        """Whether ``folder`` (by default the active project's) may run code."""
-        return is_trusted(folder if folder is not None else self.folder(), enabled=self.enabled)
+        """Whether ``folder`` (by default the active project's and the open form's) may run code."""
+        enabled = self.enabled
+        return all(is_trusted(f, enabled=enabled) for f in ([folder] if folder is not None else self.folders()))
 
     @property
     def restricted(self) -> bool:
-        """Whether the active project is open in restricted mode."""
+        """Whether the active project or the open form is in restricted mode."""
         return not self.trusted()
 
+    def need(self, folder: Union[str, Path, None] = None) -> None:
+        """Raises ``PermissionError`` when ``folder`` (default: as in ``trusted``) is in restricted mode; for what
+        runs its code without a dialog, like the agent's tools."""
+        if not self.trusted(folder):
+            raise PermissionError(tr("{name} is in restricted mode: trust it first to run its code",
+                                     name=(Path(folder) if folder is not None else self.folder() or Path()).name))
+
     def allow(self, then: Optional[Any] = None) -> bool:
-        """``True`` when the active project may run code; otherwise opens the trust dialog (and keeps ``then``,
-        a callable, to run once the user trusts it) and returns ``False``."""
+        """``True`` when the active project and the open form may run code; otherwise opens the trust dialog (and
+        keeps ``then``, a callable, to run once the user trusts it) and returns ``False``."""
         if self.trusted():
             return True
         self.ask(self.folder(), then)
@@ -181,7 +242,7 @@ class TrustController:
             self.d.notify(tr("Could not save the trusted folders"), str(trust_path()), kind="error", seconds=5)
             return None
         self.d.notify(tr("{name} is trusted", name=folder.name), str(folder), kind="success", seconds=3)
-        return self.d.trust_changed(pending)
+        return self.d.trust_changed(pending, folder)
 
     def decline(self) -> None:
         """Keeps the folder in restricted mode (the banner stays, the dialog closes)."""
@@ -203,7 +264,7 @@ def dialog(d: "Designer", t: Theme) -> Any:
     folder = c.asking
     held = [tr("Install its packages (uv sync), which can run their build scripts"),
             tr("Import its components into the toolbox"),
-            tr("Run, build or export it, and use the tools of its .venv")]
+            tr("Run, build or export it, and use git or the tools of its .venv")]
     body = _core.column([
         ui.label(tr("Do you trust the authors of the files in this folder?"), size="md", weight="medium", theme=t),
         ui.label(str(folder) if folder else "", size="sm", mono=True, color="text_muted", theme=t),

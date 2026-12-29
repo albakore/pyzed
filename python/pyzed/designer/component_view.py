@@ -212,6 +212,7 @@ def set_live(d: "Designer", live: bool) -> Any:
     st = state(d.doc)
     st.live = live
     if live:  # nothing to place or select while it runs: the inspector shows the values to try
+        d.agent.saw_code(d.doc)
         d.select_form()
     return None
 

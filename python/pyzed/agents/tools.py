@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Collection, Dict, Iterator, List, Optional, Sequence, Union
 
 from .agent import Image, Tool, tool
 
@@ -191,33 +192,72 @@ def pyzed_tools(*, screenshots: bool = True) -> List[Tool]:
 
 
 #: Files the file tools never list, read, search or write: keys and credentials a prompt injection could
-#: otherwise send to the model's provider. Matched against the file name.
-SECRET_FILES = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ecdsa*", "id_ed25519*",
-                ".netrc", ".pypirc", ".npmrc", ".git-credentials")
+#: otherwise send to the model's provider. Matched against the file name, whatever its case.
+SECRET_FILES = (".env", ".env.*", ".envrc", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "*.ppk", "*.kdbx",
+                "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", ".netrc", "_netrc", ".pypirc", ".npmrc", ".pgpass",
+                ".htpasswd", ".git-credentials", "credentials.json", "client_secret*.json", "service_account*.json",
+                "service-account*.json")
 
 
-def _secret(path: Path, hidden: Sequence[str]) -> bool:
-    return any(fnmatch.fnmatch(path.name, pattern) for pattern in hidden)
+def is_secret(path: Union[str, Path], hidden: Sequence[str] = SECRET_FILES) -> bool:
+    """Whether the name of ``path`` matches a pattern of ``hidden``. Case does not count: ``.ENV`` is the same
+    file as ``.env`` on macOS and Windows."""
+    name = Path(path).name.casefold()
+    return any(fnmatch.fnmatchcase(name, pattern.casefold()) for pattern in hidden)
 
 
-def _inside(root: Path, path: str) -> Path:
-    """``path`` resolved under ``root``; raises when it points outside it."""
-    target = (root / path).resolve()
+def _guard(root: Path, target: Path, hidden: Sequence[str]) -> Optional[str]:
+    """Why an agent can't have ``target`` (resolved), or ``None`` when it can."""
     if target != root and root not in target.parents:
-        raise PermissionError(f"{path} is outside the project folder")
+        return "is outside the project folder"
+    parts = target.relative_to(root).parts
+    if any(part.casefold() == ".git" for part in parts):
+        # its config may hold a token, and git runs the hooks and programs written there
+        return "belongs to git, so the agent cannot open it"
+    if is_secret(target, hidden) or (os.name == "nt" and any(":" in part for part in parts)):  # .env::$DATA
+        return "may hold secrets, so the agent cannot open it"
+    return None
+
+
+def inside(root: Union[str, Path], path: Union[str, Path], hidden: Sequence[str] = SECRET_FILES) -> Path:
+    """``path`` resolved under ``root``, links included. Raises ``PermissionError`` when it leads out of it, is one
+    of the ``hidden`` files (see ``SECRET_FILES``) or belongs to git."""
+    root = Path(root).resolve()
+    target = (root / path).resolve()
+    problem = _guard(root, target, hidden)
+    if problem is not None:
+        raise PermissionError(f"{path} {problem}")
     return target
 
 
+def walk(root: Union[str, Path], hidden: Sequence[str] = SECRET_FILES,
+         skip: Collection[str] = SKIP_DIRS) -> Iterator[Path]:
+    """The files under ``root`` an agent may see, sorted: not those of the ``skip`` folders, the ``hidden`` ones,
+    nor links to a file that ``inside`` would refuse."""
+    root = Path(root)
+    base = root.resolve()
+    found: List[Path] = []
+    for folder, dirs, files in os.walk(root):  # it does not follow links to folders
+        dirs[:] = [d for d in dirs if d not in skip]
+        found += [Path(folder, name) for name in files if not is_secret(name, hidden)]
+    for path in sorted(found):
+        try:
+            if path.is_symlink() and _guard(base, path.resolve(), hidden) is not None:
+                continue
+            if path.is_file():
+                yield path
+        except OSError:
+            continue
+
+
 def file_tools(root: Path, hidden: Sequence[str] = SECRET_FILES) -> List[Tool]:
-    """Tools to list, read, search and write files in ``root`` (and never outside it). Files whose name
-    matches a pattern of ``hidden`` (keys, ``.env``... see ``SECRET_FILES``) are out of their reach."""
+    """Tools to list, read, search and write files in ``root`` (and never outside it, not even through a link).
+    Files whose name matches a pattern of ``hidden`` (keys, ``.env``... see ``SECRET_FILES``) and the ``.git``
+    folder are out of their reach."""
     root = Path(root).resolve()
 
     def target_of(path: str) -> Path:
-        target = _inside(root, path)
-        if _secret(target, hidden):
-            raise PermissionError(f"{path} may hold secrets, so the agent cannot open it")
-        return target
+        return inside(root, path, hidden)
 
     @tool(title="Listing files")
     def list_files(pattern: str = "*", limit: int = 200) -> Any:
@@ -226,10 +266,8 @@ def file_tools(root: Path, hidden: Sequence[str] = SECRET_FILES) -> List[Tool]:
         pattern: matched against the path relative to the project folder.
         """
         out: List[str] = []
-        for path in sorted(root.rglob("*")):
+        for path in walk(root, hidden):
             rel = path.relative_to(root)
-            if any(part in SKIP_DIRS for part in rel.parts) or not path.is_file() or _secret(path, hidden):
-                continue
             if fnmatch.fnmatch(rel.as_posix(), pattern) or fnmatch.fnmatch(path.name, pattern):
                 out.append(rel.as_posix())
                 if len(out) >= limit:
@@ -250,10 +288,8 @@ def file_tools(root: Path, hidden: Sequence[str] = SECRET_FILES) -> List[Tool]:
     def search_text(text: str, pattern: str = "*.py", limit: int = 60) -> Any:
         """Lines that contain text, in the project files matching pattern."""
         hits: List[str] = []
-        for path in sorted(root.rglob("*")):
+        for path in walk(root, hidden):
             rel = path.relative_to(root)
-            if any(part in SKIP_DIRS for part in rel.parts) or not path.is_file() or _secret(path, hidden):
-                continue
             if not (fnmatch.fnmatch(rel.as_posix(), pattern) or fnmatch.fnmatch(path.name, pattern)):
                 continue
             try:

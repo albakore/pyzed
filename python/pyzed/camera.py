@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import os
 import platform
-import shutil
 import struct
 import subprocess
 import threading
@@ -30,7 +29,7 @@ import time
 import zlib
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
-from . import _core
+from . import _core, _platform
 
 __all__ = ["BACKENDS", "Camera", "Frame", "available_backends", "devices", "open_camera", "release_camera"]
 
@@ -60,7 +59,7 @@ def available_backends() -> List[str]:
     out = []
     if _has_opencv():
         out.append("opencv")
-    if shutil.which("ffmpeg"):
+    if _platform.program("ffmpeg"):
         out.append("ffmpeg")
     out.append("test")
     return out
