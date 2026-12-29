@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import datetime as dt
+import sys
 
 import pytest
 
 import pyzed as pz
 from pyzed import _core, ui
+
+#: What selects a whole field: Cmd+A on macOS, Ctrl+A elsewhere.
+SELECT_ALL = "cmd-a" if sys.platform == "darwin" else "ctrl-a"
 
 
 class Screen(pz.App):
@@ -191,13 +195,13 @@ def test_a_number_field_steps_with_the_arrows_and_keeps_what_is_being_typed():
     app = Screen(lambda a: ui.number_field(a.n, a.keep("n"), min=0, max=100), n=5)
     use(app, "tab", "up", "up", "down")
     assert app.n == 6
-    use(app, "tab", "ctrl-a", ("type", "250"), "enter")
+    use(app, "tab", SELECT_ALL, ("type", "250"), "enter")
     assert app.n == 100
 
 
 def test_a_number_can_be_typed_with_decimals():
     app = Screen(lambda a: ui.number_field(a.n, a.keep("n"), step=0.1), n=7.0)
-    seen = use(app, "tab", "ctrl-a", ("type", "2."), lambda a: a.n, ("type", "5"))
+    seen = use(app, "tab", SELECT_ALL, ("type", "2."), lambda a: a.n, ("type", "5"))
     assert seen == [2.0] and app.n == 2.5  # "2." stays as it was typed instead of turning into "2"
 
 
