@@ -15,7 +15,7 @@ ROW_GAP = 2.0
 ROW_HEIGHT = 26.0
 ROW_PAD = 2.0
 #: Width of the property names column, and space between it and the fields.
-LABEL_WIDTH = 92.0
+LABEL_WIDTH = 106.0
 LABEL_GAP = 8.0
 #: Width of a scroll bar: scrolling panels keep it clear of their content, so the gutter shows on both sides.
 SCROLLBAR = 8.0

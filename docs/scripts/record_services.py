@@ -50,8 +50,8 @@ def _tray_chip(app, index: int) -> tuple[float, float]:
     from pyzed.designer import surface
 
     ox, oy = _form_origin(app)
-    x = ox - 1 + 8 + 8 + index * (surface.TRAY_CHIP + surface.TRAY_GAP) + surface.TRAY_CHIP / 2
-    return (x, oy + 420 + 16 + 10 + 18 + surface.TRAY_GAP + 14)
+    x = ox - surface.FRAME + 8 + index * (surface.TRAY_CHIP + surface.TRAY_GAP) + surface.TRAY_CHIP / 2
+    return (x, oy + 420 + surface.FRAME + 16 + 10 + 16 + surface.TRAY_GAP + 14)
 
 
 @clip("tray", "Adding non-visual components: they go to the tray under the form")

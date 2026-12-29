@@ -52,6 +52,11 @@ def _has_selection(d: "Designer") -> bool:
     return bool(d.doc.selection)
 
 
+def _has_form(d: "Designer") -> bool:
+    """Whether a form or a component is in front (not a shader or an empty area)."""
+    return not d.nothing_open and not getattr(d.doc, "is_shader", False)
+
+
 def _layout_panel() -> Any:
     from . import layout_panel
 
@@ -163,6 +168,12 @@ ACTIONS: Tuple[Action, ...] = (
            "languages", checked=lambda d: bool(d.preview_language)),
     Action("preview_frame", "Preview window frame…", "View", lambda d: d.open_preview_picker("frame"),
            "app-window", checked=lambda d: bool(d.preview_frame)),
+    Action("zoom_in", "Zoom in", "View", lambda d: d.zoom_canvas(1), "zoom-in", "ctrl-=", _has_form),
+    Action("zoom_out", "Zoom out", "View", lambda d: d.zoom_canvas(-1), "zoom-out", "ctrl--", _has_form),
+    Action("zoom_100", "Zoom to 100%", "View", lambda d: d.zoom_canvas(0), "scan-search", "ctrl-0", _has_form),
+    Action("zoom_fit", "Zoom to fit", "View", lambda d: d.zoom_to_fit(), "maximize", "shift-1", _has_form),
+    Action("zoom_selection", "Zoom to selection", "View", lambda d: d.zoom_to_selection(), "focus", "shift-2",
+           lambda d: _has_form(d) and _has_selection(d)),
     Action("zoom_in_ui", "Zoom in the interface", "View", lambda d: d.zoom_ui(1), "zoom-in"),
     Action("zoom_out_ui", "Zoom out the interface", "View", lambda d: d.zoom_ui(-1), "zoom-out"),
     Action("reset_ui_zoom", "Reset the interface zoom", "View", lambda d: d.zoom_ui(0), "scan-search"),

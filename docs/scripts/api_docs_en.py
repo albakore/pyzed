@@ -390,7 +390,7 @@ If `view()` raises an exception, the window shows the traceback instead of closi
                         "on_double_click": "Double click.",
                         "on_enter": "The mouse enters.",
                         "on_exit": "The mouse leaves.",
-                        "cursor": '`"pointer"`, `"text"`, `"grab"`, `"grabbing"`, `"crosshair"`, `"not-allowed"`, `"resize-horizontal"`, `"resize-vertical"`, `"move"` or `"default"`.',
+                        "cursor": '`"pointer"`, `"text"`, `"grab"`, `"grabbing"`, `"crosshair"`, `"not-allowed"`, `"resize-horizontal"`, `"resize-vertical"`, `"resize-diagonal-down"`, `"resize-diagonal-up"`, `"move"` or `"default"`.',
                     },
                 },
                 "pyzed.hover": {
@@ -1658,7 +1658,7 @@ _section("ui", "Controls", {
     },
     "pyzed.ui.number_field": {
         "desc": "A numeric field with −/+ buttons that you can also drag, like Figma's. `on_change(value)` receives the number already clamped to `min`/`max`; anything that can't be parsed as a number is ignored. Press and move the mouse sideways over the number to change it (it keeps going outside the window); double-click it to type a value, and Enter, Escape or a click outside to finish. Once clicked, ↑/↓ step it (Shift: ten steps) and Home/End jump to `min`/`max`.",
-        "params": {"steppers": "Shows the −/+ buttons (`False`: a compact field, as in a property grid).", "drag": "Lets the mouse change it by dragging (`False`: a plain text field).", "drag_step": "How much each pixel dragged adds (by default `step`, up to 1; steps under 1 take three pixels each).", "min": "Minimum.", "max": "Maximum.", "step": "Button step.", "suffix": "Unit shown at the end (`\"px\"`, `\"%\"`…).", "align": 'Where the number sits between the buttons: `"center"` (default), `"start"` or `"end"`.', "prefix": "Text before the number (`\"$\"`…).", "decimals": "Decimals shown (by default, as many as `step`).", "disabled": "Greys it out.", "invalid": "Paints the border in the error color.", "on_submit": "Sent on Enter."},
+        "params": {"steppers": "Shows the −/+ buttons (`False`: a compact field, as in a property grid).", "drag": "Lets the mouse change it by dragging (`False`: a plain text field).", "placeholder": "Shown instead of the number while `value` is `None` (a number not set, `\"Auto\"`).", "start": "The number a drag or a button starts from while `value` is `None`.", "drag_step": "How much each pixel dragged adds (by default `step`, up to 1; steps under 1 take three pixels each).", "min": "Minimum.", "max": "Maximum.", "step": "Button step.", "suffix": "Unit shown at the end (`\"px\"`, `\"%\"`…).", "align": 'Where the number sits between the buttons: `"center"` (default), `"start"` or `"end"`.', "prefix": "Text before the number (`\"$\"`…).", "decimals": "Decimals shown (by default, as many as `step`).", "disabled": "Greys it out.", "invalid": "Paints the border in the error color.", "on_submit": "Sent on Enter."},
     },
     "pyzed.ui.split_button": {
         "desc": "A button with a separate arrow for more options. `on_press` runs the main action and `on_menu` usually opens a `ui.menu` in a `ui.popover`.",

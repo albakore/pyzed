@@ -16,6 +16,7 @@ sys.path.insert(0, str(HERE))
 # A throwaway settings folder: your own preferences, recent files and update state (a What's new tab
 # after an update) never leak into the images.
 os.environ["PYZED_CONFIG_DIR"] = tempfile.mkdtemp(prefix="pyzed-shots-")
+os.environ["PYZED_TRUST_ALL"] = "1"  # no restricted mode notice over the throwaway projects
 
 import pyzed as pz  # noqa: E402
 from counter import Counter  # noqa: E402
@@ -148,6 +149,7 @@ def designer_layout_shots(scale, folder):
     app.doc.select(None)
     app._selection_changed()
     app.toggle_app_menu("view")
+    app.open_submenu("layouts")
     app.screenshot(OUT / "designer-menu.png", size=(1440, 900), scale=scale)
     app.toggle_app_menu("view")
 

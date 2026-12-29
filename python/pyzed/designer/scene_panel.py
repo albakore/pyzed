@@ -23,7 +23,7 @@ from ..app import Window
 from ..icons import icon as _icon
 from ..theme import Theme
 from . import components as _components
-from . import scene_code, spacing
+from . import prop_editors, scene_code, spacing
 from . import type_editor as _type_editor
 from .locale import tr
 from .scene import SceneDocument
@@ -61,7 +61,7 @@ def _guard(d: "Designer", action: Callable[[], Any]) -> Any:
 
 # -- layout helpers ------------------------------------------------------------------
 
-LABEL = 84.0
+LABEL = spacing.LABEL_WIDTH
 SECTIONS = ("try", "class", "toolbox", "layout", "inherited", "properties", "methods", "bindings")
 
 
@@ -86,6 +86,12 @@ def field(title: str, editor: Any, t: Theme, *, tip: str = "", inset: float = 0)
         text = ui.tooltip(text, tr(tip), theme=t)
     return _core.row([_core.container(text, width=LABEL - inset, clip=True), _core.container(editor, width="fill")],
                      spacing=8, align="center", width="fill")
+
+
+def _color_editor(*args: Any, **kwargs: Any) -> Any:
+    from .panels import prop_color_editor
+
+    return prop_color_editor(*args, **kwargs)
 
 
 def _stack(rows: List[Any]) -> Any:
@@ -137,7 +143,7 @@ def component_rows(d: "Designer", t: Theme) -> List[Any]:
         _icon(scene.icon or "component", size=16, color=t.accent),
         ui.label(scene.name, weight="semibold", theme=t),
         _core.space(width="fill"),
-        ui.badge("Component", tint="accent", theme=t),
+        ui.badge(tr("Component"), tint="accent", theme=t),
     ], spacing=10, align="center"), padding=spacing.HEADER_PADDING, width="fill")
     warning = None
     if not doc.code_ok:
@@ -148,7 +154,7 @@ def component_rows(d: "Designer", t: Theme) -> List[Any]:
 
     sections = [
         component_view.try_section(d, t, type_context),
-        ui.AccordionSection("class", "Class", _stack([
+        ui.AccordionSection("class", tr("Class"), _stack([
             field(tr("Name"), ui.input(scene.name, lambda v: _guard(d, lambda: doc.set_class_name(v)),
                                    mono=True, theme=t), t, tip="The Python class name (CamelCase)."),
             field(tr("Description"), ui.input(scene.description, lambda v: _guard(d, lambda: doc.set_description(v)),
@@ -157,19 +163,22 @@ def component_rows(d: "Designer", t: Theme) -> List[Any]:
             field(tr("Inherits"), _base_picker(d, t), t,
                   tip="A designed component to extend: this one gets its controls, properties, events and methods."),
         ]), icon="braces"),
-        ui.AccordionSection("toolbox", "Toolbox", _stack([
-            field(tr("Label"), ui.input(scene.label, scene_setter("label"), placeholder=_spaced(scene.name),
+        ui.AccordionSection("toolbox", tr("Toolbox"), _stack([
+            field(tr("Shown as"), ui.input(scene.label, scene_setter("label"), placeholder=_spaced(scene.name),
                                     theme=t), t),
             field(tr("Icon"), _icon_editor(d, scene.icon, scene_setter("icon"), t, placeholder="component", size="md"),
                   t),
             field(tr("Category"), ui.input(scene.category, scene_setter("category"), theme=t), t),
         ]), icon="component"),
-        ui.AccordionSection("layout", "Layout", _stack([
-            field(tr("Width"), _number(scene.width, lambda v: d.set_form("width", float(v)), t, min=16, step=8), t),
-            field(tr("Height"), _number(scene.height, lambda v: d.set_form("height", float(v)), t, min=16, step=8), t),
-            field(tr("Background"), ui.input(scene.background or "", lambda v: d.set_form("background", v or None),
-                                         placeholder="transparent", mono=True, theme=t), t),
-            field(tr("Grid size"), _number(scene.grid, lambda v: d.set_form("grid", int(v)), t, min=2, max=64), t),
+        ui.AccordionSection("layout", tr("Layout"), _stack([
+            field(tr("Size"), prop_editors.pair(
+                prop_editors.number(scene.width, lambda v: d.set_form("width", float(v)), t, min=16, tag="W", tip="Width"),
+                prop_editors.number(scene.height, lambda v: d.set_form("height", float(v)), t, min=16, tag="H",
+                                    tip="Height")), t),
+            field(tr("Background"), _color_editor(d, scene.background, lambda v: d.set_form("background", v or None),
+                                                      "scene.background", t, placeholder="transparent"), t),
+            field(tr("Grid size"), prop_editors.number(scene.grid, lambda v: d.set_form("grid", int(v)), t, min=2,
+                                                       max=64, suffix="px"), t),
         ]), icon="ruler"),
         inherited_section(d, t),
         member_section(d, t),
@@ -259,7 +268,7 @@ def member_section(d: "Designer", t: Theme) -> Any:
         _add_button("Private", "lock", lambda: _guard(d, lambda: _open_member(
             d, doc.add_member("state", "int", public=False).name)), t),
     ], spacing=4))
-    return ui.AccordionSection("properties", f"Properties ({len(doc.members)})", _stack(rows), icon="list")
+    return ui.AccordionSection("properties", f"{tr('Properties')} ({len(doc.members)})", _stack(rows), icon="list")
 
 
 CARD_PADDING = 8.0
@@ -492,7 +501,7 @@ def method_section(d: "Designer", t: Theme) -> Any:
         _add_button("Method", "plus", lambda: add_method(d), t),
     ], spacing=4, align="center"))
     rows.append(_core.row([_add_button("Edit the class", "code", d.edit_whole_file, t)]))
-    return ui.AccordionSection("methods", f"Methods ({len(methods)})",
+    return ui.AccordionSection("methods", f"{tr('Methods')} ({len(methods)})",
                                _core.column(rows, spacing=2, width="fill"), icon="square-function")
 
 

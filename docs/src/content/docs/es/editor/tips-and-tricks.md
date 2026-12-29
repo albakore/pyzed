@@ -13,15 +13,21 @@ sidebar:
   <kbd>Enter</kbd>. Con el dock izquierdo oculto (<kbd>Ctrl</kbd>+<kbd>B</kbd>) el lienzo tiene todo el ancho.
 - **Elige la referencia de alineación**: tras seleccionar varios controles, haz clic en el que ya está bien. Pasa a
   ser el control principal (borde más grueso), y **Mismo ancho** / **Mismo alto** copian *su* tamaño.
-- **Alinea con el formulario**: con un solo control seleccionado, los botones de alinear lo ajustan a los bordes y
-  al centro del formulario; **Centrar en el formulario** centra toda la selección como grupo.
+- **Alinea con el contenedor**: con un solo control seleccionado, los botones de alinear lo ajustan al contenedor que
+  lo tiene, o al formulario; **Centrar en el formulario** centra ahí toda la selección como grupo.
+- **Copia arrastrando**: mantén <kbd>Alt</kbd> al empezar a mover un control y se mueve una copia.
+- **Mide antes de mover**: selecciona un control, mantén <kbd>Alt</kbd> y apunta a otro para leer la distancia entre
+  los dos.
+- **Cambia diez controles de una vez**: selecciónalos y edita Propiedades; lo que tienen en común cambia en todos.
+- **Acércate y vuelve**: <kbd>Shift</kbd>+<kbd>2</kbd> acerca a la selección y <kbd>Shift</kbd>+<kbd>1</kbd> muestra otra
+  vez el formulario entero.
 - **Empuja en pasos de cuadrícula**: <kbd>Shift</kbd>+flechas mueve un paso de cuadrícula, las flechas solas un
   píxel. Varios empujones seguidos son un solo paso de deshacer.
 - **Cancela un arrastre fallido**: pulsa <kbd>Esc</kbd> antes de soltar el ratón y todo vuelve a su sitio.
 - **Arregla una disposición desordenada de golpe**: sin nada seleccionado, **Ajustar la selección a la cuadrícula**
   (barra de herramientas) ajusta todos los controles del formulario a la cuadrícula.
-- **¿Las guías te estorban?** Apaga las **Guías inteligentes** (regla) o el **Snap** (imán, o clic en *Snap* en la
-  barra de estado) para colocar al píxel, y vuelve a encenderlos después.
+- **¿Las guías te estorban?** Apaga las **Guías inteligentes** (regla) o el **Snap** (imán), o mantén
+  <kbd>Ctrl</kbd> mientras arrastras para saltarte los dos solo esa vez.
 
 ## Contenedores
 
@@ -84,7 +90,7 @@ sidebar:
 - **Dos paneles a la vez**: mueve **Eventos** al dock izquierdo (o al superior) con el botón del dock, para ver
   Propiedades y Eventos a la vez.
 - **Pliega las secciones que no usas** en Propiedades: siguen plegadas mientras pasas de un control a otro.
-- **¿Perdiste un panel?** **Ver → Restablecer los paneles** lo devuelve todo a su sitio.
+- **¿Perdiste un panel?** **Ver → Distribuciones → Restablecer los paneles** lo devuelve todo a su sitio.
 - **Ajustes portátiles**: define `PYZED_CONFIG_DIR` para llevar los ajustes del editor con un proyecto o en un USB.
 
 ## Archivos

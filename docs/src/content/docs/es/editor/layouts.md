@@ -41,7 +41,7 @@ flowchart TB
   control.
 - **Agrupa**: selecciona algunos controles y pulsa <kbd>Ctrl</kbd>+<kbd>G</kbd> para meterlos en un panel invisible
   que los envuelve justo, sin moverlos. <kbd>Shift</kbd>+<kbd>A</kbd> (**Añadir auto layout**) los envuelve en una
-  fila o columna flex, deducida de cómo están colocados. **Editar → Agrupar en una fila / columna / cuadrícula**
+  fila o columna flex, deducida de cómo están colocados. **☰ → Organizar → Agrupar en una fila / columna / cuadrícula**
   (paleta) y el menú contextual ofrecen todos los tipos, también **Group in a panel**.
 - **Desagrupa**: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> sobre un contenedor saca sus hijos y lo quita.
   Conservan el sitio y el tamaño que tenían en el lienzo, incluso los que una fila flex estiraba.

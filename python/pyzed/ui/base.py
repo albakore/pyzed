@@ -475,7 +475,8 @@ def format_keys(keys: str) -> Sequence[str]:
     table = _MAC_KEYS if style == "symbols" else _WORD_KEYS
     out = []
     for chord in keys.split():
-        parts = chord.split("-") if chord != "-" else ["-"]
+        # "ctrl--" is Ctrl and the minus key
+        parts = [*filter(None, chord[:-1].split("-")), "-"] if chord.endswith("-") else chord.split("-")
         out.append([table.get(p, p.upper() if len(p) == 1 else p.capitalize()) for p in parts])
     return out
 

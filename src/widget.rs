@@ -322,6 +322,10 @@ pub enum Kind {
         on_start: Option<PyMsg>,
         on_end: Option<PyMsg>,
     },
+    Board {
+        child: Py<Widget>,
+        props: crate::board::BoardProps,
+    },
     Hover {
         base: Py<Widget>,
         top: Py<Widget>,
@@ -543,6 +547,7 @@ impl Widget {
             Kind::Direction { rtl: true, .. } => "direction rtl",
             Kind::Direction { rtl: false, .. } => "direction ltr",
             Kind::Scrub { .. } => "scrub",
+            Kind::Board { .. } => "board",
             Kind::Hover { .. } => "hover",
             Kind::Tooltip { .. } => "tooltip",
             Kind::Popup { .. } => "popup",
@@ -1573,6 +1578,99 @@ pub fn scrub(
     )
 }
 
+/// A canvas you move around and zoom, like the ones of design tools: `content` at its own size,
+/// moved and scaled inside a box that fills the space it gets.
+///
+/// The wheel scrolls it (Shift: sideways), the wheel with Ctrl (Cmd on macOS) and the pinch gesture
+/// zoom towards the pointer, and dragging with the middle button, or with the space bar held, moves
+/// it. None of that calls Python. What is inside gets the pointer in its own coordinates.
+///
+/// The first time (and until it is moved by hand) all the content is in view, `margin` pixels from
+/// the sides and never larger than `fit_max`. A new `fit` number shows it all again, or only
+/// `fit_area` ``(x, y, width, height)``; a new `zoom` changes the zoom around the center. Each `id`
+/// keeps its own position, so one board can show several documents. With `inert` it is only a picture
+/// of its content, made to fit (a thumbnail): it takes no input. `marquee` ``(x, y, width, height)`` draws a
+/// rectangle over everything (what a dragged selection covers), outside the content too.
+///
+/// Events:
+/// - `on_zoom(zoom)`: The zoom changed by the wheel, a pinch or a fit.
+/// - `on_move(x, y)`: The pointer moved, in the content's coordinates (also outside it, and outside
+///   the board while the button pressed on it is held).
+/// - `on_press(x, y)`: A left press nothing inside used.
+/// - `on_right_press(x, y)`: A right press nothing inside used.
+/// - `on_release()`: The left button went up (anywhere, when it went down on the board).
+#[pyfunction]
+#[pyo3(signature = (content, *, id="board", zoom=1.0, fit=0, fit_area=None, fit_max=1.0, min_zoom=0.1,
+    max_zoom=8.0, margin=32.0, inert=false, scrollbar_color=None, marquee=None,
+    marquee_color=None, on_zoom=None, on_move=None, on_press=None,
+    on_right_press=None, on_release=None))]
+#[allow(clippy::too_many_arguments)]
+pub fn board(
+    py: Python<'_>,
+    content: &Bound<'_, PyAny>,
+    id: &str,
+    zoom: f32,
+    fit: i64,
+    fit_area: Option<(f32, f32, f32, f32)>,
+    fit_max: f32,
+    min_zoom: f32,
+    max_zoom: f32,
+    margin: f32,
+    inert: bool,
+    scrollbar_color: Any<'_>,
+    marquee: Option<(f32, f32, f32, f32)>,
+    marquee_color: Any<'_>,
+    on_zoom: Any<'_>,
+    on_move: Any<'_>,
+    on_press: Any<'_>,
+    on_right_press: Any<'_>,
+    on_release: Any<'_>,
+) -> PyResult<Py<Widget>> {
+    if !(min_zoom > 0.0 && max_zoom >= min_zoom && zoom > 0.0) {
+        return Err(PyValueError::new_err(
+            "zoom and min_zoom must be over 0, and max_zoom at least min_zoom",
+        ));
+    }
+    let marquee_color =
+        crate::style::opt_color(&marquee_color)?.unwrap_or(iced::Color::from_rgb(0.3, 0.5, 1.0));
+    new(
+        py,
+        Kind::Board {
+            child: child(content)?,
+            props: crate::board::BoardProps {
+                id: id.to_string(),
+                zoom,
+                fit: crate::board::Fit {
+                    key: fit,
+                    area: fit_area.map(|(x, y, w, h)| {
+                        iced::Rectangle::new(iced::Point::new(x, y), iced::Size::new(w, h))
+                    }),
+                    max: fit_max,
+                },
+                range: (min_zoom, max_zoom),
+                margin,
+                inert,
+                bar: crate::style::opt_color(&scrollbar_color)?
+                    .unwrap_or(iced::Color::from_rgba(0.5, 0.5, 0.5, 0.7)),
+                marquee: marquee.map(|(x, y, width, height)| {
+                    (
+                        iced::Rectangle::new(
+                            iced::Point::new(x, y),
+                            iced::Size::new(width, height),
+                        ),
+                        marquee_color,
+                    )
+                }),
+                on_zoom: PyMsg::maybe(&on_zoom),
+                on_move: PyMsg::maybe(&on_move),
+                on_press: PyMsg::maybe(&on_press),
+                on_right_press: PyMsg::maybe(&on_right_press),
+                on_release: PyMsg::maybe(&on_release),
+            },
+        },
+    )
+}
+
 /// Shows `top` over `base` only while the mouse hovers it.
 #[pyfunction]
 pub fn hover(
@@ -2248,6 +2346,7 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(opaque, m)?)?;
     m.add_function(wrap_pyfunction!(direction, m)?)?;
     m.add_function(wrap_pyfunction!(scrub, m)?)?;
+    m.add_function(wrap_pyfunction!(board, m)?)?;
     m.add_function(wrap_pyfunction!(hover, m)?)?;
     m.add_function(wrap_pyfunction!(layer, m)?)?;
     m.add_function(wrap_pyfunction!(tooltip, m)?)?;

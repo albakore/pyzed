@@ -321,7 +321,7 @@ form.spinner.stop_animation()
 
 ### Muchos controles a la vez: clips
 
-El panel **Animación** (**Ver → Animación**) edita **clips**: líneas de tiempo que mueven varios
+El panel **Animación** (**Ver → Paneles → Animación**) edita **clips**: líneas de tiempo que mueven varios
 controles juntos. Un clip empieza de una de estas dos formas, y el panel dice cuál se aplica:
 
 - activa **⚡ Reproducir al abrir el formulario** (autoplay), o

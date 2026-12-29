@@ -73,21 +73,35 @@ en el lienzo para recuperar sus atajos.
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Deshacer |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Rehacer |
 | <kbd>Enter</kbd> | Abrir el código del evento principal del control seleccionado |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Seleccionar el contenedor que tiene la selección |
+| <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>←</kbd> | Seleccionar el control siguiente o anterior de su lado |
+| <kbd>F2</kbd> | Renombrar el control seleccionado en la estructura |
+| <kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd> | Acercar el lienzo, alejarlo, volver al 100 % |
+| <kbd>Shift</kbd>+<kbd>1</kbd>, <kbd>Shift</kbd>+<kbd>2</kbd> | Ajustar el formulario a la ventana, zoom a la selección |
 | <kbd>G</kbd> | Mostrar u ocultar la cuadrícula |
-| <kbd>Esc</kbd> | Cancelar un arrastre, cerrar un menú, salir del modo [orden de tabulación](/pyzed/es/editor/toolbox-and-canvas/#orden-de-tabulación) o soltar la herramienta de colocar y volver al puntero |
+| <kbd>Esc</kbd> | Cancelar un arrastre, cerrar un menú, salir del modo [orden de tabulación](/pyzed/es/editor/toolbox-and-canvas/#orden-de-tabulación), soltar la herramienta de colocar o seleccionar el contenedor de la selección (el formulario, si no hay) |
 
 ## Ratón
 
 | Gesto | Acción |
 | --- | --- |
 | Clic | Seleccionar un control (en uno ya seleccionado: hacerlo el principal) |
+| <kbd>Shift</kbd>+clic, <kbd>Ctrl</kbd>+clic | Añadir un control a la selección, o quitarlo |
 | Arrastrar un control | Mover la selección; soltarla sobre un contenedor la mete dentro |
-| Arrastrar un asa | Redimensionar |
-| Arrastrar en un hueco | Selección con rectángulo |
+| <kbd>Alt</kbd>+arrastrar un control | Mover una copia |
+| <kbd>Shift</kbd> al mover | Seguir un solo eje |
+| Arrastrar un asa | Redimensionar (<kbd>Shift</kbd> mantiene las proporciones) |
+| <kbd>Ctrl</kbd> al mover o redimensionar | Sin ajuste a la cuadrícula ni guías |
+| Mantener <kbd>Alt</kbd> y apuntar a un control | Distancia desde la selección |
+| Arrastrar en un hueco | Selección con rectángulo (<kbd>Shift</kbd> la suma) |
+| Rueda en el lienzo | Mover el lienzo (<kbd>Shift</kbd>: de lado) |
+| <kbd>Ctrl</kbd>+rueda en el lienzo | Zoom alrededor del puntero |
+| <kbd>Espacio</kbd>+arrastrar, o arrastrar con el botón central | Mover el lienzo |
 | Doble clic en un control | Abrir el código de su evento principal, o un componente diseñado en su pestaña |
 | Clic derecho | Menú contextual |
 | Arrastrar un número de lado (Propiedades) | Bajarlo o subirlo; doble clic para escribirlo |
 | Arrastrar desde la caja de herramientas | Colocar un control donde lo sueltas |
+| Doble clic en un nombre de la estructura | Renombrar el control |
 | Arrastrar una fila de la estructura | Reordenar, o mover a otro contenedor |
 | Arrastrar el tirador bajo el formulario | Redimensionar el formulario |
 | <kbd>Ctrl</kbd>+rueda en el editor de código | Tamaño de letra |

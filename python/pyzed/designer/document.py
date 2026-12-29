@@ -6,9 +6,10 @@ behavior lives here, so it can be tested (and scripted) without opening a window
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import code as _code
 from . import components as _components
@@ -390,9 +391,9 @@ class Document:
         self.delete()
         return count
 
-    def paste(self, offset: float = PASTE_OFFSET) -> List[str]:
+    def paste(self, offset: float = PASTE_OFFSET, *, commit: bool = True) -> List[str]:
         """Adds copies of the clipboard (shifted by ``offset``) without their events; they keep their names when
-        those are free in this form."""
+        those are free in this form. ``commit=False`` leaves the undo step to what follows (a drag)."""
         names: List[str] = []
         renamed: Dict[str, str] = {}
         copied = {d.get("name") for d in self.clipboard}
@@ -421,15 +422,16 @@ class Document:
         if names:
             self.selection = names
             self.copy()
-            self.commit()
+            if commit:
+                self.commit()
         return names
 
-    def duplicate(self) -> List[str]:
+    def duplicate(self, offset: float = PASTE_OFFSET, *, commit: bool = True) -> List[str]:
         """Pastes a copy of the selection right away, leaving the clipboard as it was; returns the new
         names."""
-        saved = self.clipboard
+        saved = list(self.clipboard)
         self.copy()
-        names = self.paste()
+        names = self.paste(offset, commit=commit)
         self.clipboard = saved
         return names
 
@@ -451,28 +453,53 @@ class Document:
         geometry.move(selected, dx, dy, limit=limit if len(parents) == 1 else None)
         self.commit(group="nudge")
 
-    def align(self, edge: str, *, to_form: bool = False) -> None:
-        """Aligns the selected controls on ``edge`` (see ``geometry.align``): to each other, or to the form
-        with ``to_form`` or when only one control is selected."""
-        selected = self.selected
-        to = (0.0, 0.0, self.form.width, self.form.height) if to_form or len(selected) == 1 else None
-        geometry.align(selected, edge, to=to)
+    def _arrange(self, change: Callable[[List[Control]], None]) -> None:
+        """Runs ``change`` on the selected controls with their positions measured from the form, so controls
+        of different containers line up, and commits. What a layout places, or moves with its selected
+        container, stays out of it."""
+        form = self.form
+        picked = [c for c in self.selected if not _layout.managed(form, c) and _components.spec(c.type).visual
+                  and not any(self.is_selected(a.name) for a in form.ancestors(c.name))]
+        rects = self.rects()
+        origins = [_layout.origin(form, rects, c.parent) for c in picked]
+        for c, (ox, oy) in zip(picked, origins):
+            c.x, c.y = c.x + ox, c.y + oy
+        change(picked)
+        for c, (ox, oy) in zip(picked, origins):
+            c.x, c.y = c.x - ox, c.y - oy
         self.commit()
 
+    def _room(self, controls: Sequence[Control]) -> Tuple[float, float, float, float]:
+        """The absolute rectangle of what holds ``controls``: their container, or the form."""
+        parents = {c.parent for c in controls}
+        parent = next(iter(parents)) if len(parents) == 1 else None
+        if parent is not None:
+            return self.rects()[parent]
+        return (0.0, 0.0, self.form.width, self.form.height)
+
+    def align(self, edge: str, *, to_form: bool = False) -> None:
+        """Aligns the selected controls on ``edge`` (see ``geometry.align``): to each other; to the container
+        that holds it (or the form) when only one is selected; or to the form with ``to_form``."""
+        form = (0.0, 0.0, self.form.width, self.form.height)
+        self._arrange(lambda controls: geometry.align(
+            controls, edge, to=form if to_form else self._room(controls) if len(controls) == 1 else None))
+
     def center(self, axis: str = "both") -> None:
-        """Centers the selection (as a group) in the form."""
-        box = geometry.bounds(self.selected)
-        if box is None:
-            return
-        dx = round((self.form.width - box[2]) / 2 - box[0]) if axis in ("both", "horizontal") else 0
-        dy = round((self.form.height - box[3]) / 2 - box[1]) if axis in ("both", "vertical") else 0
-        geometry.move(self.selected, dx, dy)
-        self.commit()
+        """Centers the selection (as a group) in the container that holds it, or in the form."""
+        def change(controls: List[Control]) -> None:
+            box = geometry.bounds(controls)
+            if box is None:
+                return
+            x, y, w, h = self._room(controls)
+            dx = round(x + (w - box[2]) / 2 - box[0]) if axis in ("both", "horizontal") else 0
+            dy = round(y + (h - box[3]) / 2 - box[1]) if axis in ("both", "vertical") else 0
+            geometry.move(controls, dx, dy)
+
+        self._arrange(change)
 
     def distribute(self, axis: str) -> None:
         """Spaces the selected controls evenly along ``axis`` (see ``geometry.distribute``)."""
-        geometry.distribute(self.selected, axis)
-        self.commit()
+        self._arrange(lambda controls: geometry.distribute(controls, axis))
 
     def same_size(self, which: str = "both") -> None:
         """Gives the selected controls the primary one's width, height or both (``which``)."""
@@ -502,6 +529,30 @@ class Document:
         step)."""
         self.form[name].props[key] = value
         self.commit(group=f"prop:{name}:{key}")
+
+    def set_props(self, names: Sequence[str], key: str, value: Any) -> None:
+        """Sets property ``key`` of several controls to ``value``, in one undo step."""
+        for name in names:
+            self.form[name].props[key] = copy.deepcopy(value)  # a list is not shared between controls
+        self.commit(group=f"props:{','.join(names)}:{key}")
+
+    def set_fields(self, names: Sequence[str], key: str, value: Any) -> None:
+        """Sets a ``Control`` attribute (see ``set_field``) of several controls, in one undo step."""
+        for name in names:
+            self._put_field(name, key, value)
+        self.commit(group=f"fields:{','.join(names)}:{key}")
+
+    def set_styles(self, names: Sequence[Optional[str]], values: Dict[str, Any]) -> None:
+        """Sets style properties of several controls (``None`` in ``names`` is the form's global style), in one
+        undo step; a value of ``None`` removes the property."""
+        for name in names:
+            style = self.form.style if name is None else self.form[name].style
+            for key, value in values.items():
+                if value is None:
+                    style.pop(key, None)
+                else:
+                    style[key] = copy.deepcopy(value) if len(names) > 1 else value
+        self.commit(group=f"styles:{','.join(n or '' for n in names)}:{','.join(values)}")
 
     def set_style(self, name: Optional[str], key: str, value: Any) -> None:
         """Sets one style property of a control, or of the form's global style when ``name`` is
@@ -558,13 +609,16 @@ class Document:
     def set_field(self, name: str, key: str, value: Any) -> None:
         """Sets a ``Control`` attribute (x, y, width, height, visible, enabled, locked, anchor); a container's
         new width or height moves what is inside it as its anchors say."""
+        self._put_field(name, key, value)
+        self.commit(group=f"field:{name}:{key}")
+
+    def _put_field(self, name: str, key: str, value: Any) -> None:
         control = self.form[name]
         size = (control.width, control.height)
         if key in ("width", "height"):
             value = max(float(value), geometry.MIN_SIZE)
         setattr(control, key, value)
         self.reflow(name, size)
-        self.commit(group=f"field:{name}:{key}")
 
     def set_bind(self, name: str, bind: Optional[str]) -> None:
         """Binds control ``name`` to the field (or, for display controls, the expression) ``bind`` of

@@ -54,6 +54,11 @@ def segmented(choices: Sequence[Choice], selected: Any, on_select: Callable[[Any
     return _ui_base.key_focus(group, move, keys=_ui_base.CHOICE_KEYS, radius=t.radius_sm + 1, theme=t)
 
 
+def segment_label(value: str) -> str:
+    """``choice_label``, short enough for a segmented control: ``""`` is "Auto", like a number not set."""
+    return choice_label(value) if value else tr("Auto")
+
+
 def choice_label(value: str) -> str:
     """How a choice reads: ``""`` is "Default", the rest capitalized and translated."""
     return tr(value.capitalize()) if value else tr("Default")
@@ -156,12 +161,16 @@ def compact(new: Sequence[float]) -> Any:
 def number(value: Any, on_change: Callable[[float], Any], t: Theme, *, tag: Optional[str] = None,
            tip: Optional[str] = None, min: Optional[float] = None, max: Optional[float] = None,  # noqa: A002
            step: float = 1, suffix: Optional[str] = None, decimals: Optional[int] = None,
-           drag_step: Optional[float] = None, align: str = "start") -> Any:
+           drag_step: Optional[float] = None, align: str = "start", placeholder: Optional[str] = None,
+           start: Optional[float] = None) -> Any:
     """A compact number field, as in Figma's panels: an optional ``tag`` ("X", "W"...) in front and no −/+
-    buttons. Drag over the number to change it, double-click it to type one."""
-    number = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+    buttons. Drag over the number to change it, double-click it to type one. With a ``placeholder`` a value of
+    ``None`` is a number not set, which shows it ("Auto") and is dragged from ``start``."""
+    number = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else \
+        None if placeholder else 0.0
     field = ui.number_field(number, on_change, min=min, max=max, step=step, width="fill", prefix=tag, suffix=suffix,
-                            decimals=decimals, steppers=False, drag_step=drag_step, align=align, theme=t)
+                            decimals=decimals, steppers=False, drag_step=drag_step, align=align,
+                            placeholder=placeholder, start=start, theme=t)
     return ui.tooltip(field, tr(tip), theme=t) if tip else field
 
 

@@ -663,6 +663,30 @@ def autofocus(content: Any, when: Any = ...) -> Any:
     ``Command.focus(id)``.
     """
     ...
+def board(content: Any, *, id: Any = ..., zoom: Any = ..., fit: Any = ..., fit_area: Any = ..., fit_max: Any = ..., min_zoom: Any = ..., max_zoom: Any = ..., margin: Any = ..., inert: Any = ..., scrollbar_color: Any = ..., marquee: Any = ..., marquee_color: Any = ..., on_zoom: Any = ..., on_move: Any = ..., on_press: Any = ..., on_right_press: Any = ..., on_release: Any = ...) -> Any:
+    """A canvas you move around and zoom, like the ones of design tools: `content` at its own size,
+    moved and scaled inside a box that fills the space it gets.
+
+    The wheel scrolls it (Shift: sideways), the wheel with Ctrl (Cmd on macOS) and the pinch gesture
+    zoom towards the pointer, and dragging with the middle button, or with the space bar held, moves
+    it. None of that calls Python. What is inside gets the pointer in its own coordinates.
+
+    The first time (and until it is moved by hand) all the content is in view, `margin` pixels from
+    the sides and never larger than `fit_max`. A new `fit` number shows it all again, or only
+    `fit_area` ``(x, y, width, height)``; a new `zoom` changes the zoom around the center. Each `id`
+    keeps its own position, so one board can show several documents. With `inert` it is only a picture
+    of its content, made to fit (a thumbnail): it takes no input. `marquee` ``(x, y, width, height)`` draws a
+    rectangle over everything (what a dragged selection covers), outside the content too.
+
+    Events:
+    - `on_zoom(zoom)`: The zoom changed by the wheel, a pinch or a fit.
+    - `on_move(x, y)`: The pointer moved, in the content's coordinates (also outside it, and outside
+      the board while the button pressed on it is held).
+    - `on_press(x, y)`: A left press nothing inside used.
+    - `on_right_press(x, y)`: A right press nothing inside used.
+    - `on_release()`: The left button went up (anywhere, when it went down on the board).
+    """
+    ...
 def button(content: Any, on_press: Any = ..., *, padding: Any = ..., width: Any = ..., height: Any = ..., bg: Any = ..., color: Any = ..., border_color: Any = ..., border_width: Any = ..., radius: Any = ..., shadow: Any = ..., hover_bg: Any = ..., hover_color: Any = ..., hover_border_color: Any = ..., pressed_bg: Any = ..., disabled_color: Any = ..., clip: Any = ..., id: Any = ..., focusable: Any = ..., focus_color: Any = ..., focus_bg: Any = ...) -> Any:
     """A button with no predefined style. For the themed button use `ui.button`.
 
@@ -884,6 +908,12 @@ def markdown(source: Any, *, size: Any = ..., color: Any = ..., link_color: Any 
     """
     ...
 def midi_ports() -> Any: ...
+def modifiers() -> Any:
+    """The modifier keys held down right now: any of `"ctrl"`, `"shift"`, `"alt"` and `"cmd"`.
+
+    For presses and drags whose callbacks do not say it (`mouse_area`, `board`).
+    """
+    ...
 def monitors() -> Any:
     """The monitors as dictionaries (`index`, `name`, `x`, `y`, `width`, `height`, `scale`,
     `refresh_rate`, `primary`); empty before the first window opens.

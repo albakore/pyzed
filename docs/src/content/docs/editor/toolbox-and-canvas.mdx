@@ -85,19 +85,41 @@ The **+** on a container's row in the outline, and **Add inside…** in its cont
 the new control *inside* that container.
 :::
 
+## Zooming and moving around
+
+The form sits in the middle of the canvas. When it does not fit, the canvas shows it smaller so you see all of it;
+from there on it stays where you put it.
+
+| Gesture or keys | Does |
+| --- | --- |
+| Wheel, or two fingers on a touchpad | Moves the canvas (<kbd>Shift</kbd>+wheel, sideways). |
+| <kbd>Space</kbd>+drag, or drag with the middle button | Moves the canvas, like paper on a table. |
+| <kbd>Ctrl</kbd>+wheel | Zooms in and out around the pointer, from 10% to 800%. |
+| <kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd> | Zoom in, zoom out. |
+| <kbd>Ctrl</kbd>+<kbd>0</kbd> | Back to 100%. |
+| <kbd>Shift</kbd>+<kbd>1</kbd> | **Zoom to fit**: the whole form. |
+| <kbd>Shift</kbd>+<kbd>2</kbd> | **Zoom to selection**: what is selected, up to 300%. |
+
+The zoom is also at the end of the status bar (**−**, the percentage, **+** and **fit**) and in **View → Canvas**.
+Each document keeps its own. Handles, frames and labels keep their size at any zoom, so a small control is easy to
+grab when you get close.
+
 ## Selecting
 
 | Gesture | Selects |
 | --- | --- |
 | Click a control | That control (the others are deselected). |
+| <kbd>Shift</kbd>+click, or <kbd>Ctrl</kbd>+click | Adds the control to the selection, or takes it out. |
 | Click an already selected control | Keeps the selection and makes that control the **primary** one: the reference for alignment and same size, drawn with a thicker outline. |
-| Drag on an empty spot | A rubber band: every control it touches. A container and the controls inside it count once (the container). |
+| Drag on an empty spot | A rubber band: every control it touches. It can start outside the form. A container and the controls inside it count once (the container). With <kbd>Shift</kbd> it adds to the selection. |
+| <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>←</kbd> | The next or previous control beside it, in reading order. |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> or <kbd>Esc</kbd> | The container that holds it, then the form. |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Every control. |
 | Click an empty spot | Nothing: the Properties panel then shows the form itself. |
 | A row in the outline | That control, even if it is hidden behind others. |
 
-With several controls selected, the Properties panel shows the alignment and spacing tools instead of
-properties, and the Events panel asks you to pick one control.
+With several controls selected, the Properties panel edits all of them at once (see
+[Several controls](/pyzed/editor/properties/#several-controls)), and the Events panel asks you to pick one control.
 
 ## Moving and resizing
 
@@ -107,10 +129,27 @@ properties, and the Events panel asks you to pick one control.
   lights up with an accent frame while you drag.
 - The **eight handles** of a single selected control resize it from that edge or corner; the opposite edge stays
   put. Controls are never smaller than the minimum size and stay inside their container.
+- A label under the selected control shows its size while you work.
 - The **grip** under the form's bottom-right corner resizes the form (at least 120×80, snapped to the grid).
 - <kbd>Esc</kbd> during any drag cancels it and puts everything back.
 - **Arrow keys** nudge the selection by 1 px; <kbd>Shift</kbd>+arrows move it by one grid step (1 px when snapping
   is off). Consecutive nudges are a single undo step.
+
+### Keys to hold while you drag
+
+As in Figma, a key held during the gesture changes what it does:
+
+| Hold | While | Does |
+| --- | --- | --- |
+| <kbd>Alt</kbd> | Starting to move | Moves a **copy**; the original stays where it is. |
+| <kbd>Shift</kbd> | Moving | Keeps the move on one axis. |
+| <kbd>Shift</kbd> | Resizing | Keeps the proportions. |
+| <kbd>Ctrl</kbd> | Moving or resizing | Turns snapping and guides off for a moment. |
+
+### Measuring distances
+
+With something selected, hold <kbd>Alt</kbd> and point at another control: red lines show how many pixels are between
+the two. Over an empty spot, they show the distance to the four sides of the form.
 
 Locked controls do not move or resize (they show a small lock above their corner), and alignment tools skip them.
 
@@ -125,7 +164,7 @@ See [Layouts and containers](/pyzed/editor/layouts/).
 
 | Tool | Where | What it does |
 | --- | --- | --- |
-| **Show grid** | Toolbar, status bar, **View → Grid**, <kbd>G</kbd> | Shows or hides the dots of the grid. |
+| **Show grid** | Toolbar, status bar, **View → Canvas → Grid**, <kbd>G</kbd> | Shows or hides the dots of the grid. |
 | **Snap to grid** | Toolbar (magnet), status bar, **View** | Rounds positions and sizes to the grid step while you drag, place and resize. |
 | **Smart guides** | Toolbar (ruler), **View** | Snaps a moving control to the edges and centers of the other controls and of the form, and draws a red guide line while they line up. |
 | **Resize contents with their anchors** | Toolbar (anchor) | Resizing the form, a component or a free container moves and stretches what is inside by its anchors, as the running window does. On by default. |
@@ -147,12 +186,13 @@ The toolbar acts on the selection:
 | **Align top / middles / bottom** | Lines up the top edges, the vertical centers or the bottom edges. |
 | **Distribute horizontally / vertically** | Spaces three or more controls evenly between the first and the last. |
 | **Same width / height** | Gives every selected control the primary control's width or height. |
-| **Center in form horizontally / vertically** | Centers the selection in the form. |
+| **Center in form horizontally / vertically** | Centers the selection in the container that holds it, or in the form. |
 | **Bring to front / Send to back** | Changes the z-order (what is drawn on top); see [Z-order](#z-order). |
 | **Delete** | Deletes the selection (<kbd>Delete</kbd> or <kbd>Backspace</kbd>). |
 
-With several controls selected, alignment uses the bounds of the selection; with a single control it aligns to
-the form. The Properties panel shows the same tools while several controls are selected.
+With several controls selected, alignment uses the bounds of the selection, even when they are in different
+containers; with a single control it aligns to its container, or to the form. The Properties panel shows the same
+tools.
 
 ![Three controls selected, ready to align](../../../../screenshots/designer-align.png)
 
@@ -235,11 +275,15 @@ in Godot (see [The script link](/pyzed/editor/component-designer/#the-script-lin
 
 - **Order**: top-most first, like layers in a drawing app. Children of a flex row, a flex column or a grid are
   listed in their layout order instead.
+- **Double-click a name**, or press <kbd>F2</kbd> on the canvas, to rename the control right there.
+  <kbd>Enter</kbd> keeps the new name and <kbd>Esc</kbd> the old one.
+- **It follows the selection**: selecting a control on the canvas unfolds its container and scrolls to its row.
 - **Chevron**: folds or unfolds a container's children. On a placed designed component, it lists the component's
   public properties and methods; click one to insert `form.ada.rate()` (or `self.stars.pick()` in a component) at
   the code editor's cursor, or to copy it when no code is open.
 - **Eye**: hides the control. Hidden controls are invisible when the form runs and their names are grayed in
   the outline. See [Dialogs, drawers and other hidden controls](#dialogs-drawers-and-other-hidden-controls).
+  This button and the ones below show when the pointer is over the row.
 - **Lock**: locks the control so it cannot be moved or resized by accident.
 - **Script** (designed components): opens the class of a component placed here. Library controls and components
   written only in code have none.
@@ -266,7 +310,7 @@ out, so a form with many of them does not turn into a pile of overlapping panels
 2. **Edit it as usual**: move, resize, drop new controls into it from the toolbox, change its properties.
 3. **Go back** with <kbd>Esc</kbd>, the chip's **×**, or a click on the dimmed form.
 
-To see every hidden control at once, dimmed in its place, turn on **View → Show all hidden controls**.
+To see every hidden control at once, dimmed in its place, turn on **View → Canvas → Show all hidden controls**.
 
 ### Hide a control in the editor only
 
@@ -281,6 +325,6 @@ the eye hides is saved with the form.
 From left to right: the pointer's position on the form, what is selected (`sign_in 344×32 at 48, 304`, or
 `3 selected`, or the form and its size) and, while a component is picked, the placing hint. On the right: the
 window frame shown around the form (**GNOME**, **macOS**...: click to preview another platform's), the
-number of controls, **Grid 8px** (click to show or hide the grid) and **Snap** (click to toggle snapping). While
-the code editor is open it also shows the cursor's line and column and the state of the language servers. Hide it
-with **View → Status bar**.
+number of controls and the [zoom](#zooming-and-moving-around). With the toolbar hidden, **Grid 8px** (click to show
+or hide the grid) and **Snap** (click to toggle snapping) are here too. While the code editor is open it also shows the cursor's line and column and the state of the language servers. Hide it
+with **View → Interface → Status bar**.

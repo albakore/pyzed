@@ -155,6 +155,7 @@ def position_rows(d: "Designer", c: "Control", t: Theme, prop_row: Callable[...,
     ht = offset("bottom", bottom, "B", "Distance to the bottom of the container (the control stretches)") \
         if v == "tall" else num("height", "H")
     from . import prop_editors
+    from .panels import style_state
 
     rows: List[Any] = [
         prop_row("Align", align_row(d, c, t), t, tip=tr("Line the control up with its container")),
@@ -163,6 +164,7 @@ def position_rows(d: "Designer", c: "Control", t: Theme, prop_row: Callable[...,
         prop_row("Size", prop_editors.pair(w, ht), t),
         prop_row("Rotation", _number(_rotation(c), lambda val: d.set_style(c.name, "rotate", val or None), t,
                                      min=-360, max=360, step=1, suffix="°"), t,
+                 state=style_state(d, c.name, ("rotate",)),
                  tip=tr("Degrees clockwise, around the pivot")),
     ]
     summary = _core.row([
@@ -189,8 +191,8 @@ def position_rows(d: "Designer", c: "Control", t: Theme, prop_row: Callable[...,
         return rows
 
     def limit(key: str, value: float, tag: str) -> Any:
-        return _number(value, lambda val, k=key: d.set_layout(c.name, k, max(val, 0)), t, min=0, step=8, tag=tag,
-                       drag_step=1)
+        return _number(value or None, lambda val, k=key: d.set_layout(c.name, k, max(val, 0)), t, min=0, step=8,
+                       tag=tag, drag_step=1, placeholder=tr("none"))
 
     (min_w, min_h), (max_w, max_h) = c.min_size, c.max_size
     px, py = c.pivot

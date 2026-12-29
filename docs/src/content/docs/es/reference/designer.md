@@ -643,15 +643,15 @@ Copia la selección al portapapeles y la borra; devuelve cuántos controles se c
 #### `Document.paste`
 
 ```python
-Document.paste(offset=16)
+Document.paste(offset=16, *, commit=True)
 ```
 
-Añade copias del portapapeles (desplazadas `offset`) sin sus eventos; conservan su nombre si está libre en este formulario.
+Añade copias del portapapeles (desplazadas `offset`) sin sus eventos; conservan su nombre si está libre en este formulario. Con `commit=False` el paso de deshacer lo guarda lo que venga después (un arrastre).
 
 #### `Document.duplicate`
 
 ```python
-Document.duplicate()
+Document.duplicate(offset=16, *, commit=True)
 ```
 
 Pega al momento una copia de la selección sin tocar el portapapeles; devuelve los nombres nuevos.
@@ -678,7 +678,7 @@ Mueve `dx`, `dy` píxeles los controles seleccionados (los que no coloca un layo
 Document.align(edge, *, to_form=False)
 ```
 
-Alinea los controles seleccionados en `edge` (ver `geometry.align`): entre sí, o al formulario con `to_form` o cuando solo hay un control seleccionado.
+Alinea los controles seleccionados en `edge` (ver `geometry.align`): entre sí, al contenedor que lo tiene (o al formulario) cuando solo hay uno seleccionado, o al formulario con `to_form`.
 
 #### `Document.center`
 
@@ -686,7 +686,7 @@ Alinea los controles seleccionados en `edge` (ver `geometry.align`): entre sí, 
 Document.center(axis='both')
 ```
 
-Centra la selección (como grupo) en el formulario.
+Centra la selección (como grupo) en el contenedor que la tiene, o en el formulario.
 
 #### `Document.distribute`
 
@@ -735,6 +735,30 @@ Document.set_prop(name, key, value)
 ```
 
 Fija la propiedad `key` del control `name` a `value` (las ediciones repetidas se unen en un paso de deshacer).
+
+#### `Document.set_props`
+
+```python
+Document.set_props(names, key, value)
+```
+
+Pone `value` en la propiedad `key` de varios controles, en un solo paso de deshacer.
+
+#### `Document.set_fields`
+
+```python
+Document.set_fields(names, key, value)
+```
+
+Cambia un atributo de `Control` (ver `set_field`) en varios controles, en un solo paso de deshacer.
+
+#### `Document.set_styles`
+
+```python
+Document.set_styles(names, values)
+```
+
+Cambia propiedades de estilo de varios controles (`None` en `names` es el estilo global del formulario), en un solo paso de deshacer; un valor `None` quita la propiedad.
 
 #### `Document.set_style`
 

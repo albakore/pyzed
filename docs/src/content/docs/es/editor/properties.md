@@ -11,11 +11,22 @@ El panel **Propiedades** (dock derecho) edita lo que esté seleccionado. Su cont
 | --- | --- |
 | Nada | El propio **formulario**: ventana, aspecto, estilo global y ajustes del diseñador. En un componente, el [panel Component](/pyzed/es/editor/component-designer/#el-panel-component). |
 | Un control | Su nombre, **Posición** primero, luego sus propiedades por grupo, **Comportamiento**, su estilo (**Texto**, **Relleno**, **Borde**, **Espaciado**), **Efectos** y **Animación**. |
-| Varios controles | Herramientas para alinear, distribuir e igualar tamaños. |
+| Varios controles | Alineación y distribución, y lo que tienen en común: posición, tamaño, propiedades compartidas, comportamiento y estilo. |
 
 Cada sección se pliega: haz clic en su cabecera. Las secciones plegadas se recuerdan mientras el editor está
 abierto, así que puedes dejar solo las que usas. Cada cambio es un paso de deshacer, y escribir en un campo se junta
 en un solo paso.
+
+### Buscar una propiedad
+
+**Buscar propiedades…**, arriba del panel, deja solo las filas cuyo nombre contiene lo que escribes, en inglés o en el
+idioma del editor, de todas las secciones a la vez. **×** trae de vuelta el resto.
+
+### Lo que has cambiado
+
+El nombre de una propiedad que no tiene su valor por defecto resalta entre los demás. Pon el puntero en su fila y
+aparece un botón **↺** que la devuelve a su valor por defecto. Un campo de estilo que no has fijado muestra **Auto** (o
+**ninguno**), y al arrastrarlo parte del valor que da el tema.
 
 ### Campos numéricos
 
@@ -207,10 +218,18 @@ bordes, como en WinForms:
 
 ## Varios controles
 
-Con dos o más controles seleccionados, el panel muestra **Align** (bordes izquierdos, centros, bordes derechos,
-bordes superiores, medios, bordes inferiores) y **Spacing and size** (distribuir en horizontal o en vertical, mismo
-ancho, mismo alto). Funcionan como los
-[botones de la barra de herramientas](/pyzed/es/editor/toolbox-and-canvas/#alinear-distribuir-e-igualar-tamaños).
+Con dos o más controles seleccionados, un cambio en el panel llega a **todos** y es un solo paso de deshacer:
+
+- **Posición** los alinea y distribuye, como los
+  [botones de la barra de herramientas](/pyzed/es/editor/toolbox-and-canvas/#alinear-distribuir-e-igualar-tamaños), y
+  fija su X, Y, ancho y alto.
+- Después vienen las propiedades que **todos tienen**: dos botones comparten el texto, la variante y el icono; un botón y
+  una casilla, solo el texto.
+- **Comportamiento** (visible, habilitado, bloqueado), las secciones de **estilo** y **Efectos** funcionan como con un
+  solo control.
+
+Un **≠** junto a un nombre avisa de que los controles tienen valores distintos ahí. El campo muestra el del
+[control principal](/pyzed/es/editor/toolbox-and-canvas/#seleccionar).
 
 ## El formulario
 
@@ -220,7 +239,7 @@ Haz clic en un hueco del lienzo, o en la primera fila de la estructura, para edi
 | --- | --- | --- |
 | **Ventana** | **Nombre** | El nombre del formulario: el nombre del archivo y el prefijo de los manejadores del formulario. |
 | | **Título** | El título de la ventana. |
-| | **Ancho**, **Alto** | El tamaño de la ventana (también con el tirador bajo el lienzo). |
+| | **Tamaño** | El ancho y el alto de la ventana (también con el tirador bajo el lienzo). |
 | | **Redimensionable** | Si el usuario puede cambiar el tamaño de la ventana en ejecución. |
 | | **Dirección** | *Automática (idioma)*, *De izquierda a derecha* o *De derecha a izquierda*: un formulario de derecha a izquierda coloca sus controles desde el borde derecho al ejecutarse ([Idiomas de derecha a izquierda](/pyzed/es/guides/rtl/)). |
 | **Aspecto** | **Tema** | Cualquier tema registrado: One Dark, One Light, Ayu, Gruvbox... o el tuyo. |

@@ -141,7 +141,7 @@ Run always starts the form in its own process, since the designer's window alrea
 | Setting | What it does |
 | --- | --- |
 | **Interface font** | The font of the menus, panels, dialogs and properties. *Default* is IBM Plex Sans; the list has the bundled fonts, the system's and any loaded with `pz.load_font`. |
-| **Interface size** | Makes the whole editor bigger or smaller, from 75% to 150%, panel windows included. **View → Zoom in the interface**, **Zoom out the interface** and **Reset the interface zoom** do the same in 5% steps; give them keys in the [keymap editor](/pyzed/editor/keymap/). |
+| **Interface size** | Makes the whole editor bigger or smaller, from 75% to 150%, panel windows included. **View → Interface → Zoom in the interface**, **Zoom out the interface** and **Reset the interface zoom** do the same in 5% steps; give them keys in the [keymap editor](/pyzed/editor/keymap/). |
 | **Code font** | The font of the code editor and other code. *Default* is IBM Plex Mono. |
 | **Code font size** | 8 to 32 points, the same setting as in the [code editor's settings](/pyzed/editor/code-editor/#editor-settings). |
 | **Code line height** | Compact, Standard or Comfortable. |

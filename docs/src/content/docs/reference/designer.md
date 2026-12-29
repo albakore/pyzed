@@ -648,15 +648,15 @@ Copies the selection to the clipboard and deletes it; returns how many controls 
 #### `Document.paste`
 
 ```python
-Document.paste(offset=16)
+Document.paste(offset=16, *, commit=True)
 ```
 
-Adds copies of the clipboard (shifted by `offset`) without their events; they keep their names when those are free in this form.
+Adds copies of the clipboard (shifted by `offset`) without their events; they keep their names when those are free in this form. `commit=False` leaves the undo step to what follows (a drag).
 
 #### `Document.duplicate`
 
 ```python
-Document.duplicate()
+Document.duplicate(offset=16, *, commit=True)
 ```
 
 Pastes a copy of the selection right away, leaving the clipboard as it was; returns the new names.
@@ -683,7 +683,7 @@ Moves the selected controls (those not placed by a layout) by `dx`, `dy` pixels,
 Document.align(edge, *, to_form=False)
 ```
 
-Aligns the selected controls on `edge` (see `geometry.align`): to each other, or to the form with `to_form` or when only one control is selected.
+Aligns the selected controls on `edge` (see `geometry.align`): to each other; to the container that holds it (or the form) when only one is selected; or to the form with `to_form`.
 
 #### `Document.center`
 
@@ -691,7 +691,7 @@ Aligns the selected controls on `edge` (see `geometry.align`): to each other, or
 Document.center(axis='both')
 ```
 
-Centers the selection (as a group) in the form.
+Centers the selection (as a group) in the container that holds it, or in the form.
 
 #### `Document.distribute`
 
@@ -740,6 +740,30 @@ Document.set_prop(name, key, value)
 ```
 
 Sets property `key` of control `name` to `value` (repeated edits merge into one undo step).
+
+#### `Document.set_props`
+
+```python
+Document.set_props(names, key, value)
+```
+
+Sets property `key` of several controls to `value`, in one undo step.
+
+#### `Document.set_fields`
+
+```python
+Document.set_fields(names, key, value)
+```
+
+Sets a `Control` attribute (see `set_field`) of several controls, in one undo step.
+
+#### `Document.set_styles`
+
+```python
+Document.set_styles(names, values)
+```
+
+Sets style properties of several controls (`None` in `names` is the form's global style), in one undo step; a value of `None` removes the property.
 
 #### `Document.set_style`
 

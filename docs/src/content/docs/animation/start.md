@@ -317,7 +317,7 @@ form.spinner.stop_animation()
 
 ### Many controls at once: clips
 
-The **Animation** panel (**View → Animation**) edits **clips**: timelines that move several controls
+The **Animation** panel (**View → Panels → Animation**) edits **clips**: timelines that move several controls
 together. A clip starts in one of two ways, and the panel says which one applies:
 
 - turn on **⚡ Play when the form opens** (autoplay), or

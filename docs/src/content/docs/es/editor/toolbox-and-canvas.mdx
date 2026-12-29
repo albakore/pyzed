@@ -88,19 +88,41 @@ El **+** de la fila de un contenedor en la estructura, y **Add inside…** en su
 pero añaden el control nuevo *dentro* de ese contenedor.
 :::
 
+## Acercar y moverse por el lienzo
+
+El formulario está en el centro del lienzo. Si no cabe, el lienzo lo muestra más pequeño para que lo veas entero; a
+partir de ahí se queda donde lo dejes.
+
+| Gesto o teclas | Hace |
+| --- | --- |
+| Rueda, o dos dedos en el panel táctil | Mueve el lienzo (<kbd>Shift</kbd>+rueda, de lado). |
+| <kbd>Espacio</kbd>+arrastrar, o arrastrar con el botón central | Mueve el lienzo, como un papel sobre la mesa. |
+| <kbd>Ctrl</kbd>+rueda | Acerca y aleja alrededor del puntero, del 10 % al 800 %. |
+| <kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd> | Acercar, alejar. |
+| <kbd>Ctrl</kbd>+<kbd>0</kbd> | Vuelve al 100 %. |
+| <kbd>Shift</kbd>+<kbd>1</kbd> | **Ajustar a la ventana**: el formulario entero. |
+| <kbd>Shift</kbd>+<kbd>2</kbd> | **Zoom a la selección**: lo seleccionado, hasta el 300 %. |
+
+El zoom también está al final de la barra de estado (**−**, el porcentaje, **+** y **ajustar a la ventana**) y en **Ver → Lienzo**.
+Cada documento guarda el suyo. Las asas, los marcos y las etiquetas mantienen su tamaño con cualquier zoom, así que un
+control pequeño se agarra bien de cerca.
+
 ## Seleccionar
 
 | Gesto | Selecciona |
 | --- | --- |
 | Clic en un control | Ese control (los demás se deseleccionan). |
+| <kbd>Shift</kbd>+clic, o <kbd>Ctrl</kbd>+clic | Añade el control a la selección, o lo quita. |
 | Clic en un control ya seleccionado | Mantiene la selección y convierte ese control en el **principal**: la referencia para alinear e igualar tamaños, dibujado con un borde más grueso. |
-| Arrastrar en un hueco | Un rectángulo de selección: todos los controles que toca. Un contenedor y lo que tiene dentro cuentan una vez (el contenedor). |
+| Arrastrar en un hueco | Un rectángulo de selección: todos los controles que toca. Puede empezar fuera del formulario. Un contenedor y lo que tiene dentro cuentan una vez (el contenedor). Con <kbd>Shift</kbd> se suma a la selección. |
+| <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>←</kbd> | El control siguiente o anterior de su lado, en orden de lectura. |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> o <kbd>Esc</kbd> | El contenedor que lo tiene y, después, el formulario. |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Todos los controles. |
 | Clic en un hueco | Nada: el panel Propiedades muestra entonces el propio formulario. |
 | Una fila de la estructura | Ese control, aunque esté tapado por otros. |
 
-Con varios controles seleccionados, el panel Propiedades muestra las herramientas de alineación y espaciado en lugar
-de propiedades, y el panel Eventos pide que elijas un solo control.
+Con varios controles seleccionados, el panel Propiedades los edita todos a la vez (mira
+[Varios controles](/pyzed/es/editor/properties/#varios-controles)), y el panel Eventos pide que elijas uno solo.
 
 ## Mover y redimensionar
 
@@ -110,11 +132,28 @@ de propiedades, y el panel Eventos pide que elijas un solo control.
   El destino se ilumina con un marco de color de acento mientras arrastras.
 - Las **ocho asas** de un único control seleccionado lo redimensionan desde ese borde o esquina; el borde opuesto
   no se mueve. Los controles nunca son más pequeños que el tamaño mínimo y no salen de su contenedor.
+- Una etiqueta bajo el control seleccionado muestra su tamaño mientras trabajas.
 - El **tirador** bajo la esquina inferior derecha del formulario lo redimensiona (al menos 120×80, ajustado a la
   cuadrícula).
 - <kbd>Esc</kbd> durante cualquier arrastre lo cancela y deja todo como estaba.
 - Las **flechas** mueven la selección 1 px; <kbd>Shift</kbd>+flechas la mueven un paso de cuadrícula (1 px con el
   snap apagado). Varios empujones seguidos son un solo paso de deshacer.
+
+### Teclas que se mantienen al arrastrar
+
+Como en Figma, una tecla pulsada durante el gesto cambia lo que hace:
+
+| Mantén | Mientras | Hace |
+| --- | --- | --- |
+| <kbd>Alt</kbd> | Empiezas a mover | Mueve una **copia**; el original se queda donde está. |
+| <kbd>Shift</kbd> | Mueves | Sigue un solo eje. |
+| <kbd>Shift</kbd> | Redimensionas | Mantiene las proporciones. |
+| <kbd>Ctrl</kbd> | Mueves o redimensionas | Apaga el ajuste y las guías por un momento. |
+
+### Medir distancias
+
+Con algo seleccionado, mantén <kbd>Alt</kbd> y apunta a otro control: unas líneas rojas muestran cuántos píxeles hay
+entre los dos. Sobre un hueco muestran la distancia a los cuatro lados del formulario.
 
 Los controles bloqueados no se mueven ni se redimensionan (muestran un candadito sobre su esquina), y las
 herramientas de alineación los saltan.
@@ -130,7 +169,7 @@ pestaña abre el menú contextual del contenedor. Ver [Disposición y contenedor
 
 | Herramienta | Dónde | Qué hace |
 | --- | --- | --- |
-| **Mostrar la cuadrícula** | Barra de herramientas, barra de estado, **Ver → Cuadrícula**, <kbd>G</kbd> | Muestra u oculta los puntos de la cuadrícula. |
+| **Mostrar la cuadrícula** | Barra de herramientas, barra de estado, **Ver → Lienzo → Cuadrícula**, <kbd>G</kbd> | Muestra u oculta los puntos de la cuadrícula. |
 | **Ajustar a la cuadrícula** | Barra de herramientas (imán), barra de estado, **Ver** | Redondea posiciones y tamaños al paso de la cuadrícula al arrastrar, colocar y redimensionar. |
 | **Guías inteligentes** | Barra de herramientas (regla), **Ver** | Ajusta el control que mueves a los bordes y centros de los demás controles y del formulario, y dibuja una línea roja mientras coinciden. |
 | **Redimensionar el contenido con sus anclajes** | Barra de herramientas (ancla) | Al redimensionar el formulario, un componente o un contenedor libre, lo que hay dentro se mueve y se estira según sus anclajes, como en la ventana en ejecución. Activado por defecto. |
@@ -152,12 +191,12 @@ La barra de herramientas actúa sobre la selección:
 | **Alinear arriba / al medio / abajo** | Alinea los bordes superiores, los centros verticales o los bordes inferiores. |
 | **Distribuir horizontalmente / verticalmente** | Reparte tres o más controles a la misma distancia entre el primero y el último. |
 | **Mismo ancho / alto** | Da a todos los seleccionados el ancho o el alto del control principal. |
-| **Centrar horizontalmente / verticalmente en el formulario** | Centra la selección en el formulario. |
+| **Centrar horizontalmente / verticalmente en el formulario** | Centra la selección en el contenedor que la tiene, o en el formulario. |
 | **Traer al frente / Enviar al fondo** | Cambia el orden de dibujo (qué queda encima); ver [Orden z](#orden-z). |
 | **Eliminar** | Borra la selección (<kbd>Supr</kbd> o <kbd>Retroceso</kbd>). |
 
-Con varios controles, la alineación usa los límites de la selección; con uno solo, alinea con el formulario. El
-panel Propiedades muestra las mismas herramientas cuando hay varios controles seleccionados.
+Con varios controles, la alineación usa los límites de la selección, aunque estén en contenedores distintos; con uno
+solo, alinea con su contenedor o con el formulario. El panel Propiedades muestra las mismas herramientas.
 
 ![Tres controles seleccionados, listos para alinear](../../../../../screenshots/designer-align.png)
 
@@ -241,11 +280,15 @@ ligado, como en Godot (mira [El script enlazado](/pyzed/es/editor/component-desi
 
 - **Orden**: el de más arriba primero, como las capas de un programa de dibujo. Los hijos de una fila flex, una
   columna flex o una grilla aparecen en su orden de disposición.
+- **Doble clic en un nombre**, o <kbd>F2</kbd> en el lienzo, para cambiarlo ahí mismo. <kbd>Enter</kbd> guarda el
+  nombre nuevo y <kbd>Esc</kbd> deja el que había.
+- **Sigue a la selección**: al elegir un control en el lienzo, despliega su contenedor y se desplaza hasta su fila.
 - **Flecha**: pliega o despliega los hijos de un contenedor. En un componente diseñado colocado, lista sus
   propiedades y métodos públicos; haz clic en uno para insertar `form.ada.rate()` (o `self.stars.pick()` en un
   componente) en el cursor del editor de código, o para copiarlo si no hay código abierto.
 - **Ojo**: oculta el control. Los controles ocultos no se ven al ejecutar el formulario y su nombre sale en gris
   en la estructura. Mira [Diálogos, cajones y otros controles ocultos](#diálogos-cajones-y-otros-controles-ocultos).
+  Este botón y los de abajo aparecen con el puntero sobre la fila.
 - **Candado**: bloquea el control para no moverlo ni redimensionarlo sin querer.
 - **Script** (componentes diseñados): abre la clase de un componente colocado aquí. Los controles de la librería y
   los componentes escritos solo en código no tienen.
@@ -275,7 +318,7 @@ ocultos, así un formulario con muchos no se convierte en un montón de paneles 
    cambia sus propiedades.
 3. **Vuelve** con <kbd>Esc</kbd>, la **×** del aviso o un clic en el formulario oscurecido.
 
-Para ver todos los controles ocultos a la vez, atenuados en su sitio, activa **Ver → Mostrar todos los controles
+Para ver todos los controles ocultos a la vez, atenuados en su sitio, activa **Ver → Lienzo → Mostrar todos los controles
 ocultos**.
 
 ### Ocultar un control solo en el editor
@@ -291,6 +334,7 @@ Visible apagado se dibujan normal. Lo que oculta el ojo se guarda con el formula
 De izquierda a derecha: la posición del puntero en el formulario, lo seleccionado (`sign_in 344×32 at 48, 304`,
 `3 selected`, o el formulario y su tamaño) y, con un componente elegido, la pista para colocarlo. A la derecha: el
 marco de ventana que se muestra alrededor del formulario (**GNOME**, **macOS**...: clic para ver el de otra
-plataforma), el número de controles, **Grid 8px** (clic para mostrar u ocultar la cuadrícula) y **Snap** (clic para activar o
-desactivar el ajuste). Con el editor de código abierto muestra además la línea y columna del cursor y el estado de
-los servidores de lenguaje. Ocúltala con **Ver → Barra de estado**.
+plataforma), el número de controles y el [zoom](#acercar-y-moverse-por-el-lienzo). Con la barra de herramientas oculta
+están también **Grid 8px** (clic para mostrar u ocultar la cuadrícula) y **Snap** (clic para activar o desactivar el
+ajuste). Con el editor de código abierto muestra además la línea y columna del cursor y el estado de
+los servidores de lenguaje. Ocúltala con **Ver → Interfaz → Barra de estado**.

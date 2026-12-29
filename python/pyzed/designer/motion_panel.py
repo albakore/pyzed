@@ -17,7 +17,7 @@ from ..theme import Theme
 from . import motion
 from .locale import tr
 from .model import Control
-from .panels import Group, _color_editor, prop_row
+from .panels import Group, _color_editor, prop_row, style_state
 
 if TYPE_CHECKING:  # pragma: no cover
     from .app import Designer
@@ -76,7 +76,8 @@ def shadow_rows(d: "Designer", c: Control, t: Theme) -> List[Any]:
         d.set_style_value(name, "shadow", styling.shadow_value(*values))
 
     rows: List[Any] = [prop_row("Shadow", _color_editor(d, name, "shadow", color, lambda v: shadow(0, v), t, "none"),
-                                t, tip="A drop shadow: its color, then the offset and the blur")]
+                                t, tip="A drop shadow: its color, then the offset and the blur",
+                                state=style_state(d, name, ("shadow",)))]
     if color:
         rows.append(prop_row("Offset", prop_editors.pair(
             prop_editors.number(x, lambda v: shadow(1, v), t, min=-64, max=64, tag="X"),
@@ -98,14 +99,16 @@ def effect_rows(d: "Designer", c: Control, t: Theme) -> List[Any]:
     rows.append(prop_row("Opacity", _number(1.0 if opacity is None else opacity,
                                             lambda v: d.set_style_value(name, "opacity", None if v >= 1 else round(v, 3)),
                                             t, min=0, max=1, step=0.05),
-                         t, tip="How visible the control and everything inside it is (1 is opaque)"))
+                         t, tip="How visible the control and everything inside it is (1 is opaque)",
+                         state=style_state(d, name, ("opacity",))))
     rows.extend(shadow_rows(d, c, t))
     for key, title, maximum, step, tip in (
         ("blur", "Blur", 64, 1, "Blurs the control and everything inside it, in pixels"),
         ("backdrop_blur", "Backdrop blur", 64, 1, "Blurs what is behind the box, in pixels"),
     ):
         rows.append(prop_row(title, _number(style.get(key) or 0, lambda v, key=key: d.set_style_value(
-            name, key, None if not v else round(v, 2)), t, min=0, max=maximum, step=step), t, tip=tip))
+            name, key, None if not v else round(v, 2)), t, min=0, max=maximum, step=step), t, tip=tip,
+                             state=style_state(d, name, (key,))))
 
     for key, title, size_title, default, maximum, step, tip in (
         ("glow", "Glow", "Glow size", 12.0, 96, 1, "A soft halo around the box"),
@@ -119,14 +122,16 @@ def effect_rows(d: "Designer", c: Control, t: Theme) -> List[Any]:
         def set_size(v: Any, key: str = key, color: str = color) -> None:
             d.set_style_value(name, key, motion.glow_value(color, v))
 
-        rows.append(prop_row(title, _color_editor(d, name, key, color, set_color, t, "none"), t, tip=tip))
+        rows.append(prop_row(title, _color_editor(d, name, key, color, set_color, t, "none"), t, tip=tip,
+                             state=style_state(d, name, (key,))))
         if color:
             rows.append(prop_row(size_title, _number(size, set_size, t, max=maximum, step=step), t))
 
     on, tint, strength = motion.glass_parts(style.get("glass"))
     rows.append(prop_row("Glass", _core.container(
         ui.switch(on, lambda v: d.set_style_value(name, "glass", motion.glass_value(v, tint, strength)), theme=t),
-        width="fill", align_x="end"), t, tip="A translucent panel that blurs what is behind it"))
+        width="fill", align_x="end"), t, tip="A translucent panel that blurs what is behind it",
+        state=style_state(d, name, ("glass",))))
     if on:
         rows.append(prop_row("Tint", _color_editor(
             d, name, "glass", tint, lambda v: d.set_style_value(name, "glass", motion.glass_value(True, str(v or ""),
