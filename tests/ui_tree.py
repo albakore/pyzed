@@ -26,6 +26,10 @@ class Node:
         """``widget.on(...)``: an ``events`` node around this one, holding the handlers."""
         return Node("events", (self,), {"cursor": cursor, **handlers})
 
+    def style(self, **look: Any) -> "Node":
+        """``widget.style(...)``: a ``styled`` node around this one, holding the look."""
+        return Node("styled", (self,), look)
+
     def children(self) -> Iterator["Node"]:
         for value in (*self.args, *self.props.values()):
             yield from _nodes(value)

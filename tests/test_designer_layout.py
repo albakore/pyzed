@@ -494,7 +494,7 @@ def test_containers_show_a_grip_that_selects_and_drags_them(tmp_path):
     assert surface.grips(app) == []
     app.enter_form()
     app.pointer_moved(100, 20)  # over nav1, inside the sidebar
-    assert surface.grips(app) == [("sidebar", 7.0, 1.0)]  # touches the top: the tab goes inside
+    assert surface.grips(app) == [("sidebar", surface.HANDLE, 1.0)]  # touches the top: the tab goes inside
     app.press_control("nav1")  # a press on the child still picks the child
     assert [c.name for c in app.doc.selected] == ["nav1"]
     app.release()
