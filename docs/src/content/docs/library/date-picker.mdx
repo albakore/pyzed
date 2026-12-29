@@ -263,6 +263,8 @@ def view(state, set_state):
 
 :::tip
 The calendar opens in a `pz.popup`, a layer drawn over the window: it is never clipped by a scrollable or a small container, flips above the field when there is no room below and closes with Escape or a click outside.
+
+In the field ↑/↓ move a day and Alt+↓ opens the calendar, which takes the focus and gives it back.
 :::
 
 ## Properties and API
@@ -329,7 +331,18 @@ Reads a date written with a pattern of `format_date` (month names in the current
 ### `pz.popup`
 
 ```python
-popup(base, content=None, *, on_dismiss=None, side='bottom', align='start', gap=4.0)
+popup(
+    base,
+    content=None,
+    *,
+    on_dismiss=None,
+    side='bottom',
+    align='start',
+    gap=4.0,
+    at=None,
+    modal=False,
+    keys=None,
+)
 ```
 
 Shows `content` over everything else next to `base`, like the menu of a drop-down: it is not cut off by the panels `base` sits in, flips to the other side when it does not fit and stays inside the window. A press outside it (and outside `base`) or Escape calls `on_dismiss`. With `content=None` only `base` is shown. The date pickers open their calendars with it.
@@ -341,6 +354,9 @@ Shows `content` over everything else next to `base`, like the menu of a drop-dow
 | `side` | `"bottom"` | `"bottom"`, `"top"`, `"right"` or `"left"` of `base`. |
 | `align` | `"start"` | `"start"`, `"center"` or `"end"`: how it lines up with `base`. |
 | `gap` | `4.0` | Space between `base` and the content. |
+| `at` | `None` | `(x, y)` inside `base` to open at, such as where a right click was, instead of next to it. |
+| `modal` | `False` | The focus moves into it when it opens, Tab stays inside and the focus goes back when it closes (menus, calendars). Without it the focus stays where it is, as with suggestions under a field. |
+| `keys` | `None` | Messages for the key combos its content does not use: `{"left": previous, "right": next}` moves along a menu bar. |
 
 Events: `on_dismiss` ([events](#events)).
 

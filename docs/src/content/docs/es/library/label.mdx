@@ -215,6 +215,36 @@ ui.label("def mono(): ...", mono=True)
 </Variant>
 </VariantGrid>
 
+### Textos largos
+
+Un texto salta de línea cuando no cabe. Con `ellipsis=True` se queda en una línea y termina en «…», y lo que va detrás en la fila conserva su tamaño.
+
+<VariantGrid>
+<Variant name="label-v4-1" caption={"wrap=True"} alt={"Etiqueta: wrap=True"} code="Código" mono>
+
+```python
+pz.container(
+    ui.label("Quarterly report for the northern region.pdf"),
+    width=220,
+)
+```
+
+</Variant>
+<Variant name="label-v4-2" caption={"ellipsis=True"} alt={"Etiqueta: ellipsis=True"} code="Código" mono>
+
+```python
+pz.container(
+    pz.row([
+        ui.label("Quarterly report for the northern region.pdf", ellipsis=True),
+        ui.badge("PDF"),
+    ], spacing=8, align="center"),
+    width=220,
+)
+```
+
+</Variant>
+</VariantGrid>
+
 ## Eventos
 
 Etiqueta no tiene eventos propios: muestra lo que le das. Como todo widget, también tiene los **18 eventos comunes** (`click`, `double_click`, `right_click`, `mouse_enter`, `drag`, `key_down`, `resize`…), que se conectan con `.on(...)`: mira [Eventos](/pyzed/es/guides/events/) y [Eventos de cada componente](/pyzed/es/library/events/).

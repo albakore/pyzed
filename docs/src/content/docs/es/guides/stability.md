@@ -34,7 +34,7 @@ no conoce.
 
 | Área | Limitación |
 | --- | --- |
-| Accesibilidad | Todavía no hay soporte para lectores de pantalla: Iced no expone información de accesibilidad. El teclado sí funciona (Tab pasa de un campo a otro, ver [Accesibilidad](/pyzed/es/guides/accessibility/)). |
+| Accesibilidad | Todavía no hay soporte para lectores de pantalla: Iced no expone información de accesibilidad. El teclado llega a todos los controles (ver [Accesibilidad](/pyzed/es/guides/accessibility/)). |
 | Efectos | Con el renderizador de GPU no se dibujan sombras bajo cajas rellenas con un degradado. |
 | Animaciones | Se pueden animar 17 propiedades (opacidad, posición, escala, rotación, desenfoque, colores, radio, grosor del borde, glow, tamaño, padding y tamaño de fuente); cualquier otra propiedad de estilo cambia de golpe. |
 | Muchos datos | Las listas y tablas virtuales necesitan filas de la misma altura. Cada actualización sigue llamando a `view()`; [`@pz.memo`](/pyzed/es/guides/performance/) se salta los subárboles que no cambiaron. |

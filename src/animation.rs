@@ -43,7 +43,7 @@ use crate::widget::PyMsg;
 /// The frame interval of an animation that only loops forever (a pulse, a blink, a float):
 /// 30 fps, like spinners. These run while nothing else happens, and every frame draws the
 /// whole window again; at 30 fps a soft loop looks the same for half the work.
-const LOOP_FRAME: std::time::Duration = std::time::Duration::from_micros(33_333);
+pub const LOOP_FRAME: std::time::Duration = std::time::Duration::from_micros(33_333);
 
 /// Animations jump to their resting state (`pz.set_reduced_motion(True)`).
 static REDUCED_MOTION: AtomicBool = AtomicBool::new(false);
@@ -198,15 +198,6 @@ pub fn fade_checkbox(s: iced::widget::checkbox::Style) -> iced::widget::checkbox
         border: fade_border(s.border),
         text_color: s.text_color.map(fade),
     }
-}
-
-pub fn fade_toggler(mut s: iced::widget::toggler::Style) -> iced::widget::toggler::Style {
-    s.background = fade_background(s.background);
-    s.background_border_color = fade(s.background_border_color);
-    s.foreground = fade_background(s.foreground);
-    s.foreground_border_color = fade(s.foreground_border_color);
-    s.text_color = s.text_color.map(fade);
-    s
 }
 
 pub fn fade_slider(mut s: iced::widget::slider::Style) -> iced::widget::slider::Style {
@@ -1382,7 +1373,9 @@ struct State {
     last: Option<Instant>,
     hovered: bool,
     pressed: bool,
-    focused: bool,
+    focus: crate::focus::Follow,
+    /// Something animates with the focus (asking for it costs a walk over the content).
+    follows_focus: bool,
     runs: Vec<Run>,
     transitions: Vec<TransitionState>,
     /// The element's last size (resolves `%` values when a transition starts).
@@ -1409,6 +1402,7 @@ impl State {
 
     /// Matches the runs and transitions to a (possibly new) spec.
     fn reconcile(&mut self, spec: &Spec) {
+        self.follows_focus = spec.anims.iter().any(|a| a.trigger == Trigger::Focus);
         let mut runs = Vec::with_capacity(spec.anims.len());
         for (i, anim) in spec.anims.iter().enumerate() {
             let mut run = self
@@ -1618,7 +1612,7 @@ impl<'a, Renderer> Animated<'a, Renderer> {
         match anim.trigger {
             Trigger::Hover => state.hovered,
             Trigger::Press => state.pressed,
-            Trigger::Focus => state.focused,
+            Trigger::Focus => state.focus.on,
             Trigger::Active => anim.active,
             Trigger::Mount | Trigger::Click | Trigger::Manual => true,
         }
@@ -2021,6 +2015,22 @@ where
         state.size = bounds.size();
         let over = cursor.is_over(bounds) && cursor.is_over(*viewport);
         let mut changed = false;
+        // Tab, `Command.focus` or Escape in a field moved the focus in or out without a press.
+        if state.follows_focus
+            && matches!(
+                event,
+                Event::Window(window::Event::RedrawRequested(_))
+                    | Event::Keyboard(iced::keyboard::Event::KeyPressed { .. })
+            )
+        {
+            let within = crate::focus::within(
+                &mut self.content,
+                &mut tree.children[0],
+                child_layout(layout),
+                renderer,
+            );
+            changed |= state.focus.follow(within);
+        }
         match event {
             Event::Mouse(mouse::Event::CursorMoved { .. } | mouse::Event::CursorLeft) => {
                 if over != state.hovered {
@@ -2033,10 +2043,7 @@ where
                     state.pressed = true;
                     changed = true;
                 }
-                if over != state.focused {
-                    state.focused = over;
-                    changed = true;
-                }
+                changed |= state.focus.press(over);
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
                 if state.pressed {

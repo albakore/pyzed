@@ -220,6 +220,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Consejos
+
+:::tip
+Tab pasa por el cuadrado y cada barra; las flechas mueven su marcador, diez pasos con Shift.
+:::
+
 ## Propiedades y API
 
 ### `ui.ColorPicker`
@@ -262,7 +268,7 @@ Eventos: `on_press` ([eventos](#eventos)).
 ### `ui.checkerboard`
 
 ```python
-checkerboard(width, height, size=6)
+checkerboard(width, height, size=6, *, radius=0)
 ```
 
 Un damero claro/oscuro para dibujar bajo colores translúcidos.
@@ -272,6 +278,7 @@ Un damero claro/oscuro para dibujar bajo colores translúcidos.
 | `width` | *obligatorio* | Ancho. |
 | `height` | *obligatorio* | Alto. |
 | `size` | `6` | Tamaño de celda. |
+| `radius` | `0` | Radio de las esquinas: un número o `(sup_izq, sup_der, inf_der, inf_izq)`. |
 
 [Referencia completa →](/pyzed/es/reference/ui/#checkerboard)
 

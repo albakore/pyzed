@@ -35,10 +35,11 @@ from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
 from .. import _core
 from .. import i18n as _i18n
 from ..component import Component
+from ..events import Event
 from ..i18n import t as _t
 from ..icons import icon as _icon
-from ..theme import Theme, alpha as _alpha, current as _current_theme
-from .base import icon_button
+from ..theme import Theme, alpha as _alpha, current as _current_theme, mix as _mix
+from .base import field_box, hover_on, icon_button, key_focus, on_color
 
 __all__ = [
     "FORMATS", "TIME_FORMATS", "WEEK_STARTS", "Calendar", "DatePicker", "DateRangePicker", "TimePicker",
@@ -329,7 +330,7 @@ def _lines(value: Any) -> List[Any]:
 
 # -- Calendar -----------------------------------------------------------------------------------------------------
 
-CELL = 32
+CELL = 34
 
 
 class Calendar(Component):
@@ -340,7 +341,8 @@ class Calendar(Component):
     dates, each click adds or removes one). ``min``/``max`` and ``disabled`` (dates, weekday
     names such as ``"sunday"`` or ``"weekends"``) turn days off. ``months`` shows that many
     months side by side; the title opens a grid of months, then of years, to jump far.
-    Once clicked it takes the keyboard: arrows move, Enter picks, Page Up/Down change month.
+    A click or Tab gives it the keyboard: arrows move, Enter picks, Page Up/Down change month
+    (with Shift, the year) and Home/End go to the ends of the week.
 
     Events:
         ``on_change(event)``: A day was picked (``event.value``: a date, a ``(start, end)``
@@ -483,32 +485,38 @@ class Calendar(Component):
             icon_button("chevron-left", lambda: self.step(-1), size="sm", tooltip=_t("pyzed.date.previous"), theme=t),
             _core.container(
                 _core.button(_core.text(title, size=13, weight="semibold", color=t.text, wrap=False), on_title,
-                             padding=(3, 8), bg="transparent", hover_bg=t.ghost_hover, radius=t.radius_sm),
+                             padding=(3, 8), bg="transparent", hover_bg=hover_on(t, "elevated"), radius=t.radius_sm),
                 width="fill", align_x="center"),
             icon_button("chevron-right", lambda: self.step(1), size="sm", tooltip=_t("pyzed.date.next"), theme=t),
         ], align="center", width="fill")
 
     def _day(self, t: Theme, day: _dt.date, in_month: bool, off: bool, picked: List[_dt.date],
              span: Optional[Tuple[_dt.date, _dt.date]]) -> Any:
-        if not in_month and not self.show_outside:
+        if not in_month and not (self.show_outside and self.months <= 1):  # side by side, they would show twice
             return _core.space(width=CELL, height=CELL)
         chosen = day in picked
         inside = span is not None and span[0] < day < span[1]
         today = day == _dt.date.today()
-        color = t.on_accent if chosen else (t.text_disabled if off else (t.text if in_month else t.text_muted))
-        bg = t.accent if chosen else (_alpha(t.accent, 0.16) if inside else None)
+        color = on_color(t, t.accent) if chosen else (t.text_disabled if off else (t.text if in_month else t.text_muted))
         ring = t.border_focused if day == self.cursor else (t.accent if today and not chosen else None)
-        cell = _core.container(
+        r = t.radius_sm
+        radius: Any = r
+        if inside:  # the days of a range join in a band
+            radius = 0
+        elif span is not None and span[0] != span[1] and chosen:
+            radius = (r, 0, 0, r) if day == span[0] else (0, r, r, 0)
+        face = _core.container(
             _core.text(str(day.day), size=12.5, color=color, weight="semibold" if today else None, wrap=False),
-            width=CELL, height=CELL, center=True, bg=bg, radius=t.radius_sm,
-            border_color=ring, border_width=1.0 if ring else 0.0)
+            width=CELL, height=CELL, center=True)
+        look = dict(bg=t.accent if chosen else (_alpha(t.accent, 0.16) if inside else "transparent"), radius=radius,
+                    border_color=ring, border_width=1.0 if ring else 0.0)
         if off:
-            return cell
-        cell = cell.on(click=lambda d=day: self.pick(d), cursor="pointer")
+            return _core.container(face, **look)
+        cell = _core.button(face, lambda: self.pick(day), padding=0, focusable=False,
+                            hover_bg=t.accent if chosen else (_alpha(t.accent, 0.28) if inside else
+                                                              hover_on(t, "elevated")), **look)
         if self.mode == "range" and self.anchor is not None:
-            cell = cell.on(mouse_enter=lambda d=day: self.set_hover(d))
-        if not chosen:
-            cell = cell.style(hover={"background": t.ghost_hover})
+            cell = cell.on(mouse_enter=lambda: self.set_hover(day))
         return cell
 
     def _month(self, t: Theme, year: int, month: int, header: Any) -> Any:
@@ -531,7 +539,7 @@ class Calendar(Component):
                 span = (picked[0], picked[1])
         start = _dt.date(year, month, 1)
         start -= _dt.timedelta(days=(start.weekday() - first) % 7)
-        rows = [_core.row(weekdays, spacing=2)]
+        rows = [_core.row(weekdays)]
         for week in range(6):
             days = [start + _dt.timedelta(days=week * 7 + i) for i in range(7)]
             cells = [self._day(t, d, d.month == month, off(d), picked, span) for d in days]
@@ -539,7 +547,7 @@ class Calendar(Component):
                 cells.insert(0, _core.container(_core.text(str(days[0].isocalendar()[1]), size=10,
                                                            color=t.text_placeholder, wrap=False),
                                                 width=CELL - 6, height=CELL, center=True))
-            rows.append(_core.row(cells, spacing=2))
+            rows.append(_core.row(cells))
         return _core.column([header, *rows], spacing=2)
 
     def _grid(self, t: Theme, items: Sequence[Tuple[str, Any, bool]]) -> Any:
@@ -548,10 +556,11 @@ class Calendar(Component):
             cells = []
             for text, action, active in items[i:i + 3]:
                 cells.append(_core.button(
-                    _core.container(_core.text(text, size=12.5, color=t.on_accent if active else t.text, wrap=False),
-                                    width="fill", center=True),
+                    _core.container(_core.text(text, size=12.5, color=on_color(t, t.accent) if active else t.text,
+                                               wrap=False), width="fill", center=True),
                     action, width="fill", height=40, padding=0, radius=t.radius_sm,
-                    bg=t.accent if active else "transparent", hover_bg=t.accent if active else t.ghost_hover))
+                    bg=t.accent if active else "transparent",
+                    hover_bg=t.accent if active else hover_on(t, "elevated")))
             rows.append(_core.row(cells, spacing=4, width="fill"))
         return _core.column(rows, spacing=4, width="fill")
 
@@ -569,7 +578,7 @@ class Calendar(Component):
                 self._grid(t, [(_capital(n).rstrip("."), lambda m=i + 1: choose_month(m),
                                 (year, i + 1) == (_dt.date.today().year, _dt.date.today().month))
                                for i, n in enumerate(_names("months_short"))]),
-            ], spacing=8, width=7 * CELL + 12)
+            ], spacing=8, width=7 * CELL)
         elif self.view == "years":
             base = year - year % 12
 
@@ -580,7 +589,7 @@ class Calendar(Component):
                 self._header(t, f"{base} – {base + 11}", None),
                 self._grid(t, [(str(y), lambda y=y: choose_year(y), any(d.year == y for d in picked))
                                for y in range(base, base + 12)]),
-            ], spacing=8, width=7 * CELL + 12)
+            ], spacing=8, width=7 * CELL)
         else:
             months = []
             for i in range(max(1, int(self.months or 1))):
@@ -601,18 +610,25 @@ class Calendar(Component):
                 months.append(self._month(t, y, m, header))
             body = _core.row(months, spacing=16)
         # a fixed width: the popup of a picker would let the "Today" row stretch to the whole window
-        month_width = 7 * CELL + 12 + (CELL - 4 if self.week_numbers else 0)
+        month_width = 7 * CELL + (CELL - 6 if self.week_numbers else 0)
         count = 1 if self.view != "days" else max(1, int(self.months or 1))
-        width = month_width * count + 16 * (count - 1) if self.view == "days" else 7 * CELL + 12
+        width = month_width * count + 16 * (count - 1) if self.view == "days" else 7 * CELL
         parts = [body]
         if self.today_button:
             parts.append(_core.row([
                 _core.space(width="fill"),
                 _core.button(_core.text(_t("pyzed.date.today"), size=12.5, color=t.text_accent, wrap=False),
-                             self.today, padding=(3, 8), bg="transparent", hover_bg=t.ghost_hover,
+                             self.today, padding=(3, 8), bg="transparent", hover_bg=hover_on(t, "elevated"),
                              radius=t.radius_sm),
             ], width="fill"))
-        return _core.container(_core.column(parts, spacing=6, width=width), padding=8).on(key_down=self.key)
+        # One stop of the Tab key: the arrows move among the days.
+        return key_focus(_core.container(_core.column(parts, spacing=6, width=width), padding=8),
+                         lambda combo: self.key(Event("key_down", key=combo)), keys=_CALENDAR_KEYS,
+                         ring=self.cursor is None, theme=t)  # then the outlined day shows where the focus is
+
+
+_CALENDAR_KEYS = ("left", "right", "up", "down", "home", "end", "pageup", "pagedown", "shift-pageup",
+                  "shift-pagedown", "enter", "space")
 
 
 # -- fields ---------------------------------------------------------------------------------------------------
@@ -628,21 +644,20 @@ def _field(t: Theme, text: str, placeholder: str, on_input: Any, on_submit: Any,
     """A text box with a button at the end, the look of ``ui.input``."""
     entry = _core.text_input(
         text, placeholder=placeholder, on_input=None if disabled else on_input,
-        on_submit=None if disabled else on_submit, id=id, size=13.5, padding=(5, 8), width="fill",
+        on_submit=None if disabled else on_submit, id=id, size=13.5, padding=(4, 8), width="fill",
         bg="transparent", border_width=0.0, color=t.text_disabled if disabled else t.text,
         placeholder_color=t.text_placeholder, selection_color=t.selection)
     parts = [entry]
+    # The keyboard empties the field by deleting the text and opens the list with Alt+↓: Tab goes on to the next field.
     if clear is not None and text and not disabled:
-        parts.append(_core.button(_icon("x", size=12, color=t.icon_muted), clear, padding=3, bg="transparent",
-                                  hover_bg=t.ghost_hover, radius=999))
-    parts.append(_core.button(_icon(icon, size=14, color=t.text_disabled if disabled else
-                                    (t.text_accent if open_ else t.icon_muted)),
-                              None if disabled else on_icon, padding=(4, 6), bg="transparent",
-                              hover_bg=t.ghost_hover, radius=t.radius_sm - 1))
-    border = t.error if invalid else (t.border_focused if open_ else t.border)
-    return _core.container(_core.row(parts, align="center", spacing=2), width="fill", padding=(0, 2, 0, 0),
-                           bg=t.element if disabled else t.editor, border_color=border, border_width=1,
-                           radius=t.radius_sm)
+        parts.append(_core.button(_icon("x", size=12), clear, padding=3, bg="transparent", color=t.icon_muted,
+                                  hover_color=t.icon, hover_bg=t.element_hover, radius=999, focusable=False))
+    parts.append(_core.button(_icon(icon, size=14), None if disabled else on_icon, padding=(4, 6), bg="transparent",
+                              color=t.text_accent if open_ else t.icon_muted, disabled_color=t.text_disabled,
+                              hover_color=t.text_accent if open_ else t.icon,
+                              hover_bg=t.element_hover, radius=t.radius_sm - 1, focusable=False))
+    return field_box(t, _core.row(parts, align="center", spacing=2, height="fill"), invalid=invalid, disabled=disabled,
+                     active=open_, bg=t.element if disabled else t.editor, width="fill", height=28, padding=(0, 2, 0, 0))
 
 
 class DatePicker(Component):
@@ -755,10 +770,11 @@ class DatePicker(Component):
         field = field.on(key_down=self.key, blur=self.commit)
         calendar = None
         if self.open:
-            calendar = _panel(Calendar(self.value, min=self.min, max=self.max, disabled=self.disabled_dates,
-                                       first_weekday=self.first_weekday, week_numbers=self.week_numbers,
-                                       today_button=self.today_button, on_change=lambda e: self.choose(e.value)), t)
-        return _core.popup(field, calendar, on_dismiss=lambda: self.set_open(False))
+            calendar = _panel(_core.autofocus(Calendar(
+                self.value, min=self.min, max=self.max, disabled=self.disabled_dates,
+                first_weekday=self.first_weekday, week_numbers=self.week_numbers, today_button=self.today_button,
+                on_change=lambda e: self.choose(e.value))), t)
+        return _core.popup(field, calendar, on_dismiss=lambda: self.set_open(False), modal=True)
 
 
 class DateRangePicker(Component):
@@ -860,15 +876,17 @@ class DateRangePicker(Component):
             parts: List[Any] = []
             if self.presets:
                 current = _pair(self.value)
-                parts.append(_core.column([
+                hover = hover_on(t, "elevated")
+                parts.append(_core.focus_group(_core.column([
                     _core.button(_core.text(name, size=12.5, color=t.text, wrap=False),
                                  lambda r=r: self.choose(r), width="fill", padding=(5, 8), radius=t.radius_sm,
-                                 bg=t.element_selected if r == current else "transparent", hover_bg=t.ghost_hover)
+                                 bg=_mix(t.elevated, t.text, 0.12) if r == current else "transparent",
+                                 hover_bg=hover, focus_bg=hover, focus_color=t.border_focused)
                     for name, r in range_presets(first_weekday=self.first_weekday)
-                ], spacing=1, width=132, padding=(8, 4, 8, 0)))
-            parts.append(calendar)
+                ], spacing=1, width=132, padding=(8, 4, 8, 0))))
+            parts.append(_core.autofocus(calendar))
             content = _panel(_core.row(parts, spacing=4), t)
-        return _core.popup(field, content, on_dismiss=lambda: self.set_open(False))
+        return _core.popup(field, content, on_dismiss=lambda: self.set_open(False), modal=True)
 
 
 class TimePicker(Component):
@@ -992,15 +1010,18 @@ class TimePicker(Component):
         return None
 
     def _column(self, t: Theme, items: Sequence[Tuple[str, Any, bool, bool]], id_: str) -> Any:
-        rows = [_core.button(_core.container(_core.text(text, size=12.5, wrap=False,
-                                                        color=t.on_accent if active else
-                                                        (t.text_disabled if off else t.text)),
-                                             width="fill", center=True),
+        hover = hover_on(t, "elevated")
+        rows = [_core.button(_core.container(_core.text(text, size=12.5, wrap=False), width="fill", center=True),
                              None if off else action, width=44, height=26, padding=0, radius=t.radius_sm,
-                             bg=t.accent if active else "transparent", hover_bg=t.accent if active else t.ghost_hover)
+                             color=on_color(t, t.accent) if active else t.text, disabled_color=t.text_disabled,
+                             bg=t.accent if active else "transparent", hover_bg=t.accent if active else hover,
+                             focus_bg=hover, focus_color=t.border_focused)
                 for text, action, active, off in items]
-        return _core.scrollable(_core.column(rows, spacing=1, padding=(0, 6, 0, 0)), height=208, width=52,
-                                scrollbar_width=3, scroller_width=3, id=id_)
+        here = next((i for i, item in enumerate(items) if item[2]), 0)
+        # One stop of the Tab key per column; the arrows move in it.
+        return _core.scrollable(_core.focus_group(_core.column(rows, spacing=1, padding=(0, 6, 0, 0)), current=here),
+                                height=208, width=52, scrollbar_width=3, scroller_width=3, scroller=t.scrollbar,
+                                scroller_hover=t.scrollbar_hover, id=id_)
 
     def render(self) -> Any:
         t = _current_theme()
@@ -1020,7 +1041,7 @@ class TimePicker(Component):
             else:
                 hour_items = [(f"{h:02d}", lambda h=h: self.set_part(hour=h), now is not None and now.hour == h,
                                False) for h in range(24)]
-            columns = [self._column(t, hour_items, self.ids[0]), self._column(t, [
+            columns = [_core.autofocus(self._column(t, hour_items, self.ids[0])), self._column(t, [
                 (f"{m:02d}", lambda m=m: self.set_part(minute=m), now is not None and now.minute == m, False)
                 for m in range(0, 60, step)], self.ids[1])]
             if self.seconds:
@@ -1029,17 +1050,18 @@ class TimePicker(Component):
                     for s in range(0, 60, step)], self.ids[2]))
             if self.twelve:
                 columns.append(_core.column([
-                    _core.button(_core.container(_core.text(x, size=12.5, wrap=False, color=t.on_accent if on
-                                                            else t.text), width="fill", center=True),
+                    _core.button(_core.container(_core.text(x, size=12.5, wrap=False,
+                                                            color=on_color(t, t.accent) if on else t.text),
+                                                 width="fill", center=True),
                                  lambda pm=pm: self.set_part(pm=pm), width=44, height=26, padding=0,
                                  radius=t.radius_sm, bg=t.accent if on else "transparent",
-                                 hover_bg=t.accent if on else t.ghost_hover)
+                                 hover_bg=t.accent if on else hover_on(t, "elevated"))
                     for x, pm, on in (("AM", False, now is not None and now.hour < 12),
                                       ("PM", True, now is not None and now.hour >= 12))], spacing=1))
             footer = _core.row([
                 _core.button(_core.text(_t("pyzed.date.now"), size=12.5, color=t.text_accent, wrap=False),
                              lambda: self.choose(_dt.datetime.now().time().replace(second=0, microsecond=0)),
-                             padding=(3, 8), bg="transparent", hover_bg=t.ghost_hover, radius=t.radius_sm),
+                             padding=(3, 8), bg="transparent", hover_bg=hover_on(t, "elevated"), radius=t.radius_sm),
                 _core.space(width="fill"),
                 _core.button(_core.text(_t("pyzed.ok"), size=12.5, color=t.text, wrap=False),
                              lambda: self.set_open(False), padding=(3, 10), bg=t.element, hover_bg=t.element_hover,
@@ -1049,7 +1071,7 @@ class TimePicker(Component):
             content = _panel(_core.column([_core.container(_core.row(columns, spacing=4), width="fill", align_x="center"),
                                            footer], spacing=6, padding=4,
                                           width=max(width, 150)), t)
-        return _core.popup(field, content, on_dismiss=lambda: self.set_open(False))
+        return _core.popup(field, content, on_dismiss=lambda: self.set_open(False), modal=True)
 
 
 def _signature(cls: type, positional: int = 1) -> None:

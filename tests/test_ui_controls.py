@@ -156,7 +156,7 @@ def key(name):
 def test_number_field_keys_and_states(tree):
     got = []
     field = ui.number_field(5, got.append, min=0, max=20, step=1, prefix="$", theme=T)
-    assert field.kind == "events" and "$" in field.texts()
+    assert field.kind == "events" and "$" in field.texts() and field.find("text_input").props["draft"]
     on_key = field.props["key_down"]
     on_key(key("up"))
     on_key(key("shift-down"))

@@ -1,11 +1,10 @@
 """States and events of tables, cards, stats, progress bars, settings groups, modals, toasts and empty states."""
 
-from types import SimpleNamespace
-
 import pytest
 
 import pyzed as pz
 from pyzed import ui
+from pyzed.ui.base import ink
 from ui_tree import install
 
 T = pz.themes.ONE_DARK
@@ -35,23 +34,23 @@ def test_table_multi_selection_double_press_context_and_empty(tree):
 def test_card_footer_press_selected_elevated(tree):
     card = ui.card(ui.label("x", theme=T), footer=[ui.button("OK", print, theme=T)], on_press=print, selected=True,
                    elevated=True, theme=T)
-    assert card.kind == "events" and card.props["click"] is print
-    box = card.args[0]
-    assert box.props["border_color"] == T.accent and box.props["shadow"] is not None
+    assert card.kind == "button" and card.args[1] is print
+    assert card.props["border_color"] == T.accent and card.props["shadow"] is not None
     assert "OK" in card.texts()
 
 
 def test_stat_icon_inverse_press(tree):
     stat = ui.stat("Errors", "12", delta=-8.0, inverse=True, icon="bug", on_press=print, theme=T)
-    assert stat.kind == "events"
-    assert any(n.props.get("color") == T.success for n in stat.find_all("text"))  # a drop is good here
+    assert stat.kind == "button" and stat.args[1] is print
+    good = ink(T, "success", 0.0)
+    assert any(n.props.get("color") == good for n in stat.find_all("text"))  # a drop is good here
 
 
 def test_progress_label_value_and_indeterminate(tree):
     bar = ui.progress(0.42, label="Download", show_value=True, theme=T)
     assert bar.texts() == ["Download", "42%"]
-    sweeping = ui.progress(None, theme=T)
-    assert sweeping.kind == "container" and sweeping.find("row")
+    busy = ui.progress(None, theme=T)
+    assert busy.kind == "progress_bar" and busy.args[0] is None  # the native bar moves by itself
 
 
 def test_settings_group_end(tree):
@@ -63,19 +62,18 @@ def test_modal_sizes_description_scroll_and_escape(tree):
     closed = []
     modal = ui.modal(ui.label("body", theme=T), title="Rename", description="Pick a name", icon="pencil",
                      on_close=lambda: closed.append(1), width="lg", max_height=80, theme=T)
-    assert modal.kind == "events"
+    assert modal.kind == "focusable"
     surface = modal.args[0]
     assert surface.props["width"] == 640 and surface.find("scrollable")
     assert "Pick a name" in modal.texts()
-    modal.props["key_down"](SimpleNamespace(key="a"))
-    modal.props["key_down"](SimpleNamespace(key="escape"))
+    modal.props["on_escape"]()
     assert closed == [1]
     assert ui.modal(ui.label("x", theme=T), theme=T).kind == "container"  # nothing to close
 
 
 def test_toast_progress_and_press(tree):
     toast = ui.toast("Saved", progress=0.5, on_press=print, theme=T)
-    assert toast.kind == "events" and toast.find("progress_bar").args[0] == 0.5
+    assert toast.kind == "button" and toast.args[1] is print and toast.find("progress_bar").args[0] == 0.5
 
 
 def test_empty_state_size_and_count_badge_zero(tree):

@@ -170,6 +170,7 @@ scrollable(
     scroller_width=None,
     margin=0.0,
     on_scroll=None,
+    flip_wheel=False,
 )
 ```
 
@@ -191,6 +192,7 @@ Hace desplazable su contenido.
 | `scroller_width` | Ancho del tirador (por defecto, el de la barra). |
 | `margin` | Margen entre la barra y el contenido. |
 | `on_scroll` | Callable que recibe un dict con `x`, `y`, `relative_x`, `relative_y`, `width`, `height`, `content_width` y `content_height`. |
+| `flip_wheel` | Deja que la rueda del ratón la desplace de lado (una tira de pestañas, una barra) cuando solo se mueve así. |
 
 ### `stack`
 
@@ -616,6 +618,58 @@ La traslación que hace que una rotación y una escala (que giran alrededor del 
 | `rotate` | Grados en sentido horario. |
 | `scale` | Factor de escala. |
 
+### `focus_group`
+
+```python
+focus_group(content, *, axis='vertical', current=None)
+```
+
+Deja que las flechas muevan el foco entre los botones de `content`, que juntos son una sola parada de Tab: ↑ y ↓ (← y → con `axis="horizontal"`), Inicio, Fin y, en vertical, las primeras letras de una opción. Tab entra por el `current`. Lo usan `ui.menu`, `ui.table` y `ui.tab_bar`.
+
+| Parámetro | Descripción |
+| --- | --- |
+| `content` | Una fila, columna o cuadrícula con botones. |
+| `axis` | `"vertical"` u `"horizontal"`. |
+| `current` | Índice del botón por el que entra Tab (el elegido). |
+
+```python
+pz.focus_group(pz.row([pz.button(name, lambda n=name: self.show(n)) for name in NAMES]), axis="horizontal", current=2)
+```
+
+### `autofocus`
+
+```python
+autofocus(content, when=True)
+```
+
+Da el foco del teclado al primer campo de `content` cuando aparece y cada vez que `when` pasa a ser verdadero: un buscador que se abre, un nombre que se edita. En un diálogo elige el campo que empieza con el foco.
+
+| Parámetro | Descripción |
+| --- | --- |
+| `content` | Lo que contiene el campo. |
+| `when` | Si pide el foco. |
+
+```python
+pz.autofocus(ui.input(self.name, self.rename))
+```
+
+### `scroll_into_view`
+
+```python
+scroll_into_view(content, when=True)
+```
+
+Lleva `content` a la vista cuando aparece y cada vez que `when` pasa a ser verdadero: los `scrollable` que lo rodean se mueven lo justo para mostrarlo.
+
+| Parámetro | Descripción |
+| --- | --- |
+| `content` | Lo que hay que mostrar. |
+| `when` | Si pide verse (es el elegido). |
+
+```python
+pz.scroll_into_view(row, when=item.id == self.selected)
+```
+
 ### `focusable`
 
 ```python
@@ -623,6 +677,7 @@ focusable(
     content,
     on_key=None,
     *,
+    on_escape=None,
     keys=None,
     id=None,
     ring_color=None,
@@ -638,6 +693,7 @@ Deja que cualquier widget tome el foco del teclado como un campo de texto: un cl
 | --- | --- |
 | `content` | El control. |
 | `on_key` | Se llama con la combinación (`"space"`, `"shift-right"`…) de cada tecla de `keys` pulsada mientras tiene el foco. `None` deja `content` sin foco. |
+| `on_escape` | Mensaje o función para Escape mientras el foco está dentro. Sin `on_key` sirve para cualquier cosa con campos o botones. |
 | `keys` | Las combinaciones que toma (por defecto Espacio, Enter, las flechas, Inicio y Fin); `"*"` toma todas. Tab queda libre para mover el foco. |
 | `id` | Identificador estable para enfocarlo o desplazarlo con un `Command`. |
 | `ring_color` | Color del anillo de foco (ninguno por defecto). |
@@ -802,6 +858,7 @@ text(
     width=None,
     height=None,
     wrap=True,
+    ellipsis=False,
     selectable=None,
     selection_color=None,
 )
@@ -823,6 +880,7 @@ Un texto.
 | `width` | Ancho: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
 | `height` | Alto: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
 | `wrap` | Ajuste de línea. Con `False` el texto no se parte. |
+| `ellipsis` | `True` deja el texto en una línea y lo termina en `…` donde no cabe. En una fila cede el sitio a los demás hijos, así los iconos y botones que van detrás conservan su tamaño. |
 | `selectable` | `True` deja seleccionar el texto con el ratón (arrastrar, doble clic en una palabra, triple clic en un bloque) y copiarlo con Ctrl+C. Una cadena nombra un grupo de selección: los textos y el Markdown de un mismo grupo forman una sola selección, en el orden en que se dibujan (las líneas de un log, los mensajes de un chat). |
 | `selection_color` | Color detrás del texto seleccionado. |
 
@@ -1151,10 +1209,14 @@ button(
     pressed_bg=None,
     disabled_color=None,
     clip=False,
+    id=None,
+    focusable=True,
+    focus_color=None,
+    focus_bg=None,
 )
 ```
 
-Un botón sin estilo predefinido. Para el botón con tema usa `ui.button`.
+Un botón sin estilo predefinido. Para el botón con tema usa `ui.button`. Un clic o Tab le da el foco del teclado; entonces Enter y Espacio lo pulsan.
 
 | Parámetro | Descripción |
 | --- | --- |
@@ -1175,6 +1237,10 @@ Un botón sin estilo predefinido. Para el botón con tema usa `ui.button`.
 | `pressed_bg` | Fondo mientras se pulsa. |
 | `disabled_color` | Color del texto cuando está deshabilitado. |
 | `clip` | Recorta el contenido que se sale de los límites. |
+| `id` | Le da nombre: `Command.focus(id)` le da el foco. |
+| `focusable` | `False` lo saca del orden de Tab (una x pequeña dentro de algo que ya atiende las teclas). |
+| `focus_color` | Color del borde mientras tiene el foco del teclado. |
+| `focus_bg` | Fondo mientras tiene el foco del teclado (opciones de menú, filas). |
 
 ### `text_input`
 
@@ -1204,6 +1270,7 @@ text_input(
     selection_color=None,
     icon_color=None,
     align_x=None,
+    draft=False,
 )
 ```
 
@@ -1234,6 +1301,7 @@ Un campo de texto controlado: muestra `value` y te avisa de los cambios con `on_
 | `selection_color` | Color de la selección. |
 | `icon_color` | Color del icono. |
 | `align_x` | Alineación horizontal: `"start"`/`"left"`, `"center"`, `"end"`/`"right"`. |
+| `draft` | Conserva lo escrito tal cual mientras cambia el valor que representa (un número, una fecha): «2.» no se convierte en «2». El texto vuelve a `value` con Enter, al salir del campo o cuando `value` cambia por su cuenta. |
 
 ### `mouse_area`
 
@@ -1300,7 +1368,18 @@ Hace que un widget bloquee el ratón para lo que está debajo en un `stack`.
 ### `popup`
 
 ```python
-popup(base, content=None, *, on_dismiss=None, side='bottom', align='start', gap=4.0)
+popup(
+    base,
+    content=None,
+    *,
+    on_dismiss=None,
+    side='bottom',
+    align='start',
+    gap=4.0,
+    at=None,
+    modal=False,
+    keys=None,
+)
 ```
 
 Muestra `content` encima de todo junto a `base`, como el menú de un desplegable: no lo recortan los paneles donde está `base`, se pasa al otro lado cuando no cabe y se queda dentro de la ventana. Un clic fuera (y fuera de `base`) o Escape llama a `on_dismiss`. Con `content=None` solo se muestra `base`. Los selectores de fecha abren su calendario con él.
@@ -1313,6 +1392,9 @@ Muestra `content` encima de todo junto a `base`, como el menú de un desplegable
 | `side` | `"bottom"`, `"top"`, `"right"` o `"left"` de `base`. |
 | `align` | `"start"`, `"center"` o `"end"`: cómo se alinea con `base`. |
 | `gap` | Espacio entre `base` y el contenido. |
+| `at` | Punto `(x, y)` dentro de `base` donde abrirse, como el de un clic derecho, en vez de a su lado. |
+| `modal` | El foco entra al abrirse, Tab se queda dentro y al cerrarse vuelve a donde estaba (menús, calendarios). Sin él, el foco no se mueve, como con las sugerencias bajo un campo. |
+| `keys` | Mensajes para los atajos que su contenido no usa: `{"left": anterior, "right": siguiente}` recorre una barra de menús. |
 
 ```python
 pz.popup(field, panel if self.open else None, on_dismiss=self.close)
@@ -1333,6 +1415,7 @@ tooltip(
     border_width=0.0,
     radius=None,
     shadow=None,
+    delay=0.4,
 )
 ```
 
@@ -1350,6 +1433,7 @@ Muestra `tip` junto a `content` al pasar el ratón. `ui.tooltip` añade el estil
 | `border_width` | Grosor del borde en píxeles. |
 | `radius` | Radio de las esquinas: un número o `(sup_izq, sup_der, inf_der, inf_izq)`. |
 | `shadow` | Sombra: `(color, (dx, dy), desenfoque)`. |
+| `delay` | Segundos que el puntero debe estar quieto antes de mostrarse; con uno abierto, los siguientes salen al momento. |
 
 ## Controles
 
@@ -1462,7 +1546,7 @@ Un deslizador entre `min` y `max`.
 
 ```python
 progress_bar(
-    value,
+    value=None,
     *,
     min=0.0,
     max=1.0,
@@ -1478,7 +1562,7 @@ Una barra de progreso.
 
 | Parámetro | Descripción |
 | --- | --- |
-| `value` | Valor actual. |
+| `value` | Cuánto está llena. `None` es para trabajos sin final conocido: un segmento cruza la barra solo. |
 | `min` | Mínimo. |
 | `max` | Máximo. |
 | `width` | Ancho: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
@@ -2853,7 +2937,16 @@ Nombres para `Window.transition` (`fade`, `zoom`, `pop`, `slide_up`, `slide_down
 ### `virtual_column`
 
 ```python
-virtual_column(count, item, *, item_height, spacing=0.0, overscan=4, width=None)
+virtual_column(
+    count,
+    item,
+    *,
+    item_height,
+    spacing=0.0,
+    overscan=4,
+    width=None,
+    reveal=None,
+)
 ```
 
 Una columna de `count` filas de la misma altura que solo construye las filas visibles: `item(índice)` se llama cuando la fila entra en la vista, y las que salen se descartan. Una columna de un millón de filas cuesta lo mismo que una de cincuenta. Ponla dentro de un `scrollable` (se virtualiza contra el área visible del más cercano, o de la ventana).
@@ -2866,6 +2959,7 @@ Una columna de `count` filas de la misma altura que solo construye las filas vis
 | `spacing` | Espacio entre filas, en píxeles. |
 | `overscan` | Filas extra construidas por encima y por debajo de las visibles, para que el scroll rápido no deje huecos. |
 | `width` | Ancho: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
+| `reveal` | Fila que debe verse, como la elegida: el `scrollable` se mueve lo justo cuando cambia. |
 
 ```python
 rows = load_logs()          # una lista con 500 000 entradas

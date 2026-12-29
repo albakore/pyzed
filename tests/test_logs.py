@@ -344,3 +344,23 @@ def test_a_crash_of_the_last_session_is_reported(app, monkeypatch):
     finally:
         app.logs.uninstall()
     assert app.logs._crash is None
+
+
+def test_the_filter_also_looks_in_the_details():
+    log = ui.Log()
+    log.write("error", "It failed", detail="ZeroDivisionError: division by zero")
+    log.write("info", "Fine")
+    from pyzed.ui.console import filtered
+
+    assert [e.text for e in filtered(log.entries, query="zerodivision")] == ["It failed"]
+
+
+def test_the_console_names_its_levels_and_counts_the_lines_it_leaves_out(monkeypatch, tree):
+    monkeypatch.setattr(sys.modules["pyzed.ui.console"], "SHOWN", 3)
+    log = ui.Log()
+    for i in range(5):
+        log.write("info", f"line {i}")
+    view = ui.console(log.entries, theme=T)
+    assert "2 older lines are not shown; filter to find them." in view.texts()
+    assert "Information" in view.texts()
+    assert "older" not in " ".join(ui.console(log.entries[:3], theme=T).texts())

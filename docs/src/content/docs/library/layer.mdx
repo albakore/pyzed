@@ -184,6 +184,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Tips
+
+:::tip
+Wrap the view always and pass `None` while nothing is open, so the page keeps its scroll and what is being typed. The focus moves into what opens and comes back when it closes.
+:::
+
 ## Properties and API
 
 ### `ui.layer`
@@ -198,10 +204,11 @@ layer(
     align_x='center',
     align_y='start',
     offset=72,
+    modal=None,
 )
 ```
 
-Stacks `overlay` on top of `base`. Clicking outside sends `on_dismiss`. With `overlay=None` it returns `base` unchanged.
+Stacks `overlay` on top of `base`. Clicking outside sends `on_dismiss`. With `overlay=None` only `base` shows; wrap the view always, so `base` keeps its scroll and what is being typed when something opens.
 
 | Property | Default | Description |
 | --- | --- | --- |
@@ -211,6 +218,7 @@ Stacks `overlay` on top of `base`. Clicking outside sends `on_dismiss`. With `ov
 | `align_x` | `"center"` | Horizontal alignment: `"start"`/`"left"`, `"center"`, `"end"`/`"right"`. |
 | `align_y` | `"start"` | Vertical alignment: `"start"`/`"top"`, `"center"`, `"end"`/`"bottom"`. |
 | `offset` | `72` | Distance from the top when `align_y` is `"start"`. |
+| `modal` | `None` | Whether the focus stays in the overlay and `base` can't be used meanwhile (by default, when there is `on_dismiss` or `backdrop`). |
 
 Events: `on_dismiss` ([events](#events)).
 

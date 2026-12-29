@@ -131,7 +131,7 @@ Tooltips only appear on hover, so the preview shows the buttons. `ui.icon_button
 ### `ui.tooltip`
 
 ```python
-tooltip(content, text, *, keys=None, position='bottom', theme=None)
+tooltip(content, text, *, keys=None, position='bottom', delay=0.4, theme=None)
 ```
 
 Wraps `content` with a themed tooltip, optionally with its shortcut.
@@ -142,6 +142,7 @@ Wraps `content` with a themed tooltip, optionally with its shortcut.
 | `text` | *required* | Tooltip text. |
 | `keys` | `None` | Shortcut shown at the end, written as a string: `"ctrl-s"`, `"cmd-k cmd-s"`. |
 | `position` | `"bottom"` | `"top"`, `"bottom"`, `"left"`, `"right"` or `"cursor"`. |
+| `delay` | `0.4` | Seconds before it shows. |
 | `theme` | `None` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
 [Full reference →](/pyzed/reference/ui/#tooltip)
@@ -161,6 +162,7 @@ tooltip(
     border_width=0.0,
     radius=None,
     shadow=None,
+    delay=0.4,
 )
 ```
 
@@ -178,6 +180,7 @@ Shows `tip` next to `content` on hover. `ui.tooltip` adds the theme's style.
 | `border_width` | `0.0` | Border width in pixels. |
 | `radius` | `None` | Corner radius: a number or `(top_left, top_right, bottom_right, bottom_left)`. |
 | `shadow` | `None` | Shadow: `(color, (dx, dy), blur)`. |
+| `delay` | `0.4` | Seconds the pointer has to rest before it shows; once one is open the next ones come right away. |
 
 [Full reference →](/pyzed/reference/widgets/#tooltip)
 

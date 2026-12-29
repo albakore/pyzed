@@ -1381,9 +1381,11 @@ add(
     ),
     when=T(
         ["For work whose progress you can measure: downloads, builds, imports.",
-         "When you can't measure it, show a [Spinner](/pyzed/library/spinner/)."],
+         "When you can't measure it, `ui.progress(None)` sends a segment across the bar; in a small place show "
+         "a [Spinner](/pyzed/library/spinner/)."],
         ["Para trabajos cuyo avance puedes medir: descargas, compilaciones, importaciones.",
-         "Cuando no se puede medir, muestra un [Spinner](/pyzed/es/library/spinner/)."],
+         "Cuando no se puede medir, `ui.progress(None)` hace cruzar un segmento por la barra; en un sitio pequeño "
+         "muestra un [Spinner](/pyzed/es/library/spinner/)."],
     ),
     preview={"code": """pz.column([
     ui.progress(0.25),
@@ -4731,6 +4733,22 @@ VARIANTS = {
             ('italic=True', 'ui.label("Italic", italic=True, size="lg")'),
             ('mono=True', 'ui.label("def mono(): ...", mono=True)'),
         ]),
+        V(T("Long texts", "Textos largos"), [
+            ('wrap=True', """pz.container(
+    ui.label("Quarterly report for the northern region.pdf"),
+    width=220,
+)"""),
+            ('ellipsis=True', """pz.container(
+    pz.row([
+        ui.label("Quarterly report for the northern region.pdf", ellipsis=True),
+        ui.badge("PDF"),
+    ], spacing=8, align="center"),
+    width=220,
+)"""),
+        ], T("A text wraps when it does not fit. With `ellipsis=True` it stays in one line and ends in “…”, and "
+             "what follows it in the row keeps its size.",
+             "Un texto salta de línea cuando no cabe. Con `ellipsis=True` se queda en una línea y termina en «…», y "
+             "lo que va detrás en la fila conserva su tamaño.")),
     ],
     "heading": [
         V(T("Level", "Nivel"), [
@@ -5182,6 +5200,8 @@ VARIANTS.update({
             (T("No labels", "Sin etiquetas"), 'ui.bar_chart([4, 8, 6, 9, 3, 7, 5, 10], width=240, height=100)', {"size": (480, 180)}),
             ('tint="success"', 'ui.bar_chart([5, 9, 7, 12], labels=["Q1", "Q2", "Q3", "Q4"], width=240, height=120, tint="success")', {"size": (480, 200)}),
             ('tint="warning"', 'ui.bar_chart([30, 12, 18], labels=["cpu", "io", "net"], width=240, height=120, tint="warning")', {"size": (480, 200)}),
+            ('show_values=', 'ui.bar_chart([42, 68, 55], labels=["2024", "2025", "2026"], show_values=lambda v: f"{v:g}%", width=240, height=130)', {"size": (480, 210)}),
+            ('colors=', 'ui.bar_chart([8, -3, 5, -6], labels=["Q1", "Q2", "Q3", "Q4"], colors=["success", "error", "success", "error"], width=240, height=130)', {"size": (480, 210)}),
         ]),
     ],
     "donut": [
@@ -6794,8 +6814,68 @@ VARIANTS.update({
 })
 
 
+#: What each component does with the keyboard, added to its tips.
+KEYBOARD = {
+    "button": T("A click or Tab gives it the keyboard focus; then Enter and Space press it.",
+                "Un clic o Tab le da el foco del teclado; entonces Enter y Espacio lo pulsan."),
+    "toggle-group": T("One Tab stop: the arrows pick the next or previous option; with `multiple` they move and Space switches one.",
+                      "Una sola parada de Tab: las flechas eligen la opción siguiente o anterior; con `multiple` se mueven y Espacio cambia una."),
+    "range-slider": T("Each end is a Tab stop and moves with the arrows, ten steps with Shift.",
+                      "Cada extremo es una parada de Tab y se mueve con las flechas, diez pasos con Shift."),
+    "tag-input": T("Enter or a comma add a tag and Backspace in the empty field removes the last one.",
+                   "Enter o una coma añaden una etiqueta y Retroceso con el campo vacío quita la última."),
+    "number-field": T("What is typed stays as it is until Enter or until the field is left: \"2.\" does not turn into \"2\".",
+                      "Lo escrito se queda tal cual hasta pulsar Enter o salir del campo: «2.» no se convierte en «2»."),
+    "color-picker": T("Tab goes through the square and each bar; the arrows move their marker, ten steps with Shift.",
+                      "Tab pasa por el cuadrado y cada barra; las flechas mueven su marcador, diez pasos con Shift."),
+    "icon-picker": T("Enter in the search box picks the first match; Tab goes to the grid, where the arrows move and Enter picks.",
+                     "Enter en el buscador elige la primera coincidencia; Tab va a la cuadrícula, donde las flechas mueven y Enter elige."),
+    "calendar": T("One Tab stop: the arrows move a day or a week, Page Up/Down a month (a year with Shift) and Enter picks.",
+                  "Una sola parada de Tab: las flechas mueven un día o una semana, Re Pág/Av Pág un mes (un año con Shift) y Enter elige."),
+    "date-picker": T("In the field ↑/↓ move a day and Alt+↓ opens the calendar, which takes the focus and gives it back.",
+                     "En el campo ↑/↓ mueven un día y Alt+↓ abre el calendario, que toma el foco y lo devuelve."),
+    "time-picker": T("In the field ↑/↓ change the minutes and Alt+↓ opens the columns, where the arrows move and Tab changes column.",
+                     "En el campo ↑/↓ cambian los minutos y Alt+↓ abre las columnas, donde las flechas mueven y Tab cambia de columna."),
+    "drop-zone": T("With the focus, Enter opens the file dialog and Delete removes the last file.",
+                   "Con el foco, Enter abre el diálogo de archivos y Supr quita el último."),
+    "table": T("Tab reaches the headers that sort (Enter sorts) and then the rows: ↑/↓ move and Enter presses one.",
+               "Tab llega a los encabezados que ordenan (Enter ordena) y después a las filas: ↑/↓ se mueven y Enter pulsa una."),
+    "virtual-list": T("`reveal=index` keeps a row in view, such as the one the keyboard selects.",
+                      "`reveal=índice` mantiene una fila a la vista, como la que elige el teclado."),
+    "tree": T("One Tab stop: ↑/↓ move, → opens a folder, ← closes it or goes to its parent, letters jump to a name and "
+              "Enter selects.",
+              "Una sola parada de Tab: ↑/↓ se mueven, → abre una carpeta, ← la cierra o va a la que la contiene, las letras saltan "
+              "a un nombre y Enter elige."),
+    "menu": T("The arrows, Home, End and the first letters move among the items and Enter runs one. In `ui.popover` or "
+              "`pz.popup` they work as soon as it opens, and Escape closes it.",
+              "Las flechas, Inicio, Fin y las primeras letras se mueven entre las opciones y Enter ejecuta una. En `ui.popover` o "
+              "`pz.popup` funcionan nada más abrirse y Escape lo cierra."),
+    "tab-bar": T("When the tabs don't fit, the wheel scrolls them and the active one stays in view. It is one Tab stop: ←/→ move "
+                 "and Enter selects.",
+                 "Cuando las pestañas no caben, la rueda las desplaza y la activa siempre se ve. Es una sola parada de Tab: ←/→ se "
+                 "mueven y Enter elige."),
+    "stepper": T("The steps that can be pressed are one Tab stop that the arrows move through.",
+                 "Los pasos que se pueden pulsar son una sola parada de Tab que se recorre con las flechas."),
+    "pagination": T("One Tab stop: ←/→ move among the pages and Enter goes to one.",
+                    "Una sola parada de Tab: ←/→ se mueven entre las páginas y Enter va a una."),
+    "picker": T("With `on_move`, ↑/↓ and Page Up/Down move the selection while the search box has the focus.",
+                "Con `on_move`, ↑/↓ y Re Pág/Av Pág mueven la selección mientras el buscador tiene el foco."),
+    "command-palette": T("With `on_move`, ↑/↓ and Page Up/Down move the selection while you type.",
+                         "Con `on_move`, ↑/↓ y Re Pág/Av Pág mueven la selección mientras escribes."),
+    "layer": T("Wrap the view always and pass `None` while nothing is open, so the page keeps its scroll and what is being typed. "
+               "The focus moves into what opens and comes back when it closes.",
+               "Envuelve siempre la vista y pasa `None` mientras no haya nada abierto, así la página conserva su desplazamiento y lo que "
+               "se está escribiendo. El foco entra en lo que se abre y vuelve al cerrarlo."),
+    "modal": T("Tab stays inside it. `pz.autofocus(field)` chooses the field that starts with the focus.",
+               "Tab se queda dentro. `pz.autofocus(campo)` elige el campo que empieza con el foco."),
+}
+
+
 # The animation presets only show while they play; see the clips on the Showcase pages.
 for _entry in COMPONENTS:
     _entry["api"] = _entry["api"] + [n for n in _BASE_APIS.get(_entry["slug"], ()) if n not in _entry["api"]]
     _entry["plain"] = PLAIN.get(_entry["slug"])
     _entry["variants"] = VARIANTS.get(_entry["slug"], [])
+    if _entry["slug"] in KEYBOARD:
+        _tips, _keys = _entry.get("notes"), KEYBOARD[_entry["slug"]]
+        _entry["notes"] = {_lang: _tips[_lang] + "\n\n" + _keys[_lang] for _lang in _keys} if _tips else _keys

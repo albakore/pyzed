@@ -120,11 +120,11 @@ def test_menus_open_follow_the_pointer_and_close():
     assert state.open is None and not state.expanded
     # collapsed, the menus hide behind one ☰ button; open, every menu's name shows
     assert len(frame._menu_bar(app.frame_menus() * 3, state, True, 32, pz.themes.ONE_DARK)) == 1
-    state.open, state.expanded, state.x = 0, True, 8.0
+    state.open, state.expanded = 0, True
     assert len(frame._menu_bar(app.frame_menus() * 3, state, True, 32, pz.themes.ONE_DARK)) == 3
     with frame.drawing(app):
         widget = ui.window_frame(pz.text("body"), menus=app.frame_menus())
-    assert isinstance(widget, _core.Widget) and state.x == 8.0
+    assert isinstance(widget, _core.Widget)
 
 
 def test_close_button_asks_on_close():

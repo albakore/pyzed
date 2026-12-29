@@ -41,7 +41,7 @@ pz.column([
 ## When to use
 
 - For work whose progress you can measure: downloads, builds, imports.
-- When you can't measure it, show a [Spinner](/pyzed/library/spinner/).
+- When you can't measure it, `ui.progress(None)` sends a segment across the bar; in a small place show a [Spinner](/pyzed/library/spinner/).
 
 ## Usage
 
@@ -225,7 +225,7 @@ A thin progress bar.
 
 ```python
 progress_bar(
-    value,
+    value=None,
     *,
     min=0.0,
     max=1.0,
@@ -241,7 +241,7 @@ A progress bar.
 
 | Property | Default | Description |
 | --- | --- | --- |
-| `value` | *required* | Current value. |
+| `value` | `None` | How full it is. `None` is for work whose end is not known: a segment crosses the bar by itself. |
 | `min` | `0.0` | Minimum. |
 | `max` | `1.0` | Maximum. |
 | `width` | `None` | Width: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |

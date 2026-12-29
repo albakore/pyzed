@@ -9,10 +9,11 @@ from .. import _core
 from ..icons import glyph
 from ..icons import icon as _icon
 from ..theme import Theme, alpha
-from .base import CHOICE_KEYS, _theme, key_focus, label, send, step_choice
+from .base import CHOICE_KEYS, FIELD_SIZES, _theme, field_border, field_hover, key_focus, label, on_color, send, step_choice
+from .strings import text as _string
 
-
-SIZES = {"sm": (12.5, (3, 6)), "md": (13.5, (5, 8)), "lg": (15.0, (8, 10))}
+# Text size and padding of each field size: the line of text plus its padding is as tall as a button.
+SIZES = {name: (font, (round((height - font * 1.3) / 2, 2), pad)) for name, (height, font, pad) in FIELD_SIZES.items()}
 TOGGLE_SIZES = {"sm": (14, 12.5), "md": (16, 13.5), "lg": (18, 15.0)}
 
 
@@ -58,7 +59,6 @@ def input(  # noqa: A001 - mirrors HTML naming
         handler = _ignore
     elif max_length is not None and on_input is not None:
         handler = _limited(on_input, max_length)
-    border = t.error if invalid else t.border
     field = _core.text_input(
         value,
         placeholder=placeholder,
@@ -73,8 +73,9 @@ def input(  # noqa: A001 - mirrors HTML naming
         icon=glyph(icon) if icon else None,
         icon_size=font_size,
         bg="transparent" if borderless else (t.element if disabled else t.editor),
-        border_color="transparent" if borderless else border,
-        hover_border_color="transparent" if borderless else border,
+        border_color="transparent" if borderless else field_border(t, invalid),
+        hover_border_color="transparent" if borderless else (field_border(t, invalid) if disabled else
+                                                             field_hover(t, invalid)),
         focus_border_color="transparent" if borderless else (t.error if invalid else t.border_focused),
         border_width=0.0 if borderless else 1.0,
         radius=t.radius_sm,
@@ -86,8 +87,8 @@ def input(  # noqa: A001 - mirrors HTML naming
     )
     if on_clear is None or not value or disabled or readonly:
         return field
-    clear = _core.button(_icon("x", size=font_size - 1, color=t.icon_muted), on_clear, padding=2,
-                         bg="transparent", hover_bg=t.ghost_hover, radius=999)
+    clear = _core.button(_icon("x", size=font_size - 1), on_clear, padding=2, color=t.icon_muted, hover_color=t.icon,
+                         bg="transparent", hover_bg=t.element_hover, radius=999, focusable=False)
     return _core.stack([field, _core.container(clear, width="fill", height="fill", align_x="end",
                                                align_y="center", padding=(0, pad[1] - 2))], width=width)
 
@@ -103,13 +104,14 @@ def _limited(on_input: Any, max_length: int) -> Any:
     return handler
 
 
-def search_input(value: str, on_input: Any = None, *, placeholder: str = "Search…", **kwargs) -> _core.Widget:
-    """An ``input`` with a search icon and a "Search…" placeholder.
+def search_input(value: str, on_input: Any = None, *, placeholder: Optional[str] = None, **kwargs) -> _core.Widget:
+    """An ``input`` with a search icon and a "Search…" placeholder (in the app's language).
 
     Events:
         ``on_input(text)``: Callable that receives the new text on every keystroke.
     """
-    return input(value, on_input, placeholder=placeholder, icon="search", **kwargs)
+    return input(value, on_input, placeholder=_string("search") if placeholder is None else placeholder,
+                 icon="search", **kwargs)
 
 
 #: File dialog filters ``path_input`` offers for common kinds of files (``kind="image"``...).
@@ -121,6 +123,12 @@ PATH_FILTERS = {
     "shader": [("Shaders", ["wgsl", "pzshad"])],
     "data": [("Data", ["json", "csv", "toml", "yaml", "yml"])],
 }
+
+
+def _named(kind: Optional[str]) -> Optional[Sequence[Tuple[str, Sequence[str]]]]:
+    """The filters of ``kind``, with their names in the app's language."""
+    filters = PATH_FILTERS.get(kind or "")
+    return filters and [(_string(name.lower()), extensions) for name, extensions in filters]
 
 
 def path_input(
@@ -156,22 +164,24 @@ def path_input(
     text = "" if value is None else str(value)
     handler = None if disabled else on_change
     browse = None if handler is None else (lambda: browse_path(
-        handler, folder=folder, save=save, filters=filters if filters is not None else PATH_FILTERS.get(kind or ""),
+        handler, folder=folder, save=save, filters=filters if filters is not None else _named(kind),
         directory=directory or _start_folder(text, relative_to), relative_to=relative_to, title=title,
         file_name=text.replace("\\", "/").rsplit("/", 1)[-1] if save else None))
-    hint = placeholder if placeholder is not None else ("Choose a folder…" if folder else "Choose a file…")
+    choose = _string("choose_folder" if folder else "choose_file")
+    hint = placeholder if placeholder is not None else choose
     font_size, _pad = SIZES[size]
     button = _core.button(
         _core.container(_icon("folder-open", size=font_size + 0.5, color=t.icon_muted if browse else t.text_disabled),
                         center=True, width="fill", height="fill"),
-        browse, padding=0, width=font_size * 2 + 2, height="fill", bg=t.element, hover_bg=t.element_hover,
-        border_color=t.border, border_width=1.0, radius=t.radius_sm)
+        browse, padding=0, width=FIELD_SIZES[size][0], height="fill", bg=t.element, hover_bg=t.element_hover,
+        pressed_bg=t.element_active, border_color=t.border, border_width=1.0, radius=t.radius_sm,
+        focus_color=t.border_focused)
     field = input(text, handler, placeholder=hint, size=size, mono=mono, disabled=disabled, invalid=invalid,
                   theme=t)
     from .base import tooltip_text
 
     return _core.row([_core.container(field, width="fill"),
-                      tooltip_text(button, "Choose a folder…" if folder else "Choose a file…", theme=t)],
+                      tooltip_text(button, choose, theme=t)],
                      spacing=4, align="center", width="fill", height="shrink")
 
 
@@ -217,6 +227,11 @@ def browse_path(on_change: Any, *, folder: bool = False, save: bool = False, fil
     return _core.Command.pick_files(chosen, multiple=False, folder=folder, **options)
 
 
+def _knob(t: Theme) -> str:
+    """The color of the knob of a switch or a slider."""
+    return t.text if t.is_dark else "#ffffff"
+
+
 def switch(
     checked: bool,
     on_toggle: Any = None,
@@ -245,7 +260,7 @@ def switch(
         text_size=text,
         accent=alpha(t.accent, 0.4) if disabled else t.accent,
         bg=t.element if disabled else t.element_active,
-        knob_color=t.text_disabled if disabled else (t.text if t.is_dark else "#ffffff"),
+        knob_color=t.text_disabled if disabled else _knob(t),
         color=t.text_disabled if disabled else t.text,
     )
     flip = None if disabled or on_toggle is None else (lambda _combo: send(on_toggle, not checked))
@@ -277,7 +292,7 @@ def checkbox(
     handler = None if disabled else on_toggle
     toggle = None if handler is None else (lambda _combo: send(handler, checked is None or not checked))
     if checked is None:
-        mark = _core.container(_core.container(None, width=box / 2, height=2, bg=t.on_accent, radius=1),
+        mark = _core.container(_core.container(None, width=box / 2, height=2, bg=on_color(t, t.accent), radius=1),
                                width=box, height=box, align_x="center", align_y="center", bg=accent,
                                radius=t.radius_sm - 1)
         parts = [mark, _core.text(label, size=text, color=t.text_disabled if disabled else t.text) if label else None]
@@ -295,10 +310,14 @@ def checkbox(
         accent=accent,
         bg=t.element if disabled else t.editor,
         border_color=t.border_variant if disabled else t.border,
-        check_color=t.on_accent,
+        check_color=on_color(t, t.accent),
         color=t.text_disabled if disabled else t.text,
     )
     return key_focus(widget, toggle, keys=("space",), id=id, theme=t)
+
+
+_SLIDER_KEYS = ("left", "right", "up", "down", "home", "end", "pageup", "pagedown",
+                "shift-left", "shift-right", "shift-up", "shift-down")
 
 
 def slider(
@@ -339,7 +358,8 @@ def slider(
         on_release=None if disabled else on_release, width=width, height=height, vertical=vertical,
         accent=alpha(t.accent, 0.4) if disabled else t.accent,
         bg=t.element if disabled else t.element_active,
-        knob_color=t.text_disabled if disabled else t.text, border_color=t.border,
+        knob_color=t.text_disabled if disabled else _knob(t),
+        border_color=t.border if disabled or t.is_dark else t.accent,
     )
 
     def nudge(combo: str) -> Any:
@@ -360,9 +380,7 @@ def slider(
             on_release()
         return result
 
-    keys = ("left", "right", "up", "down", "home", "end", "pageup", "pagedown",
-            "shift-left", "shift-right", "shift-up", "shift-down")
-    bar = key_focus(bar, None if disabled or on_change is None else nudge, keys=keys, id=id, radius=4, theme=t)
+    bar = key_focus(bar, None if disabled or on_change is None else nudge, keys=_SLIDER_KEYS, id=id, radius=4, theme=t)
     if not show_value:
         return bar
     text = show_value.format(value) if isinstance(show_value, str) else _number(value, step)
@@ -372,7 +390,7 @@ def slider(
     return _core.row([bar, shown], spacing=8, align="center", width="fill" if width == "fill" else None)
 
 
-_THUMB = 16
+_THUMB = 14
 
 
 def range_slider(
@@ -396,6 +414,8 @@ def range_slider(
     moves the nearer knob there and dragging keeps moving it; the knobs never cross and stay
     ``min_gap`` apart. ``on_release`` runs when the button is let go; ``show_value`` adds
     ``low – high`` next to it (``True``, or a format like ``"{:.0f} €"`` for each end).
+    Tab reaches each knob; then the arrows move it a step (ten with Shift, or Page Up/Down) and
+    Home/End take it as far as it goes.
 
     Events:
         ``on_change(value)``: Callable that receives the new ``(low, high)``.
@@ -412,9 +432,34 @@ def range_slider(
     def portion(f: float) -> str:
         return f"fill:{int(round(f * 1000)) or 1}"
 
-    def knob() -> Any:
-        return _core.container(None, width=_THUMB, height=_THUMB, radius=_THUMB / 2,
-                               bg=t.text_disabled if disabled else t.text, border_color=t.border, border_width=1.0)
+    active = not disabled and on_change is not None
+
+    def nudge(upper: bool) -> Any:
+        def move(combo: str) -> Any:
+            big = combo.startswith("shift-") or combo in ("pageup", "pagedown")
+            key = combo.removeprefix("shift-")
+            here = high if upper else low
+            least, most = (low + min_gap, max) if upper else (min, high - min_gap)
+            if key in ("home", "end"):
+                target = least if key == "home" else most
+            else:
+                sign = 1 if key in ("right", "up", "pageup") else -1
+                target = here + sign * (step or span / 100) * (10 if big else 1)
+            target = round(_clamp(target, least, most), 10)
+            if target == here:
+                return None
+            result = send(on_change, (low, target) if upper else (target, high))
+            if callable(on_release):
+                on_release()
+            return result
+
+        return move
+
+    def knob(upper: bool) -> Any:
+        dot = _core.container(None, width=_THUMB, height=_THUMB, radius=_THUMB / 2,
+                              bg=t.text_disabled if disabled else _knob(t),
+                              border_color=t.border if disabled or t.is_dark else accent, border_width=1.0)
+        return key_focus(dot, nudge(upper) if active else None, keys=_SLIDER_KEYS, radius=_THUMB / 2, theme=t)
 
     rail = _core.container(None, width="fill", height=4, radius=2, bg=t.element if disabled else t.element_active)
     filled = _core.row([
@@ -424,7 +469,7 @@ def range_slider(
         _core.container(None, width=_THUMB / 2, height=4, bg=accent),
         _core.space(width=portion(1 - b), height=4), _core.space(width=_THUMB / 2),
     ], width="fill")
-    knobs = _core.row([_core.space(width=portion(a)), knob(), _core.space(width=portion(b - a)), knob(),
+    knobs = _core.row([_core.space(width=portion(a)), knob(False), _core.space(width=portion(b - a)), knob(True),
                        _core.space(width=portion(1 - b))], width="fill", align="center")
     track = _core.stack([
         _core.container(rail, width="fill", height=_THUMB, align_y="center", padding=(0, _THUMB / 2)),
@@ -449,7 +494,7 @@ def range_slider(
             new = (snap(builtins.min(min + (event.x - _THUMB / 2) / usable * span, high - min_gap)), high)
         return None if new == (low, high) else send(on_change, new)
 
-    if not disabled and on_change is not None:
+    if active:
         released = {"click": on_release, "drag_end": on_release} if on_release is not None else {}
         track = track.on(mouse_down=press, drag=press, cursor="pointer", **released)
     if not show_value:
@@ -476,36 +521,19 @@ def progress(value: Optional[float], *, max: float = 1.0, tint: str = "accent", 
              theme: Optional[Theme] = None) -> _core.Widget:
     """A thin rounded progress bar filled to ``value`` out of ``max``, in the ``tint`` color.
 
-    ``value=None`` is indeterminate: a segment sweeps along the bar (keep a
-    ``pz.every(1/30, ...)`` subscription while it shows). ``label`` goes above the bar and
+    ``value=None`` is indeterminate: a segment sweeps along the bar by itself, without
+    rebuilding the view. ``label`` goes above the bar and
     ``show_value`` adds the percentage at its right.
     """
     t = _theme(theme)
-    if value is None:
-        import time
-
-        phase = (time.monotonic() * 0.8) % 1.4 - 0.4  # the segment enters and leaves the bar
-        before = round(_clamp01(phase) * 100)
-        segment = round(_clamp01(phase + 0.4) * 100) - before
-        parts = [_core.space(width=f"fill:{before}") if before else None,
-                 _core.container(None, width=f"fill:{segment}", height="fill", bg=t.color(tint), radius=height / 2)
-                 if segment else None,
-                 _core.space(width=f"fill:{100 - before - segment}") if before + segment < 100 else None]
-        bar = _core.container(_core.row(parts, height="fill", width="fill"), width=width, height=height,
-                              bg=alpha(t.text, 0.1), radius=height / 2, clip=True)
-    else:
-        bar = _core.progress_bar(value, min=0.0, max=max, width=width, height=height,
-                                 accent=t.color(tint), bg=alpha(t.text, 0.1), radius=height / 2)
+    bar = _core.progress_bar(value, min=0.0, max=max, width=width, height=height,
+                             accent=t.color(tint), bg=alpha(t.text, 0.1), radius=height / 2)
     if show_value and value is not None:
         percent = _core.text(f"{value / max:.0%}" if max else "", size=12, color=t.text_muted, wrap=False)
         bar = _core.row([bar, percent], spacing=8, align="center", width=width)
     if label:
         bar = _core.column([_core.text(label, size=12.5, color=t.text_muted), bar], spacing=4, width=width)
     return bar
-
-
-def _clamp01(value: float) -> float:
-    return min(max(value, 0.0), 1.0)
 
 
 def _options(options: Sequence[Any]) -> List[Tuple[Any, str, Optional[str]]]:
@@ -555,7 +583,7 @@ def segmented(
         color = "text_disabled" if off else ("text" if is_selected else "text_muted")
         content = _core.row([
             _icon(icon_name, size=13, color=t.color(color)) if icon_name else None,
-            label(text, size=text_size, color=color, wrap=False, theme=t) if text else None,
+            label(text, size=text_size, color=color, ellipsis=True, theme=t) if text else None,
         ], spacing=5, align="center")
         buttons.append(
             _core.button(
@@ -566,7 +594,7 @@ def segmented(
                 height=height,
                 width="fill" if width is not None else None,
                 bg=t.element_selected if is_selected else "transparent",
-                hover_bg=t.element_selected if is_selected else t.ghost_hover,
+                hover_bg=t.element_selected if is_selected else t.element_hover,
                 radius=t.radius_sm - 1,
             )
         )
@@ -597,8 +625,8 @@ def field(title: str, control: Any, *, description: Optional[str] = None, error:
     ``required`` adds a red ``*`` after the title; ``vertical`` puts the control under it.
     """
     t = _theme(theme)
-    heading = _core.row([label(title, theme=t), label("*", color="error", theme=t) if required else None],
-                        spacing=2)
+    heading = _core.row([label(title, weight="medium" if vertical else None, size=13 if vertical else "md", theme=t),
+                         label("*", color="error", theme=t) if required else None], spacing=2)
     if vertical:
         return _core.column([
             heading,

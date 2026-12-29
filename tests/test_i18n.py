@@ -60,7 +60,7 @@ def test_dialogs_follow_the_language():
     i18n.set_language("es")
     assert pz.t("pyzed.cancel") == "Cancelar"
     assert pz.t("pyzed.unsaved.message", name="a.py") == "¿Guardar los cambios de a.py antes de cerrar?"
-    assert ui.dialog_layer("base") == "base"
+    assert repr(ui.dialog_layer("base")) == "<Widget layer>"
     for dialog in (
         ui.alert("Saved", lambda: None, kind="success"),
         ui.confirm("Delete?", lambda: None, lambda: None, danger=True),
@@ -68,8 +68,8 @@ def test_dialogs_follow_the_language():
         ui.choice("Pick one", [("A", lambda: None), ("B", lambda: None)], lambda: None),
         ui.unsaved_changes("a.py", lambda: None, lambda: None, lambda: None),
     ):
-        assert repr(dialog) == "<Widget container>.on(key_down)"  # Escape closes it
-        assert repr(ui.dialog_layer("base", dialog, on_dismiss=lambda: None)) == "<Widget stack>"
+        assert repr(dialog) == "<Widget focusable>"  # Escape closes it
+        assert repr(ui.dialog_layer("base", dialog, on_dismiss=lambda: None)) == "<Widget layer>"
 
 
 def test_dialogs_render(tmp_path):

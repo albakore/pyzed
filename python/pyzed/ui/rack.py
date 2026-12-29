@@ -39,6 +39,8 @@ from ..theme import alpha as _alpha
 from ..theme import current as _current_theme
 from ..theme import mix as _mix
 from . import audio as _audio
+from .base import hover_on
+from .strings import text as _text
 
 __all__ = [
     "CABLE_COLORS",
@@ -693,8 +695,9 @@ class Rack(Component):
             width=w, height=22, align_y="center",
         ).on(drag_start=lambda: self._move_start(nid), drag=self._move, drag_end=self._move_end, cursor="grab")
         layers.append(_core.pin(header, x=0, y=8))
-        close = _core.container(_icon("x", size=10, color=_alpha(ink, 0.5)), width=14, height=14, center=True,
-                                radius=7).on(click=lambda: self.remove(nid), cursor="pointer")
+        close = _core.button(_core.container(_icon("x", size=10), width="fill", height="fill", center=True),
+                             lambda: self.remove(nid), padding=0, width=14, height=14, radius=7, bg="transparent",
+                             color=_alpha(ink, 0.5), hover_color=ink, hover_bg=_alpha(ink, 0.18), focusable=False)
         layers.append(_core.pin(close, x=w - 16, y=_TITLE - 10))
         params = {str(_get(p, "name")): p for p in (_get(info, "params", None) or [])}
         values = _get(node, "params", None) or {}
@@ -730,8 +733,9 @@ class Rack(Component):
             led = _core.canvas([
                 draw.rect(0, 0, 16, 11, fill="#15161a", radius=2),
                 draw.rect(2, 2, 12, 7, fill=accent if on else _mix(accent, "#000000", 0.75), radius=1.5),
-            ], width=16, height=11).on(click=lambda name=name, on=on: self._set(nid, name, 0.0 if on else 1.0),
-                                       cursor="pointer")
+            ], width=16, height=11)
+            led = _core.button(led, lambda name=name, on=on: self._set(nid, name, 0.0 if on else 1.0), padding=0,
+                               width=16, height=11, radius=2, bg="transparent", hover_bg="transparent")
             layers.append(_core.pin(led, x=cx - 8, y=cy - 5.5))
         for output, ports, spots in ((False, _get(info, "inputs", None) or [], panel.inputs),
                                      (True, _get(info, "outputs", None) or [], panel.outputs)):
@@ -785,10 +789,14 @@ class Rack(Component):
             for kind, label, info in sorted(groups[category], key=lambda g: g[1]):
                 dot = _core.container(None, width=8, height=8, radius=4, bg=_category_color(category))
                 row = _core.row([dot, _core.text(label, size=12, color=th.text)], spacing=8, align="center")
-                items.append(_core.container(row, padding=(4, 8), width="fill", radius=4).on(
-                    click=lambda kind=kind: self.add(kind), cursor="pointer"))
-        listing = _core.scrollable(_core.column(items, spacing=2, width="fill"), height="fill")
-        top = search_input(self.search, on_input=lambda v: setattr(self, "search", v), placeholder="Modules…")
+                items.append(_core.button(row, lambda kind=kind: self.add(kind), padding=(4, 8), width="fill",
+                                          radius=th.radius_sm, bg="transparent", hover_bg=hover_on(th, "panel"),
+                                          focus_bg=hover_on(th, "panel"), focus_color=th.border_focused))
+        if not items:
+            items.append(_core.container(_core.text(_text("no_matches"), size=12, color=th.text_muted), padding=8))
+        listing = _core.scrollable(_core.focus_group(_core.column(items, spacing=2, width="fill")), height="fill",
+                                   scrollbar_width=4)
+        top = search_input(self.search, on_input=lambda v: setattr(self, "search", v), placeholder=_text("modules"))
         return _core.container(_core.column([top, listing], spacing=8, height="fill"), width=190, height="fill",
                                padding=8, bg=th.panel, border_color=th.border, border_width=1)
 
