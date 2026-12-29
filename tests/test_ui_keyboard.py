@@ -287,6 +287,13 @@ def test_a_virtual_list_shows_the_row_to_reveal():
     assert 700 in built and len(set(built)) < 60
 
 
+def test_pages_and_steps_are_one_tab_stop():
+    app = Screen(lambda a: pz.column([
+        ui.pagination(a.page, 9, a.keep("page")), ui.stepper(["a", "b", "c"], 1, a.note("step"), linear=False)]), page=4)
+    use(app, "tab", "end", "enter", "enter", "tab", "right", "enter")
+    assert app.page == 6 and app.log == [("step", 2)]
+
+
 def test_the_wheel_moves_a_tab_bar_sideways():
     tabs = [ui.Tab(str(i), f"a long tab name {i}") for i in range(20)]
     app = Screen(lambda a: ui.tab_bar(tabs, "0", on_select=a.keep("active")), active=None)

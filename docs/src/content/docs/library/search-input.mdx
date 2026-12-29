@@ -205,7 +205,7 @@ def view(state, set_state):
 ### `ui.search_input`
 
 ```python
-search_input(value, on_input=None, *, placeholder='Search…', **kwargs)
+search_input(value, on_input=None, *, placeholder=None, **kwargs)
 ```
 
 An `input` with a magnifying glass icon.
@@ -213,7 +213,7 @@ An `input` with a magnifying glass icon.
 | Property | Default | Description |
 | --- | --- | --- |
 | `value` | *required* | Current text. |
-| `placeholder` | `"Search…"` | Hint text shown when empty. |
+| `placeholder` | `None` | Hint text shown when empty. |
 | `**kwargs` | — | Same as `input`. |
 
 Events: `on_input` ([events](#events)).

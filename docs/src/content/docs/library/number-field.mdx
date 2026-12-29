@@ -223,6 +223,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Tips
+
+:::tip
+What is typed stays as it is until Enter or until the field is left: "2." does not turn into "2".
+:::
+
 ## Properties and API
 
 ### `ui.number_field`
@@ -247,6 +253,7 @@ number_field(
     steppers=True,
     drag=True,
     drag_step=None,
+    size='md',
     theme=None,
 )
 ```
@@ -270,6 +277,7 @@ A numeric field with −/+ buttons that you can also drag, like Figma's. `on_cha
 | `steppers` | `True` | Shows the −/+ buttons (`False`: a compact field, as in a property grid). |
 | `drag` | `True` | Lets the mouse change it by dragging (`False`: a plain text field). |
 | `drag_step` | `None` | How much each pixel dragged adds (by default `step`, up to 1; steps under 1 take three pixels each). |
+| `size` | `"md"` | Size. |
 | `theme` | `None` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
 Events: `on_change`, `on_submit` ([events](#events)).

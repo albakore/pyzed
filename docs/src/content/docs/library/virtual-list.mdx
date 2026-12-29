@@ -214,6 +214,8 @@ def view(state, set_state):
 :::tip
 - Rows are built again when they scroll back into view, so keep `render` cheap or wrap it in `@pz.memo`.
 - `items` should be a list or another sequence: other iterables are copied into a list on every `view()`.
+
+`reveal=index` keeps a row in view, such as the one the keyboard selects.
 :::
 
 ## Properties and API
@@ -231,6 +233,7 @@ virtual_list(
     height='fill',
     padding=None,
     overscan=4,
+    reveal=None,
     id=None,
     on_scroll=None,
     theme=None,
@@ -249,6 +252,7 @@ A scrolling list that only builds the rows in view, for thousands or millions of
 | `height` | `"fill"` | Height: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
 | `padding` | `None` | Inner padding: `8`, `(vertical, horizontal)` or `(top, right, bottom, left)`. |
 | `overscan` | `4` | Extra rows built above and below the visible ones. |
+| `reveal` | `None` | Index of a row to keep in view (the selected one). |
 | `id` | `None` | Stable identifier used to focus or scroll it with a `Command`. |
 | `theme` | `None` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
@@ -259,7 +263,16 @@ Events: `on_scroll` ([events](#events)).
 ### `pz.virtual_column`
 
 ```python
-virtual_column(count, item, *, item_height, spacing=0.0, overscan=4, width=None)
+virtual_column(
+    count,
+    item,
+    *,
+    item_height,
+    spacing=0.0,
+    overscan=4,
+    width=None,
+    reveal=None,
+)
 ```
 
 A column of `count` rows of the same height that only builds the rows in view: `item(index)` is called when row `index` scrolls into view, and rows that leave it are dropped. A column of a million rows costs the same as one of fifty. Put it in a `scrollable` (it virtualizes against the visible area of the closest one, or the window).
@@ -272,6 +285,7 @@ A column of `count` rows of the same height that only builds the rows in view: `
 | `spacing` | `0.0` | Space between rows, in pixels. |
 | `overscan` | `4` | Extra rows built above and below the visible ones, so fast scrolling shows no gaps. |
 | `width` | `None` | Width: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
+| `reveal` | `None` | Row to keep in view, such as the selected one: the `scrollable` moves just enough when it changes. |
 
 [Full reference →](/pyzed/reference/widgets/#virtual_column)
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, List, NamedTuple, Optional, Sequence, Set, Union
+from typing import Any, Callable, Iterable, List, Optional, Sequence, Set, Tuple, Union
 
 from .. import _core
 from ..component import Component as _Component
@@ -258,13 +258,13 @@ def _tree(nodes: Sequence[TreeNode], expanded: Any, selected: Any, on_toggle: An
 
     rows = _visible(nodes, expanded)
 
-    def press(row: "_Row") -> Any:
-        handler = on_toggle if row.node.is_folder else on_select
-        return handler(row.id) if handler else None
+    def press(row: _Row) -> Any:
+        handler = on_toggle if row[0].is_folder else on_select
+        return handler(row[1]) if handler else None
 
     def build(index: int) -> _core.Widget:
         row = rows[index]
-        node, node_id = row.node, row.id
+        node, node_id, depth, _parent = row
         color = status_color(node.status)
         if node.is_folder:
             is_open = node_id in expanded
@@ -282,7 +282,7 @@ def _tree(nodes: Sequence[TreeNode], expanded: Any, selected: Any, on_toggle: An
             start=chevron,
             icon=icon_name,
             icon_color=icon_color,
-            indent=row.depth * indent,
+            indent=depth * indent,
             height=item_height,
             selected=node_id in chosen,
             focused=outlined and node_id == focused,
@@ -291,17 +291,17 @@ def _tree(nodes: Sequence[TreeNode], expanded: Any, selected: Any, on_toggle: An
             theme=t,
         )
 
-    here = next((i for i, row in enumerate(rows) if row.id == focused), None) if focused is not None else None
+    here = next((i for i, row in enumerate(rows) if row[1] == focused), None) if focused is not None else None
     column = _core.virtual_column(len(rows), build, item_height=item_height, reveal=here, width="fill")
     if on_focus is None or not rows:
         return column
 
     def key(combo: str) -> Any:
-        current = here if here is not None else next((i for i, row in enumerate(rows) if row.id in chosen), None)
+        current = here if here is not None else next((i for i, row in enumerate(rows) if row[1] in chosen), None)
         if current is None and len(combo) > 1:
-            return on_focus(rows[-1 if combo in ("up", "end") else 0].id)
+            return on_focus(rows[-1 if combo in ("up", "end") else 0][1])
         current = 0 if current is None else current
-        row = rows[current]
+        node, node_id, _depth, parent = row = rows[current]
         target = current
         if combo in ("up", "down"):
             target = current + (1 if combo == "down" else -1)
@@ -312,23 +312,23 @@ def _tree(nodes: Sequence[TreeNode], expanded: Any, selected: Any, on_toggle: An
         elif combo == "end":
             target = len(rows) - 1
         elif combo == "right":
-            if row.node.is_folder and row.id not in expanded:
-                return on_toggle(row.id) if on_toggle else None
-            target = current + 1 if row.node.is_folder and row.node.children else current
+            if node.is_folder and node_id not in expanded:
+                return on_toggle(node_id) if on_toggle else None
+            target = current + 1 if node.is_folder and node.children else current
         elif combo == "left":
-            if row.node.is_folder and row.id in expanded:
-                return on_toggle(row.id) if on_toggle else None
-            target = row.parent if row.parent is not None else current
-        elif combo == "enter" and on_open and not row.node.is_folder and row.id in chosen:
-            return on_open(row.id)
+            if node.is_folder and node_id in expanded:
+                return on_toggle(node_id) if on_toggle else None
+            target = parent if parent is not None else current
+        elif combo == "enter" and on_open and not node.is_folder and node_id in chosen:
+            return on_open(node_id)
         elif combo in ("enter", "space"):
             return press(row)
         elif len(combo) == 1:
             after = current + (here is not None)  # what was typed first can be the first row
             order = [*range(after, len(rows)), *range(0, after)]
-            target = next((i for i in order if rows[i].node.name.lower().startswith(combo)), current)
+            target = next((i for i in order if rows[i][0].name.lower().startswith(combo)), current)
         target = min(max(target, 0), len(rows) - 1)
-        return None if target == current and here is not None else on_focus(rows[target].id)
+        return None if target == current and here is not None else on_focus(rows[target][1])
 
     return key_focus(column, key, keys=_TREE_KEYS, radius=0, theme=t)
 
@@ -337,29 +337,25 @@ _TREE_KEYS = ("up", "down", "left", "right", "home", "end", "pageup", "pagedown"
               *"abcdefghijklmnopqrstuvwxyz0123456789._")
 
 
-class _Row(NamedTuple):
-    """A row of a tree that shows: its node, its id, how deep it is and the index of its folder's row."""
-
-    node: TreeNode
-    id: str
-    depth: int
-    parent: Optional[int]
+#: A row of a tree that shows: its node, its id, how deep it is and the index of its folder's row. A plain
+#: tuple, because a big tree has thousands on each view.
+_Row = Tuple[TreeNode, str, int, Optional[int]]
 
 
 def _visible(nodes: Sequence[TreeNode], expanded: Any) -> List[_Row]:
     """The rows of a tree from top to bottom, without what closed folders hide."""
     rows: List[_Row] = []
-    stack = [(iter(nodes), 0, None)]
-    while stack:
-        items, depth, parent = stack[-1]
-        node = next(items, None)
-        if node is None:
-            stack.pop()
-            continue
-        node_id = node.id if node.id is not None else node.name
-        rows.append(_Row(node, node_id, depth, parent))
-        if node.children and node_id in expanded:
-            stack.append((iter(node.children), depth + 1, len(rows) - 1))
+
+    def walk(items: Sequence[TreeNode], depth: int, parent: Optional[int]) -> None:
+        for node in items:
+            node_id = node.id
+            if node_id is None:
+                node_id = node.name
+            rows.append((node, node_id, depth, parent))
+            if node.children and node_id in expanded:
+                walk(node.children, depth + 1, len(rows) - 1)
+
+    walk(nodes, 0, None)
     return rows
 
 

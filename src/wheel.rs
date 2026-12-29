@@ -175,7 +175,7 @@ mod tests {
         let turn = |x, y| {
             Event::Mouse(mouse::Event::WheelScrolled {
                 delta: ScrollDelta::Lines { x, y },
-                phase: Default::default(),
+                phase: mouse::ScrollPhase::Moved,
             })
         };
         assert_eq!(sideways(&turn(0.0, -2.0)), Some(turn(-2.0, 0.0)));

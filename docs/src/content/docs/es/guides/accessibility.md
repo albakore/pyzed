@@ -1,6 +1,6 @@
 ---
 title: Accesibilidad
-description: "Accesibilidad en apps de escritorio con Pyzed: foco del teclado con Tab, el ajuste de reducir movimiento del sistema y el estado de los lectores de pantalla."
+description: "Accesibilidad en apps de escritorio con Pyzed: todos los controles con el teclado, colores legibles, el ajuste de reducir movimiento del sistema y el estado de los lectores de pantalla."
 sidebar:
   order: 18
 ---
@@ -13,11 +13,14 @@ sistema. Los lectores de pantalla todavía no están soportados: en
 
 <kbd>Tab</kbd> mueve el foco del teclado al siguiente campo de la ventana y
 <kbd>Shift</kbd>+<kbd>Tab</kbd> al anterior, en el orden en que aparecen en `view()`. Tras el
-último vuelve al primero. Los campos son los `text_input`, `text_editor` y `code_editor` (y los
-componentes construidos con ellos, como `ui.input` o `ui.search`), los desplegables
-(`pz.pick_list` y `ui.select`) y los controles envueltos en `pz.focusable`: `ui.switch`,
-`ui.checkbox`, `ui.slider`, `ui.segmented` y `ui.radio_group` de la librería. Cada ventana recorre
-solo sus propios campos.
+último vuelve al primero. Los campos son los de texto y los editores (y los componentes construidos
+con ellos, como `ui.input`), los desplegables, los **botones** y todos los controles de la librería.
+Lo que no se puede usar (un botón desactivado, un campo sin `on_input`) se salta. Cada ventana
+recorre solo sus propios campos, y un diálogo abierto también.
+
+Los controles con muchas partes (un menú, una barra de pestañas, un calendario, un árbol, las filas
+de una tabla) son **una sola parada**: <kbd>Tab</kbd> entra por la parte elegida, las flechas se
+mueven dentro y el siguiente <kbd>Tab</kbd> sale.
 
 Un `code_editor` con `tab_size` se queda con <kbd>Tab</kbd> para indentar, como un editor de código. Los
 editores sin él dejan pasar la tecla, así que <kbd>Tab</kbd> sale de ellos.
@@ -34,6 +37,9 @@ class App(pz.App):
         if combo == "tab" and self.completion_open:
             return self.accept_completion()
 ```
+
+Con `tab_focus = "fields"`, <kbd>Tab</kbd> solo para en los controles donde se escribe o se elige y
+se salta los botones, como hace macOS por defecto. Va bien en herramientas con barras muy cargadas.
 
 `Command.focus_next()` y `Command.focus_previous()` hacen lo mismo desde código, y
 `Command.focus(id)` salta a un campo concreto (pasa `id=` al control).
@@ -52,6 +58,18 @@ clic solo no lo dibuja, como el `:focus-visible` de un navegador); un desplegabl
 | `ui.segmented`, `ui.radio_group` | Las flechas eligen la opción anterior o la siguiente, saltando las desactivadas; <kbd>Inicio</kbd>/<kbd>Fin</kbd> la primera y la última. |
 | `ui.slider` | Las flechas lo mueven un `step`, con <kbd>Shift</kbd> (o <kbd>Re Pág</kbd>/<kbd>Av Pág</kbd>) diez; <kbd>Inicio</kbd>/<kbd>Fin</kbd> van a `min`/`max`. |
 | `ui.number_field` | <kbd>↑</kbd>/<kbd>↓</kbd> lo cambian un paso (diez con <kbd>Shift</kbd>), <kbd>Inicio</kbd>/<kbd>Fin</kbd> van a `min`/`max`. |
+| `pz.button`, `ui.button`, `ui.icon_button`, `ui.list_item`… | <kbd>Enter</kbd> o <kbd>Espacio</kbd> lo pulsan. |
+| `ui.range_slider`, `ui.rating`, `ui.toggle_group` | Las flechas, como en un deslizador o un control segmentado. Cada extremo de un rango es una parada. |
+| `ui.tag_input` | <kbd>Enter</kbd> o una coma añaden una etiqueta; <kbd>Retroceso</kbd> con el campo vacío quita la última. |
+| `ui.menu`, barras de menús | <kbd>↑</kbd>/<kbd>↓</kbd> se mueven, las letras saltan a una opción, <kbd>Enter</kbd> la ejecuta y <kbd>Esc</kbd> cierra. En una barra de menús <kbd>←</kbd>/<kbd>→</kbd> cambian de menú. |
+| `ui.tab_bar`, `ui.stepper`, `ui.pagination` | <kbd>←</kbd>/<kbd>→</kbd> se mueven y <kbd>Enter</kbd> elige. |
+| `ui.tree` | Las flechas mueven, abren y cierran; las letras saltan a un nombre; <kbd>Enter</kbd> elige y un segundo lo abre. |
+| `ui.table` | <kbd>Enter</kbd> en un encabezado ordena; <kbd>↑</kbd>/<kbd>↓</kbd> se mueven entre las filas y <kbd>Enter</kbd> pulsa una. |
+| `ui.picker`, `ui.command_palette` | Con `on_move`, <kbd>↑</kbd>/<kbd>↓</kbd> mueven la selección mientras escribes y <kbd>Enter</kbd> la ejecuta. |
+| `ui.Calendar` y selectores de fecha y hora | Las flechas mueven un día o una semana, <kbd>Re Pág</kbd>/<kbd>Av Pág</kbd> un mes y <kbd>Enter</kbd> elige. En el campo, <kbd>Alt</kbd>+<kbd>↓</kbd> lo abre. |
+| `ui.ColorPicker`, `ui.IconPicker` | Las flechas mueven el marcador (diez pasos con <kbd>Shift</kbd>) o el icono y <kbd>Enter</kbd> elige. |
+| `ui.DropZone` | <kbd>Enter</kbd> abre el diálogo de archivos y <kbd>Supr</kbd> quita el último. |
+| Mandos, faders y secuenciadores de `ui.audio` | Las flechas cambian el valor (fino con <kbd>Shift</kbd>) o recorren los pasos y <kbd>Espacio</kbd> escribe uno. |
 
 Las teclas que usa un control con foco no llegan al `on_key` de la app, así que <kbd>↓</kbd> en
 un desplegable no desplaza también una lista ni mueve otra selección. El resto de teclas (atajos
@@ -73,10 +91,36 @@ def estrellas(self):
                         ring_color=self.theme.border_focused)
 ```
 
-:::note
-Los botones normales aún no toman el foco: úsalos con el ratón o dale un atajo a las acciones
-importantes (mira [Teclado y atajos](/pyzed/es/guides/keyboard/)).
-:::
+### Grupos, diálogos y lo que debe verse
+
+- `pz.focus_group(contenido, axis="horizontal", current=2)` convierte los botones de `contenido` en
+  una sola parada de <kbd>Tab</kbd> que se recorre con las flechas, como una barra de herramientas.
+- `ui.dialog_layer`, `ui.layer` y `pz.popup(..., modal=True)` llevan el foco a lo que se abre, lo
+  mantienen ahí y lo devuelven al cerrarse. `pz.autofocus(campo)` elige el campo por el que empieza.
+- `pz.scroll_into_view(fila, when=elegida)` se desplaza lo justo para mostrar la fila elegida, y
+  `reveal=` hace lo mismo en `ui.virtual_list` y `pz.virtual_column`.
+
+```python
+def view(self):
+    dialogo = ui.modal(pz.autofocus(ui.input(self.nombre, self.renombrar)), title="Renombrar",
+                       on_close=self.cerrar) if self.renombrando else None
+    return ui.dialog_layer(self.pagina(), dialogo, on_dismiss=self.cerrar)
+```
+
+Pasa siempre la capa, con `None` mientras no haya nada abierto: así la página conserva su
+desplazamiento y lo que se está escribiendo cuando el diálogo aparece y se va.
+
+## Colores que se leen
+
+Los componentes eligen el color de su texto según lo que tiene debajo: en todos los temas el texto
+de botones, etiquetas y avisos ronda el contraste 4,5:1 de WCAG. Haz lo mismo con los tuyos:
+
+```python
+from pyzed.theme import contrast, legible
+
+legible(theme.warning, theme.surface)       # el mismo tono, solo tan oscuro o claro como hace falta
+legible(theme.accent, theme.surface, 3.0)   # 3:1 basta para iconos y textos grandes
+```
 
 ## Reducir movimiento
 
@@ -131,8 +175,8 @@ así que el plan es:
 
 1. Seguir a Iced y adoptar su soporte de accesibilidad cuando llegue; los widgets de Pyzed
    corresponden uno a uno con los de Iced, así que lo ganarían con poco trabajo extra.
-2. Mientras tanto, completar el uso con teclado (foco para botones y otros controles cuando
-   Iced lo permita) y mantener las etiquetas en el texto de la interfaz, no solo en iconos.
+2. Mientras tanto, mantener completo el uso con teclado y las etiquetas en el texto de la
+   interfaz, no solo en iconos.
 
 Si el soporte de lectores de pantalla es importante para tu app, dilo en los
 [issues](https://github.com/albakore/pyzed/issues): ayuda a decidir prioridades.

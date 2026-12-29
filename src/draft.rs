@@ -31,10 +31,13 @@ struct State {
     answer: Option<String>,
 }
 
+/// Builds the field with a text, telling `Typed` what is written in it.
+type Build<'a> = Box<dyn Fn(&str, &Typed) -> Element<'a, Message> + 'a>;
+
 pub struct Draft<'a> {
     field: Element<'a, Message>,
     /// The field with another text.
-    build: Box<dyn Fn(&str, &Typed) -> Element<'a, Message> + 'a>,
+    build: Build<'a>,
     typed: Typed,
     value: String,
     /// The text `field` was built with.

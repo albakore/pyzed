@@ -5,7 +5,7 @@ from __future__ import annotations
 import builtins
 import math
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, List, Optional, Sequence, Union
+from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
 
 from .. import _core
 from .. import draw
@@ -246,24 +246,58 @@ class Column:
         return getattr(row, self.key, None)
 
 
+#: The order of the last big tables that were sorted: the values of the column and the row numbers in order.
+#: A view sorts the same rows again and again; comparing the values is far quicker than sorting them.
+_ORDERS: List[Tuple[List[Any], bool, List[int]]] = []
+
+
 def _sort_rows(rows: Iterable[Any], col: Column, descending: bool) -> List[Any]:
     """``rows`` ordered by ``col``, the empty ones at the end in both directions."""
-    filled, empty = [], []
-    for row in rows:
-        value = col.value(row)
-        (empty if value is None or value != value else filled).append((value, row))  # NaN is not equal to itself
+    rows = rows if isinstance(rows, (list, tuple)) else list(rows)
+    values = [col.value(row) for row in rows]
+    if len(rows) < 200:
+        return [rows[i] for i in _order(values, descending)]
+    for index, (known, way, order) in enumerate(_ORDERS):
+        if way == descending and len(known) == len(values) and _same(known, values):
+            if index:
+                _ORDERS.insert(0, _ORDERS.pop(index))
+            break
+    else:
+        order = _order(values, descending)
+        _ORDERS.insert(0, (values, descending, order))
+        del _ORDERS[4:]
+    return [rows[i] for i in order]
 
-    def rank(pair: tuple) -> tuple:
-        value = pair[0]
-        if isinstance(value, (int, float)):
-            return (0, value)
-        return (1, value.casefold()) if isinstance(value, str) else (2, value)
 
+def _same(a: List[Any], b: List[Any]) -> bool:
     try:
-        filled.sort(key=rank, reverse=descending)
+        return bool(a == b)
+    except Exception:  # values that don't compare as a whole (arrays)
+        return False
+
+
+def _order(values: List[Any], descending: bool) -> List[int]:
+    """The positions of ``values`` in order, texts without case and the empty ones last."""
+    filled = [i for i, v in enumerate(values) if not (v is None or v != v)]  # NaN is not equal to itself
+    kinds = {type(values[i]) for i in filled}
+    keys: List[Any] = values
+    if kinds == {str}:
+        keys = [v.casefold() if type(v) is str else v for v in values]
+    elif not kinds <= {int, float, bool}:
+        def rank(value: Any) -> tuple:
+            if isinstance(value, (int, float)):
+                return (0, value)
+            return (1, value.casefold()) if isinstance(value, str) else (2, value)
+
+        keys = [rank(v) for v in values]
+    try:
+        filled.sort(key=keys.__getitem__, reverse=descending)
     except TypeError:  # values that don't compare with each other
-        filled.sort(key=lambda pair: str(pair[0]).casefold(), reverse=descending)
-    return [row for _, row in filled + empty]
+        filled.sort(key=lambda i: str(values[i]).casefold(), reverse=descending)
+    if len(filled) == len(values):
+        return filled
+    kept = set(filled)
+    return filled + [i for i in range(len(values)) if i not in kept]
 
 
 def table(

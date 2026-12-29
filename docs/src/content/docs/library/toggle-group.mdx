@@ -220,6 +220,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Tips
+
+:::tip
+One Tab stop: the arrows pick the next or previous option; with `multiple` they move and Space switches one.
+:::
+
 ## Properties and API
 
 ### `ui.toggle_group`
@@ -232,6 +238,8 @@ toggle_group(
     *,
     disabled=False,
     multiple=False,
+    size='md',
+    id=None,
     theme=None,
 )
 ```
@@ -244,6 +252,8 @@ An icon-only segmented control.
 | `selected` | *required* | Current value (a collection with `multiple`). |
 | `disabled` | `False` | `True`, or the values to disable. |
 | `multiple` | `False` | Each button toggles its value on or off. |
+| `size` | `"md"` | Size. |
+| `id` | `None` | Stable identifier used to focus or scroll it with a `Command`. |
 | `theme` | `None` | Theme to use instead of the current one (`pyzed.theme.current()`). |
 
 Events: `on_select` ([events](#events)).

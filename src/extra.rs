@@ -2201,6 +2201,7 @@ pub fn responsive(py: Python<'_>, function: &Bound<'_, PyAny>) -> PyResult<Py<Wi
 /// moves to show the row `reveal` each time it changes (the selected one).
 #[pyfunction]
 #[pyo3(signature = (count, item, *, item_height, spacing=0.0, overscan=4, width=None, reveal=None))]
+#[allow(clippy::too_many_arguments)]
 pub fn virtual_column(
     py: Python<'_>,
     count: usize,

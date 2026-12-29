@@ -307,6 +307,7 @@ If `view()` raises an exception, the window shows the traceback instead of closi
                         "scrollbar_width": "Scrollbar width.",
                         "scroller_width": "Scroller width (defaults to the scrollbar's).",
                         "margin": "Margin between the scrollbar and the content.",
+                        "flip_wheel": "Lets the mouse wheel scroll it sideways (a strip of tabs, a toolbar) when it only scrolls that way.",
                     },
                 },
                 "pyzed.stack": {
@@ -356,8 +357,12 @@ If `view()` raises an exception, the window shows the traceback instead of closi
             }),
             ("Interaction", {
                 "pyzed.button": {
-                    "desc": "A button with no predefined style. For the themed button use `ui.button`.",
-                    "params": {"content": "Button content."},
+                    "desc": "A button with no predefined style. For the themed button use `ui.button`. A click or Tab gives it the keyboard focus; then Enter and Space press it.",
+                    "params": {"content": "Button content.",
+                               "id": "Names it, so `Command.focus(id)` focuses it.",
+                               "focusable": "`False` takes it out of the Tab order (a small x inside something that already takes keys).",
+                               "focus_color": "Color of the ring around it while it has the keyboard focus.",
+                               "focus_bg": "Background while it has the keyboard focus (menu items, list rows)."},
                 },
                 "pyzed.text_input": {
                     "desc": "A controlled text field: it shows `value` and notifies you of changes through `on_input`. For the themed field use `ui.input`.",
@@ -372,6 +377,7 @@ If `view()` raises an exception, the window shows the traceback instead of closi
                         "placeholder_color": "Placeholder color.",
                         "selection_color": "Selection color.",
                         "icon_color": "Icon color.",
+                        "draft": "Keeps what is typed as it is while the value it stands for changes (a number, a date): \"2.\" does not turn into \"2\". The text goes back to `value` with Enter, when the field is left or when `value` changes on its own.",
                     },
                 },
                 "pyzed.mouse_area": {
@@ -399,6 +405,7 @@ If `view()` raises an exception, the window shows the traceback instead of closi
                         "tip": "Tooltip content.",
                         "position": '`"top"`, `"bottom"`, `"left"`, `"right"` or `"cursor"`.',
                         "gap": "Distance from the content.",
+                        "delay": "Seconds the pointer has to rest before it shows; once one is open the next ones come right away.",
                     },
                 },
                 "pyzed.popup": {
@@ -410,6 +417,9 @@ If `view()` raises an exception, the window shows the traceback instead of closi
                         "side": '`"bottom"`, `"top"`, `"right"` or `"left"` of `base`.',
                         "align": '`"start"`, `"center"` or `"end"`: how it lines up with `base`.',
                         "gap": "Space between `base` and the content.",
+                        "at": "`(x, y)` inside `base` to open at, such as where a right click was, instead of next to it.",
+                        "modal": "The focus moves into it when it opens, Tab stays inside and the focus goes back when it closes (menus, calendars). Without it the focus stays where it is, as with suggestions under a field.",
+                        "keys": "Messages for the key combos its content does not use: `{\"left\": previous, \"right\": next}` moves along a menu bar.",
                     },
                     "example": 'pz.popup(field, panel if self.open else None, on_dismiss=self.close)',
                 },
@@ -423,7 +433,8 @@ If `view()` raises an exception, the window shows the traceback instead of closi
                 },
                 "pyzed.progress_bar": {
                     "desc": "A progress bar.",
-                    "params": {"min": "Minimum.", "max": "Maximum.", "radius": "Corner radius."},
+                    "params": {"min": "Minimum.", "max": "Maximum.", "radius": "Corner radius.",
+                               "value": "How full it is. `None` is for work whose end is not known: a segment crosses the bar by itself."},
                 },
             }),
             ("Code editor", {
@@ -544,6 +555,7 @@ For the themed editor use [`ui.editor`](/pyzed/components/code/).
                         "variant": 'As in `ui.button`. Defaults to `"ghost"`.',
                         "color": "Icon color.",
                         "tooltip": "Tooltip text.",
+                        "focusable": "`False` takes it out of the Tab order.",
                     },
                 },
                 "pyzed.ui.badge": {
@@ -577,7 +589,8 @@ For the themed editor use [`ui.editor`](/pyzed/components/code/).
                 },
                 "pyzed.ui.tooltip": {
                     "desc": "Wraps `content` with a themed tooltip, optionally with its shortcut.",
-                    "params": {"text": "Tooltip text.", "position": '`"top"`, `"bottom"`, `"left"`, `"right"` or `"cursor"`.'},
+                    "params": {"text": "Tooltip text.", "position": '`"top"`, `"bottom"`, `"left"`, `"right"` or `"cursor"`.',
+                               "delay": "Seconds before it shows."},
                 },
                 "pyzed.ui.divider": {
                     "desc": "A divider line in the theme color.",
@@ -621,7 +634,8 @@ For the themed editor use [`ui.editor`](/pyzed/components/code/).
                 },
                 "pyzed.ui.progress": {
                     "desc": "A thin progress bar.",
-                    "params": {"max": "Maximum value.", "height": "Thickness."},
+                    "params": {"max": "Maximum value.", "height": "Thickness.",
+                               "value": "How much is done, or `None` while that is not known: a segment crosses the bar."},
                 },
                 "pyzed.ui.segmented": {
                     "desc": "A group of mutually exclusive buttons.",
@@ -656,13 +670,14 @@ For the themed editor use [`ui.editor`](/pyzed/components/code/).
                     },
                 },
                 "pyzed.ui.tree": {
-                    "desc": "A collapsible file tree, like a code editor's project panel.",
+                    "desc": "A collapsible file tree, like a code editor's project panel. Only the rows in view are built. A click or Tab gives it the keyboard: the arrows move, open and close, Enter opens and typing jumps to a name.",
                     "params": {
                         "nodes": "List of `TreeNode`.",
                         "expanded": "Set of open folder ids.",
                         "selected": "Id of the selected node.",
                         "on_toggle": "Called with the id of the clicked folder.",
                         "on_select": "Called with the id of the clicked file.",
+                        "on_focus": "Called with the id of the row the keyboard moves to; keep it and pass it back as `focused`. Without it the tree remembers the row by itself.",
                     },
                 },
                 "pyzed.ui.MenuItem": {
@@ -670,7 +685,7 @@ For the themed editor use [`ui.editor`](/pyzed/components/code/).
                     "params": {"danger": "In red (destructive actions).", "checked": "Shows a check mark (`True`/`False`) or nothing (`None`)."},
                 },
                 "pyzed.ui.menu": {
-                    "desc": "A floating context menu. Use `ui.SEPARATOR` between groups; a plain string is a header.",
+                    "desc": "A floating context menu. Use `ui.SEPARATOR` between groups; a plain string is a header. The arrows, Home, End and the first letters move among the items, and Enter runs one.",
                     "params": {"items": "List of `MenuItem`, `ui.SEPARATOR` or strings."},
                 },
                 "pyzed.ui.SEPARATOR": {"desc": "Separator for `ui.menu`.", "no_signature": True},
@@ -690,7 +705,7 @@ For the themed editor use [`ui.editor`](/pyzed/components/code/).
                                "dimmed": "Mutes the label (the tab being dragged)."},
                 },
                 "pyzed.ui.tab_bar": {
-                    "desc": "A row of tabs with optional controls at the start and end (navigation, split, +). The close button appears on the active tab and on hover. Tabs can be dragged to reorder them or out of the window: see [Draggable tabs](/pyzed/guides/windows/#draggable-tabs-and-detachable-windows).",
+                    "desc": "A row of tabs with optional controls at the start and end (navigation, split, +). The close button appears on the active tab and on hover. Tabs can be dragged to reorder them or out of the window: see [Draggable tabs](/pyzed/guides/windows/#draggable-tabs-and-detachable-windows). When they don't fit, the wheel scrolls them and the active one stays in view.",
                     "params": {"tabs": "List of `Tab`.", "active": "Id of the active tab.", "height": "Height.",
                                "on_drag": "Called with the tab id when a tab starts being dragged.",
                                "on_drop": "Called with the tab id and the `Event` when the dragged tab is released: `event.window_x`/`window_y` (outside the window if it was dropped outside) and `event.screen`.",
@@ -799,12 +814,13 @@ For the themed editor use [`ui.editor`](/pyzed/components/code/).
             }),
             ("Overlays", {
                 "pyzed.ui.layer": {
-                    "desc": "Stacks `overlay` on top of `base`. Clicking outside sends `on_dismiss`. With `overlay=None` it returns `base` unchanged.",
+                    "desc": "Stacks `overlay` on top of `base`. Clicking outside sends `on_dismiss`. With `overlay=None` only `base` shows; wrap the view always, so `base` keeps its scroll and what is being typed when something opens.",
                     "params": {
                         "base": "The UI underneath.",
                         "overlay": "What floats on top (modal, palette, menu).",
                         "backdrop": "Color of the backdrop that dims the UI.",
                         "offset": "Distance from the top when `align_y` is `\"start\"`.",
+                        "modal": "Whether the focus stays in the overlay and `base` can't be used meanwhile (by default, when there is `on_dismiss` or `backdrop`).",
                     },
                 },
                 "pyzed.ui.modal": {
@@ -835,6 +851,7 @@ For the themed editor use [`ui.editor`](/pyzed/components/code/).
                         "selected": "Highlighted index.",
                         "input_id": "Field id.",
                         "empty_text": "Text shown when there are no results.",
+                        "on_move": "Called with the index the arrow keys (and Page Up/Down) move to while the field has the focus; keep it in `selected`.",
                     },
                 },
                 "pyzed.ui.fuzzy_match": {
@@ -1471,6 +1488,31 @@ dict(_w)["Layout"].update({
     "pyzed.anchors.snap_to": {"desc": "A box moved (and sized, on stretched axes) to sit where an anchor points: against the anchored edges, centered or filling the parent, `margin` pixels in.", "params": {"anchor": "A preset, words or edges.", "rect": "The box.", "parent": "The parent's size.", "margin": "Distance to the edges."}},
     "pyzed.anchors.offsets": {"desc": "The distances `(left, top, right, bottom)` from each side of the parent to a box.", "params": {"rect": "The box.", "parent": "The parent's size."}},
     "pyzed.anchors.pivot_offset": {"desc": "The translation that makes a rotation and a scale (which turn around a box's center) turn around `pivot` instead.", "params": {"size": "The box's size.", "pivot": "`(x, y)` from `0` to `1`.", "rotate": "Degrees clockwise.", "scale": "Scale factor."}},
+    "pyzed.focus_group": {
+        "desc": "Lets the arrow keys move the focus among the buttons in `content`, which together are one stop for Tab: ↑ and ↓ (← and → with `axis=\"horizontal\"`), Home, End and, in a vertical group, the first letters of an item. Tab enters it on the `current` one. `ui.menu`, `ui.table` and `ui.tab_bar` use it.",
+        "params": {
+            "content": "A row, a column or a grid with buttons.",
+            "axis": "`\"vertical\"` or `\"horizontal\"`.",
+            "current": "Index of the button Tab enters on (the selected one).",
+        },
+        "example": 'pz.focus_group(pz.row([pz.button(name, lambda n=name: self.show(n)) for name in NAMES]), axis="horizontal", current=2)',
+    },
+    "pyzed.autofocus": {
+        "desc": "Gives the keyboard focus to the first field in `content` when it appears and each time `when` turns true: a search box that opens, a name to edit. In a dialog it chooses the field that starts with the focus.",
+        "params": {
+            "content": "What holds the field.",
+            "when": "Whether it asks for the focus.",
+        },
+        "example": 'pz.autofocus(ui.input(self.name, self.rename))',
+    },
+    "pyzed.scroll_into_view": {
+        "desc": "Brings `content` into view when it appears and each time `when` turns true: the `scrollable`s around it move just enough to show it.",
+        "params": {
+            "content": "What to show.",
+            "when": "Whether it asks to be seen (it is the selected one).",
+        },
+        "example": 'pz.scroll_into_view(row, when=item.id == self.selected)',
+    },
     "pyzed.focusable": {
         "desc": "Lets any widget take the keyboard focus like a text field: a click or Tab focuses it (`Command.focus(id)` too) and, while it has it, the combos in `keys` call `on_key(combo)` instead of reaching the app's `on_key`. A ring is drawn around it once the keyboard is used on it. The library's switches, check boxes, sliders, segmented controls and radio groups use it.",
         "params": {
@@ -1481,6 +1523,7 @@ dict(_w)["Layout"].update({
             "ring_radius": "Corner radius of the ring.",
             "ring_offset": "Pixels between the control and the ring.",
             "tab_index": "Its place (and that of every field inside it) in the order Tab moves the focus in: lower numbers first, then the fields without one, in the order they are drawn. Works without `on_key` too.",
+            "on_escape": "Message or callable for Escape while the focus is inside. Without `on_key` it works for anything with fields or buttons in it.",
         },
         "example": 'pz.focusable(stars, lambda combo: self.rate(+1 if combo == "right" else -1), keys=["left", "right"], ring_color="#528bff")',
     },
@@ -1664,7 +1707,7 @@ _section("ui", "Data and feedback", {
         "params": {"title": "Header (and name used for sorting).", "key": "How to get the value from each row.", "align": '`"start"`, `"center"` or `"end"`.', "render": "Function value → widget.", "sortable": "Whether the header can be clicked to sort."},
     },
     "pyzed.ui.table": {
-        "desc": "A data table with a fixed header, optional sorting and row selection. Sorting happens here when `sort_by` names a column: clicking a header calls `on_sort(title)` and you update `sort_by`/`descending` in your state. Rows are virtualized: only the ones in view are built, so hundreds of thousands of rows scroll smoothly.",
+        "desc": "A data table with a fixed header, optional sorting and row selection. Sorting happens here when `sort_by` names a column: clicking a header calls `on_sort(title)` and you update `sort_by`/`descending` in your state. Rows are virtualized: only the ones in view are built, so hundreds of thousands of rows scroll smoothly. Tab reaches the headers and the rows; ↑ and ↓ move among the rows and Enter presses one.",
         "params": {
             "columns": "`ui.Column` or plain keys.", "rows": "Dicts or objects.", "sort_by": "Title of the column to sort by.",
             "descending": "Descending order.", "on_sort": "Callable that receives the clicked title.", "on_row_press": "Callable that receives the clicked row.",
@@ -1681,7 +1724,9 @@ _section("ui", "Data and feedback", {
     },
     "pyzed.ui.bar_chart": {
         "desc": "A vertical bar chart with optional labels.",
-        "params": {"values": "Values.", "labels": "Labels under each bar."},
+        "params": {"values": "Values.", "labels": "Labels under each bar.",
+                   "colors": "One color (or theme token) per bar; `None` uses `tint`.",
+                   "show_values": "Writes each value over its bar; a function writes it its way (`lambda v: f\"{v}%\"`)."},
     },
     "pyzed.ui.donut": {
         "desc": "A donut chart; `label` is drawn in the center.",
@@ -1935,7 +1980,7 @@ _page("app")["sections"][-1][1]["pyzed.Component"]["params"] = {
 # -- Dialogs and translations -------------------------------------------------
 _section("ui", "Dialogs", {
     "pyzed.ui.dialog_layer": {
-        "desc": "Shows a dialog centered over `base` with a dimmed backdrop. With `dialog=None` it returns `base` unchanged, so it can always wrap the view. See [Dialogs](/pyzed/guides/i18n/#dialogs).",
+        "desc": "Shows a dialog centered over `base` with a dimmed backdrop. With `dialog=None` only `base` shows, so it can always wrap the view. See [Dialogs](/pyzed/guides/i18n/#dialogs).",
         "params": {"base": "The UI underneath.", "dialog": "A dialog from the functions below, or `ui.modal`.",
                    "on_dismiss": "Sent when the backdrop is clicked."},
         "example": """
@@ -2385,7 +2430,9 @@ _section("ui", "Icon picker", {
         "desc": "The bare grid of icons, virtualized: only the rows in view are built, so thousands of icons cost the same as a few.",
         "params": {"names": "Icon names, in order.", "on_pick": "Called with the clicked name.", "selected": "The highlighted name.",
                    "columns": "Icons per row.", "cell": "Side of each cell in pixels.", "height": "Height of the grid.",
-                   "id": "Id of the scrollable, for `Command.scroll_to`.", "theme": "Theme."},
+                   "id": "Id of the scrollable, for `Command.scroll_to`.", "theme": "Theme.",
+                   "cursor": "The icon the keyboard is on, outlined.",
+                   "on_move": "Called with the icon the arrows move to; it lets the grid take the keyboard."},
     },
 })
 
@@ -2513,6 +2560,7 @@ _section("widgets", "Large data", {
             "item_height": "Height of every row, in pixels.",
             "spacing": "Space between rows, in pixels.",
             "overscan": "Extra rows built above and below the visible ones, so fast scrolling shows no gaps.",
+            "reveal": "Row to keep in view, such as the selected one: the `scrollable` moves just enough when it changes.",
         },
         "example": """rows = load_logs()          # a list with 500 000 entries
 
@@ -2543,6 +2591,7 @@ _section("ui", "Lists, tree and menus", {
             "item_height": "Height of every row, in pixels.",
             "overscan": "Extra rows built above and below the visible ones.",
             "on_scroll": "Callable that receives the scroll viewport, as in `pz.scrollable`.",
+            "reveal": "Index of a row to keep in view (the selected one).",
         },
     },
 })

@@ -378,9 +378,10 @@ def stepper(
             else:
                 items.append(_core.container(None, width="fill", height=2, bg=line, radius=1))
         items.append(body)
-    if vertical:
-        return _core.column(items, spacing=2)
-    return _core.row(items, spacing=6, align="center", width="fill")
+    line_up = _core.column(items, spacing=2) if vertical else _core.row(items, spacing=6, align="center", width="fill")
+    if on_select is None:
+        return line_up
+    return _core.focus_group(line_up, axis="vertical" if vertical else "horizontal", current=current)
 
 
 def _page_items(page: int, pages: int, siblings: int, boundaries: int) -> List[Optional[int]]:
@@ -452,4 +453,4 @@ def pagination(
                                       border_color=t.border if current else "transparent",
                                       border_width=1.0, radius=t.radius_sm))
     items.append(arrow("chevron-right", page + 1))
-    return _core.row(items, spacing=2, align="center")
+    return _core.focus_group(_core.row(items, spacing=2, align="center"), axis="horizontal")

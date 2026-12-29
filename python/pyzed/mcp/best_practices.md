@@ -71,10 +71,18 @@ hold for people too.
 - Show shortcuts with `keys=` (`ui.icon_button("save", self.save, tooltip="Save", keys="ctrl-s")`,
   `ui.button(..., keys=...)`, `ui.MenuItem(..., keys=...)`), never inside the text: they are drawn as
   key caps in the platform's style. `ui.keys_text(keys)` gives plain text for a label.
-- `ui.select`, `ui.switch`, `ui.checkbox`, `ui.slider`, `ui.segmented` and `ui.radio_group` take the
-  keyboard focus (click or Tab) and keep it: a select then picks the next option with ↓ without
-  opening. The keys they use do not reach `on_key`. Pass `id=` to focus one with `Command.focus(id)`.
+- Buttons and every `pz.ui` control take the keyboard focus (click or Tab) and keep it: Enter and Space
+  press a button, a select picks the next option with ↓ without opening. The keys they use do not
+  reach `on_key`. Pass `id=` to focus one with `Command.focus(id)`.
+- Menus, tab bars, calendars, trees and tables are **one** Tab stop that the arrows move through. Do the
+  same with your own rows of buttons: `pz.focus_group(row, axis="horizontal", current=index)`.
 - Make a custom control keyboard-friendly with `pz.focusable(content, on_key, keys=[...])`.
+- Dialogs, menus and `pz.popup(..., modal=True)` move the focus in and give it back when they close;
+  `pz.autofocus(field)` chooses where it starts. Don't call `Command.focus` for that.
+- Always wrap the view in the layer (`ui.dialog_layer(view, dialog_or_None)`), not only while something is
+  open: the page keeps its scroll position and its fields.
+- Bring the selected row into view with `reveal=index` in `ui.virtual_list`, or `pz.scroll_into_view(row,
+  when=selected)` in a short list, instead of computing scroll offsets.
 
 ## State and messages
 

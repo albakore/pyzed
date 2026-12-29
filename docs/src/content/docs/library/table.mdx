@@ -306,6 +306,12 @@ def view(state, set_state):
 </TabItem>
 </Tabs>
 
+## Tips
+
+:::tip
+Tab reaches the headers that sort (Enter sorts) and then the rows: ↑/↓ move and Enter presses one.
+:::
+
 ## Properties and API
 
 ### `ui.table`
@@ -330,7 +336,7 @@ table(
 )
 ```
 
-A data table with a fixed header, optional sorting and row selection. Sorting happens here when `sort_by` names a column: clicking a header calls `on_sort(title)` and you update `sort_by`/`descending` in your state. Rows are virtualized: only the ones in view are built, so hundreds of thousands of rows scroll smoothly.
+A data table with a fixed header, optional sorting and row selection. Sorting happens here when `sort_by` names a column: clicking a header calls `on_sort(title)` and you update `sort_by`/`descending` in your state. Rows are virtualized: only the ones in view are built, so hundreds of thousands of rows scroll smoothly. Tab reaches the headers and the rows; ↑ and ↓ move among the rows and Enter presses one.
 
 | Property | Default | Description |
 | --- | --- | --- |

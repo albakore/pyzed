@@ -214,6 +214,8 @@ def view(state, set_state):
 :::tip
 - Las filas se vuelven a construir cuando vuelven a la vista, así que mantén `render` ligero o envuélvelo en `@pz.memo`.
 - `items` debería ser una lista u otra secuencia: otros iterables se copian a una lista en cada `view()`.
+
+`reveal=índice` mantiene una fila a la vista, como la que elige el teclado.
 :::
 
 ## Propiedades y API
@@ -231,6 +233,7 @@ virtual_list(
     height='fill',
     padding=None,
     overscan=4,
+    reveal=None,
     id=None,
     on_scroll=None,
     theme=None,
@@ -249,6 +252,7 @@ Una lista con scroll que solo construye las filas visibles, para miles o millone
 | `height` | `"fill"` | Alto: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
 | `padding` | `None` | Relleno interior: `8`, `(vertical, horizontal)` o `(arriba, derecha, abajo, izquierda)`. |
 | `overscan` | `4` | Filas extra construidas por encima y por debajo de las visibles. |
+| `reveal` | `None` | Índice de una fila que debe verse (la elegida). |
 | `id` | `None` | Identificador estable para enfocarlo o desplazarlo con un `Command`. |
 | `theme` | `None` | Tema a usar en lugar del actual (`pyzed.theme.current()`). |
 
@@ -259,7 +263,16 @@ Eventos: `on_scroll` ([eventos](#eventos)).
 ### `pz.virtual_column`
 
 ```python
-virtual_column(count, item, *, item_height, spacing=0.0, overscan=4, width=None)
+virtual_column(
+    count,
+    item,
+    *,
+    item_height,
+    spacing=0.0,
+    overscan=4,
+    width=None,
+    reveal=None,
+)
 ```
 
 Una columna de `count` filas de la misma altura que solo construye las filas visibles: `item(índice)` se llama cuando la fila entra en la vista, y las que salen se descartan. Una columna de un millón de filas cuesta lo mismo que una de cincuenta. Ponla dentro de un `scrollable` (se virtualiza contra el área visible del más cercano, o de la ventana).
@@ -272,6 +285,7 @@ Una columna de `count` filas de la misma altura que solo construye las filas vis
 | `spacing` | `0.0` | Espacio entre filas, en píxeles. |
 | `overscan` | `4` | Filas extra construidas por encima y por debajo de las visibles, para que el scroll rápido no deje huecos. |
 | `width` | `None` | Ancho: píxeles, `"fill"`, `"shrink"` o `"fill:N"` (proporción). |
+| `reveal` | `None` | Fila que debe verse, como la elegida: el `scrollable` se mueve lo justo cuando cambia. |
 
 [Referencia completa →](/pyzed/es/reference/widgets/#virtual_column)
 

@@ -148,8 +148,8 @@ Rules:
 - **Never rely on color alone**: pair it with an icon, a label or a shape (`ui.callout` and `ui.badge` do).
 - **Contrast**: body text needs 4.5:1 against its background, large text (≥ 18 px, or 14 px bold) and icons
   3:1. `text` and `text_muted` pass on every Pyzed surface; `text_placeholder` does not (2.3–3:1), so it is
-  never used for real content. In Pyzed Light the status colors are ~4.4:1 on `panel`: put status text on
-  `surface` or pair it with an icon.
+  never used for real content. Text in a status color or the accent goes through `pyzed.theme.legible(color,
+  background)`, which keeps the hue and only darkens or lightens it as needed; the components already do it.
 - **Both themes**: check every screen with `screenshot(code, theme="Pyzed Light")` and
   `theme="Pyzed Dark"`, and offer `pz.themes.auto()` (follows the system) as the app's theme.
 - Shadows only on raised layers (`elevated`): `shadow="shadow"` token, never black on light themes.
@@ -247,8 +247,12 @@ Clear button), offline / permission denied, and very long or missing values (tru
 
 ## 11. Accessibility
 
-- **Keyboard first**: `Tab` order follows `view()` order, so build the tree in reading order. Custom controls use
-  `pz.focusable(...)`; give the important actions shortcuts (plain buttons don't take the focus yet).
+- **Keyboard first**: `Tab` order follows `view()` order, so build the tree in reading order. Buttons and
+  every `pz.ui` control take the focus. Custom controls use `pz.focusable(...)`; a toolbar or a grid of buttons
+  goes in `pz.focus_group(...)`, one `Tab` stop that the arrows move through. Give the important actions shortcuts.
+- **Focus follows what opens**: dialogs, menus and `pz.popup(..., modal=True)` take the focus, keep it and give it
+  back. Mark the field to start on with `pz.autofocus(field)`, and wrap the view in `ui.dialog_layer(view, None)`
+  always, not only while a dialog is open, so the page keeps its scroll and what is being typed.
 - **Visible focus**: keep the focus rings `pz.ui` draws; custom focusables pass
   `ring_color=theme.border_focused`.
 - **Contrast** as in section 5, and never color alone.

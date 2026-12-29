@@ -170,6 +170,7 @@ scrollable(
     scroller_width=None,
     margin=0.0,
     on_scroll=None,
+    flip_wheel=False,
 )
 ```
 
@@ -191,6 +192,7 @@ Makes its content scrollable.
 | `scroller_width` | Scroller width (defaults to the scrollbar's). |
 | `margin` | Margin between the scrollbar and the content. |
 | `on_scroll` | Callable that receives a dict with `x`, `y`, `relative_x`, `relative_y`, `width`, `height`, `content_width` and `content_height`. |
+| `flip_wheel` | Lets the mouse wheel scroll it sideways (a strip of tabs, a toolbar) when it only scrolls that way. |
 
 ### `stack`
 
@@ -616,6 +618,58 @@ The translation that makes a rotation and a scale (which turn around a box's cen
 | `rotate` | Degrees clockwise. |
 | `scale` | Scale factor. |
 
+### `focus_group`
+
+```python
+focus_group(content, *, axis='vertical', current=None)
+```
+
+Lets the arrow keys move the focus among the buttons in `content`, which together are one stop for Tab: ↑ and ↓ (← and → with `axis="horizontal"`), Home, End and, in a vertical group, the first letters of an item. Tab enters it on the `current` one. `ui.menu`, `ui.table` and `ui.tab_bar` use it.
+
+| Parameter | Description |
+| --- | --- |
+| `content` | A row, a column or a grid with buttons. |
+| `axis` | `"vertical"` or `"horizontal"`. |
+| `current` | Index of the button Tab enters on (the selected one). |
+
+```python
+pz.focus_group(pz.row([pz.button(name, lambda n=name: self.show(n)) for name in NAMES]), axis="horizontal", current=2)
+```
+
+### `autofocus`
+
+```python
+autofocus(content, when=True)
+```
+
+Gives the keyboard focus to the first field in `content` when it appears and each time `when` turns true: a search box that opens, a name to edit. In a dialog it chooses the field that starts with the focus.
+
+| Parameter | Description |
+| --- | --- |
+| `content` | What holds the field. |
+| `when` | Whether it asks for the focus. |
+
+```python
+pz.autofocus(ui.input(self.name, self.rename))
+```
+
+### `scroll_into_view`
+
+```python
+scroll_into_view(content, when=True)
+```
+
+Brings `content` into view when it appears and each time `when` turns true: the `scrollable`s around it move just enough to show it.
+
+| Parameter | Description |
+| --- | --- |
+| `content` | What to show. |
+| `when` | Whether it asks to be seen (it is the selected one). |
+
+```python
+pz.scroll_into_view(row, when=item.id == self.selected)
+```
+
 ### `focusable`
 
 ```python
@@ -623,6 +677,7 @@ focusable(
     content,
     on_key=None,
     *,
+    on_escape=None,
     keys=None,
     id=None,
     ring_color=None,
@@ -638,6 +693,7 @@ Lets any widget take the keyboard focus like a text field: a click or Tab focuse
 | --- | --- |
 | `content` | The control. |
 | `on_key` | Called with the combo (`"space"`, `"shift-right"`…) of each key in `keys` pressed while it has the focus. `None` leaves `content` unfocusable. |
+| `on_escape` | Message or callable for Escape while the focus is inside. Without `on_key` it works for anything with fields or buttons in it. |
 | `keys` | The combos it takes (by default Space, Enter, the arrows, Home and End); `"*"` takes every key. Tab is left to move the focus. |
 | `id` | Stable identifier used to focus or scroll it with a `Command`. |
 | `ring_color` | Color of the focus ring (none by default). |
@@ -1151,10 +1207,14 @@ button(
     pressed_bg=None,
     disabled_color=None,
     clip=False,
+    id=None,
+    focusable=True,
+    focus_color=None,
+    focus_bg=None,
 )
 ```
 
-A button with no predefined style. For the themed button use `ui.button`.
+A button with no predefined style. For the themed button use `ui.button`. A click or Tab gives it the keyboard focus; then Enter and Space press it.
 
 | Parameter | Description |
 | --- | --- |
@@ -1175,6 +1235,10 @@ A button with no predefined style. For the themed button use `ui.button`.
 | `pressed_bg` | Background while pressed. |
 | `disabled_color` | Text color when disabled. |
 | `clip` | Clips content that overflows the bounds. |
+| `id` | Names it, so `Command.focus(id)` focuses it. |
+| `focusable` | `False` takes it out of the Tab order (a small x inside something that already takes keys). |
+| `focus_color` | Color of the ring around it while it has the keyboard focus. |
+| `focus_bg` | Background while it has the keyboard focus (menu items, list rows). |
 
 ### `text_input`
 
@@ -1204,6 +1268,7 @@ text_input(
     selection_color=None,
     icon_color=None,
     align_x=None,
+    draft=False,
 )
 ```
 
@@ -1234,6 +1299,7 @@ A controlled text field: it shows `value` and notifies you of changes through `o
 | `selection_color` | Selection color. |
 | `icon_color` | Icon color. |
 | `align_x` | Horizontal alignment: `"start"`/`"left"`, `"center"`, `"end"`/`"right"`. |
+| `draft` | Keeps what is typed as it is while the value it stands for changes (a number, a date): "2." does not turn into "2". The text goes back to `value` with Enter, when the field is left or when `value` changes on its own. |
 
 ### `mouse_area`
 
@@ -1312,6 +1378,7 @@ tooltip(
     border_width=0.0,
     radius=None,
     shadow=None,
+    delay=0.4,
 )
 ```
 
@@ -1329,11 +1396,23 @@ Shows `tip` next to `content` on hover. `ui.tooltip` adds the theme's style.
 | `border_width` | Border width in pixels. |
 | `radius` | Corner radius: a number or `(top_left, top_right, bottom_right, bottom_left)`. |
 | `shadow` | Shadow: `(color, (dx, dy), blur)`. |
+| `delay` | Seconds the pointer has to rest before it shows; once one is open the next ones come right away. |
 
 ### `popup`
 
 ```python
-popup(base, content=None, *, on_dismiss=None, side='bottom', align='start', gap=4.0)
+popup(
+    base,
+    content=None,
+    *,
+    on_dismiss=None,
+    side='bottom',
+    align='start',
+    gap=4.0,
+    at=None,
+    modal=False,
+    keys=None,
+)
 ```
 
 Shows `content` over everything else next to `base`, like the menu of a drop-down: it is not cut off by the panels `base` sits in, flips to the other side when it does not fit and stays inside the window. A press outside it (and outside `base`) or Escape calls `on_dismiss`. With `content=None` only `base` is shown. The date pickers open their calendars with it.
@@ -1346,6 +1425,9 @@ Shows `content` over everything else next to `base`, like the menu of a drop-dow
 | `side` | `"bottom"`, `"top"`, `"right"` or `"left"` of `base`. |
 | `align` | `"start"`, `"center"` or `"end"`: how it lines up with `base`. |
 | `gap` | Space between `base` and the content. |
+| `at` | `(x, y)` inside `base` to open at, such as where a right click was, instead of next to it. |
+| `modal` | The focus moves into it when it opens, Tab stays inside and the focus goes back when it closes (menus, calendars). Without it the focus stays where it is, as with suggestions under a field. |
+| `keys` | Messages for the key combos its content does not use: `{"left": previous, "right": next}` moves along a menu bar. |
 
 ```python
 pz.popup(field, panel if self.open else None, on_dismiss=self.close)
@@ -1462,7 +1544,7 @@ A slider between `min` and `max`.
 
 ```python
 progress_bar(
-    value,
+    value=None,
     *,
     min=0.0,
     max=1.0,
@@ -1478,7 +1560,7 @@ A progress bar.
 
 | Parameter | Description |
 | --- | --- |
-| `value` | Current value. |
+| `value` | How full it is. `None` is for work whose end is not known: a segment crosses the bar by itself. |
 | `min` | Minimum. |
 | `max` | Maximum. |
 | `width` | Width: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
@@ -2858,7 +2940,16 @@ The library saved in a `.pzanim` file.
 ### `virtual_column`
 
 ```python
-virtual_column(count, item, *, item_height, spacing=0.0, overscan=4, width=None)
+virtual_column(
+    count,
+    item,
+    *,
+    item_height,
+    spacing=0.0,
+    overscan=4,
+    width=None,
+    reveal=None,
+)
 ```
 
 A column of `count` rows of the same height that only builds the rows in view: `item(index)` is called when row `index` scrolls into view, and rows that leave it are dropped. A column of a million rows costs the same as one of fifty. Put it in a `scrollable` (it virtualizes against the visible area of the closest one, or the window).
@@ -2871,6 +2962,7 @@ A column of `count` rows of the same height that only builds the rows in view: `
 | `spacing` | Space between rows, in pixels. |
 | `overscan` | Extra rows built above and below the visible ones, so fast scrolling shows no gaps. |
 | `width` | Width: pixels, `"fill"`, `"shrink"` or `"fill:N"` (proportion). |
+| `reveal` | Row to keep in view, such as the selected one: the `scrollable` moves just enough when it changes. |
 
 ```python
 rows = load_logs()          # a list with 500 000 entries
