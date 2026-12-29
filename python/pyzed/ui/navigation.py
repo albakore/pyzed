@@ -9,7 +9,7 @@ from .. import _core
 from ..icons import for_file
 from ..icons import icon as _icon
 from ..theme import Theme, alpha, mix
-from .base import _theme, hover_on, icon_button, indicator, ink, on_color
+from .base import _theme, ghost_on_any, hover_on, icon_button, indicator, ink, on_color
 
 
 @dataclass
@@ -266,6 +266,7 @@ def breadcrumbs(
     """
     t = _theme(theme)
     items: List[Any] = []
+    hover = ghost_on_any(t)[0]
     indexes = list(range(len(parts)))
     if max_items is not None and len(parts) > max(max_items, 2):
         indexes = [0, -1] + indexes[len(parts) - (max_items - 1):]
@@ -274,7 +275,7 @@ def breadcrumbs(
             items.append(_core.text(separator, size=13, color=t.text_placeholder, wrap=False))
         if i == -1:
             more = _core.text("…", size=13, color=t.text_muted, wrap=False)
-            items.append(_core.button(more, on_more, padding=(2, 4), bg="transparent", hover_bg=t.ghost_hover,
+            items.append(_core.button(more, on_more, padding=(2, 4), bg="transparent", hover_bg=hover,
                                       radius=t.radius_sm, focus_color=t.border_focused) if on_more is not None else more)
             continue
         part = parts[i]
@@ -288,7 +289,7 @@ def breadcrumbs(
         )
         if on_press:
             content = _core.button(content, lambda i=i: on_press(i), padding=(2, 4), bg="transparent",
-                                   hover_bg=t.ghost_hover, radius=t.radius_sm, focus_color=t.border_focused)
+                                   hover_bg=hover, radius=t.radius_sm, focus_color=t.border_focused)
         items.append(content)
     return _core.row(items, spacing=4, align="center")
 

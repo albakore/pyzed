@@ -28,7 +28,7 @@ from .. import _core
 from ..i18n import t as _t
 from ..icons import icon as _icon
 from ..theme import Theme, alpha
-from .base import _theme, icon_button
+from .base import _theme, ghost_on_any, icon_button
 from .inputs import search_input
 
 #: Levels a console knows how to color, in the order its filter buttons show them.
@@ -410,6 +410,7 @@ def console(
     shown = filtered(entries, query=query, hidden=hidden, source=source)
 
     toggles = []
+    hover, _pressed, chosen = ghost_on_any(t)
     for level in LEVELS:
         if not counts.get(level):
             continue
@@ -420,8 +421,8 @@ def console(
                        _core.text(f"{counts[level]}", size=12, color=t.text if on else t.text_disabled)],
                       spacing=4, align="center"),
             (lambda lv=level: on_toggle_level(lv)) if on_toggle_level else None,
-            padding=(2, 6), bg=t.ghost_selected if on else "transparent", hover_bg=t.ghost_hover,
-            radius=t.radius_sm))
+            padding=(2, 6), bg=chosen if on else "transparent", hover_bg=chosen if on else hover,
+            radius=t.radius_sm, focus_color=t.border_focused))
     picker = None
     if sources:
         every = _t("pyzed.console.all_sources")

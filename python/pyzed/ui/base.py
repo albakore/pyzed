@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import sys
-from typing import Any, Iterable, Optional, Sequence, Union
+from functools import lru_cache
+from typing import Any, Iterable, Optional, Sequence, Tuple, Union
 
 from .. import _core
 from ..icons import icon as _icon
-from ..theme import Theme, alpha, contrast, current, flatten, legible, mix, readable_on
+from ..theme import Theme, _hex, _rgba, alpha, contrast, current, flatten, legible, mix, readable_on
 
 TEXT_SIZES = {"xs": 11.0, "sm": 12.0, "md": 13.5, "lg": 16.0, "xl": 20.0, "2xl": 26.0}
 
@@ -56,6 +57,21 @@ def hover_on(t: Theme, surface: str) -> str:
     return mix(under, t.text, 0.09)
 
 
+@lru_cache(maxsize=512)
+def _see_through(color: str, surface: str) -> str:
+    """``color`` as a translucent one that looks the same over ``surface``: over a lighter or darker one
+    (a dialog, a title bar) it still stands out by the same step, instead of being that surface's color."""
+    r, g, b, a = _rgba(color)
+    if a < 1.0:
+        return color
+    under = _rgba(surface)[:3]
+    for share in (0.25, 0.4, 0.6, 0.8):  # the least opaque one that exists
+        parts = [u + (c - u) / share for c, u in zip((r, g, b), under)]
+        if all(-0.5 <= part <= 255.5 for part in parts):
+            return alpha(_hex(*parts), share)
+    return color
+
+
 def selected_on(t: Theme, surface: str) -> str:
     """The background of the selected row over ``surface``: the theme's, or a wash of the accent in the
     themes where nobody could tell it apart."""
@@ -64,6 +80,13 @@ def selected_on(t: Theme, surface: str) -> str:
     if contrast(seen, under) >= 1.08:
         return t.ghost_selected
     return alpha(t.accent, 0.14)
+
+
+def ghost_on_any(t: Theme) -> Tuple[str, str, str]:
+    """The backgrounds of a button without one: under the pointer, pressed and selected. They show over any
+    surface, since the button does not know if it is on the page, a dialog or the title bar."""
+    return (_see_through(t.ghost_hover, t.surface), _see_through(t.ghost_active, t.surface),
+            _see_through(selected_on(t, "surface"), t.surface))
 
 
 def line_on(t: Theme, surface: str) -> str:
@@ -179,16 +202,17 @@ def _mix_button_colors(t: Theme, variant: str, tint: Optional[str], selected: bo
         colors = dict(bg=alpha(base, 0.15), hover_bg=alpha(base, 0.25), pressed_bg=alpha(base, 0.32),
                       color=ink(t, tint or "accent", 0.25), border_color=alpha(base, 0.4))
     elif variant == "outline":
-        colors = dict(bg="transparent", hover_bg=t.ghost_hover, pressed_bg=t.ghost_active, color=t.text,
+        hover, pressed, _chosen = ghost_on_any(t)
+        colors = dict(bg="transparent", hover_bg=hover, pressed_bg=pressed, color=t.text,
                       border_color=t.border)
     elif variant in ("ghost", "subtle", "transparent"):
-        colors = dict(bg="transparent", hover_bg=t.ghost_hover, pressed_bg=t.ghost_active,
+        hover, pressed, _chosen = ghost_on_any(t)
+        colors = dict(bg="transparent", hover_bg=hover, pressed_bg=pressed,
                       color=t.text if variant != "subtle" else t.text_muted, border_color=None)
     else:
         raise ValueError(f"unknown button variant {variant!r}")
     if selected:
-        colors["bg"] = t.ghost_selected
-        colors["hover_bg"] = t.ghost_selected
+        colors["bg"] = colors["hover_bg"] = ghost_on_any(t)[2]
         colors["color"] = t.text
     return colors
 

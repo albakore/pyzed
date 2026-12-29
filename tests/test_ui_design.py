@@ -74,6 +74,17 @@ def test_the_row_under_the_pointer_and_the_selected_one_can_be_seen(t):
         assert reads(base.line_on(t, surface), under) >= 1.08
 
 
+@every_theme
+def test_a_button_without_a_background_lights_up_on_any_surface(t, tree):
+    button, chosen = ui.icon_button("star", "a", theme=t), ui.icon_button("star", "a", selected=True, theme=t)
+    colors = [button.find("button").props["hover_bg"], button.find("button").props["pressed_bg"],
+              chosen.find("button").props["bg"]]
+    for surface in ("surface", "panel", "elevated", "title_bar"):
+        for color in colors:
+            assert reads(color, t.color(surface)) >= 1.07, (surface, color)
+    assert reads(colors[0], t.surface) == pytest.approx(reads(t.ghost_hover, t.surface), abs=0.02)
+
+
 # --- States -------------------------------------------------------------------------------------
 
 
