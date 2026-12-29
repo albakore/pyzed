@@ -247,11 +247,14 @@ def test_long_texts_share_the_row_and_short_ones_stay_whole():
 
 NARROW = {
     "badge": lambda: ui.badge(LONG),
+    "bar chart": lambda: ui.bar_chart([1, 2, 3], labels=["a", "b", LONG], width=200, height=80),
     "breadcrumbs": lambda: ui.breadcrumbs(["Home", LONG, "Last"], on_press=print),
     "button": lambda: ui.button(LONG, print, icon="save"),
     "chip": lambda: ui.chip(LONG, on_remove=print),
     "accordion": lambda: ui.accordion([ui.AccordionSection("a", LONG, pz.text("x"))]),
     "description list": lambda: ui.description_list([(LONG, LONG)], label_width=80),
+    "gauge": lambda: ui.gauge(40, label=LONG, size=120),
+    "hint": lambda: ui.keybinding_hint(LONG, "ctrl-p"),
     "list header": lambda: ui.list_header(LONG, end=ui.badge("3")),
     "list item": lambda: ui.list_item(LONG, print, description=LONG, end=ui.badge("3")),
     "panel header": lambda: ui.panel_header(LONG, [ui.icon_button("x", print)]),
@@ -276,3 +279,9 @@ def test_long_texts_never_stick_out_of_their_component(name):
         background = tuple(int(t.surface[i:i + 2], 16) for i in (1, 3, 5))
         for y in range(4, 80, 3):
             assert not _ink(at, range(203, 320), y, background), y
+
+
+def test_long_tooltips_wrap(tree):
+    tip = ui.icon_button("save", print, tooltip=LONG * 3, keys="ctrl-s").find("tooltip").args[1]
+    box = next(box for box in tip.find_all("container") if box.props.get("max_width"))
+    assert box.props["max_width"] <= 400 and box.find("text").props.get("wrap", True)

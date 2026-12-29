@@ -437,7 +437,8 @@ def console(
                                          (lambda label: on_source(labels.get(label))) if on_source else None,
                                          size="sm", theme=t), width=150)
     tools = _core.row([
-        _core.container(search_input(query, on_query, placeholder=placeholder or _t("pyzed.console.filter"), size="sm", theme=t), width=180),
+        _core.container(search_input(query, on_query, placeholder=placeholder or _t("pyzed.console.filter"), size="sm", theme=t),
+                        width="fill", max_width=180),
         picker,
         *toggles,
         _core.space(width="fill"),

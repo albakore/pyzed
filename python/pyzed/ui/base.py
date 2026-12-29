@@ -620,6 +620,10 @@ def avatar(
     return tooltip_text(widget, tooltip, theme=t) if tooltip else widget
 
 
+#: The widest a tooltip gets before its text wraps.
+TOOLTIP = 340
+
+
 def tooltip_text(
     content: Any,
     text: str,
@@ -636,7 +640,8 @@ def tooltip_text(
     """
     t = _theme(theme)
     tip = _shared(t, ("tooltip", text, keys), lambda: _core.container(_core.row(
-        [_core.text(text, size=12.5, color=t.text, wrap=False), kbd(keys, theme=t, size="xs") if keys else None],
+        [_core.container(_core.text(text, size=12.5, color=t.text), max_width=TOOLTIP),
+         kbd(keys, theme=t, size="xs") if keys else None],
         spacing=8,
         align="center",
     ), padding=(4, 8)))

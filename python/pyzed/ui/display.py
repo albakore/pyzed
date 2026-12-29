@@ -139,7 +139,7 @@ def diff_stat(added: int, removed: int, *, blocks: int = 5, theme: Optional[Them
 def keybinding_hint(text: str, keys: str, *, theme: Optional[Theme] = None) -> _core.Widget:
     """A muted hint such as "Open file ⌘P" for footers and empty states."""
     t = _theme(theme)
-    return _core.row([label(text, size="sm", color="text_muted", theme=t), kbd(keys, size="xs", theme=t)],
+    return _core.row([label(text, size="sm", color="text_muted", ellipsis=True, theme=t), kbd(keys, size="xs", theme=t)],
                      spacing=6, align="center")
 
 
@@ -518,12 +518,12 @@ def bar_chart(
     def number(v: float) -> str:
         return show_values.format(v) if isinstance(show_values, str) else _short(v)
 
+    def words(text: str, tone: str) -> Any:
+        return _core.container(_core.text(text, size=11, color=tone, ellipsis=True), height=16, width="fill",
+                               align_x="center", align_y="center", clip=True)
+
     if not isinstance(width, (int, float)):
         # The width is only known when it is laid out: boxes that share it instead of one drawing.
-        def words(text: str, tone: str) -> Any:
-            return _core.container(_core.text(text, size=11, color=tone, wrap=False), height=16, width="fill",
-                                   align_x="center", align_y="center", clip=True)
-
         cells = []
         for i, v in enumerate(values):
             size, r = abs(v) * scale, 3.0 if abs(v) * scale > 3 else 0.0
@@ -558,10 +558,12 @@ def bar_chart(
         if show_values:
             shapes.append(draw.text(x, zero - size - 3 if v >= 0 else zero + size + 2, number(v), color=t.text, size=11,
                                  align_x="center", align_y="bottom" if v >= 0 else "top"))
-        if labels and i < len(labels):
-            shapes.append(draw.text(x, height - 2, str(labels[i]), color=t.text_muted, size=11, align_x="center",
-                                 align_y="bottom"))
-    return _core.canvas(shapes, width=width, height=height)
+    chart = _core.canvas(shapes, width=width, height=height)
+    if not labels:
+        return chart
+    names = [words(str(labels[i]) if i < len(labels) else "", t.text_muted) for i in range(len(values))]
+    return _core.stack([chart, _core.container(_core.row(names, width="fill"), width="fill", height="fill",
+                                               align_y="end")], width=width, height=height)
 
 
 def donut(
@@ -744,10 +746,13 @@ def gauge(
     shapes.append(draw.text(c, base - 2, number + unit, color=t.text, size=size * 0.17, weight="semibold",
                             align_x="center", align_y="bottom"))
     height = base + thickness / 2 + 2
-    if label is not None:
-        shapes.append(draw.text(c, base + 6, label, color=t.text_muted, size=12, align_x="center"))
-        height = base + 22
-    return _core.canvas(shapes, width=size, height=height)
+    if label is None:
+        return _core.canvas(shapes, width=size, height=height)
+    name = _core.text(str(label), size=12, color=t.text_muted, ellipsis=True)
+    height = base + 22
+    return _core.stack([_core.canvas(shapes, width=size, height=height),
+                        _core.container(name, width="fill", height="fill", align_x="center", align_y="end")],
+                       width=size, height=height)
 
 
 def progress_ring(
