@@ -1935,7 +1935,7 @@ checksum = "62adaabb884c94955b19907d60019f4e145d091c75345379e70d1ee696f7854f"
 [[package]]
 name = "iced"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "iced_core",
  "iced_debug",
@@ -1951,7 +1951,7 @@ dependencies = [
 [[package]]
 name = "iced_core"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "bitflags 2.13.2",
  "bytes",
@@ -1968,7 +1968,7 @@ dependencies = [
 [[package]]
 name = "iced_debug"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "iced_core",
  "iced_futures",
@@ -1978,7 +1978,7 @@ dependencies = [
 [[package]]
 name = "iced_futures"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "futures",
  "iced_core",
@@ -1991,7 +1991,7 @@ dependencies = [
 [[package]]
 name = "iced_graphics"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -2013,7 +2013,7 @@ dependencies = [
 [[package]]
 name = "iced_program"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "iced_graphics",
  "iced_runtime",
@@ -2022,7 +2022,7 @@ dependencies = [
 [[package]]
 name = "iced_renderer"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "iced_graphics",
  "iced_tiny_skia",
@@ -2034,7 +2034,7 @@ dependencies = [
 [[package]]
 name = "iced_runtime"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "bytes",
  "iced_core",
@@ -2046,7 +2046,7 @@ dependencies = [
 [[package]]
 name = "iced_selector"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "iced_core",
 ]
@@ -2054,7 +2054,7 @@ dependencies = [
 [[package]]
 name = "iced_test"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "iced_futures",
  "iced_program",
@@ -2072,7 +2072,7 @@ dependencies = [
 [[package]]
 name = "iced_tiny_skia"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "bytemuck",
  "cosmic-text",
@@ -2089,7 +2089,7 @@ dependencies = [
 [[package]]
 name = "iced_wgpu"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -2110,7 +2110,7 @@ dependencies = [
 [[package]]
 name = "iced_widget"
 version = "0.14.2"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "iced_renderer",
  "log",
@@ -2125,7 +2125,7 @@ dependencies = [
 [[package]]
 name = "iced_winit"
 version = "0.14.1"
-source = "git+https://github.com/albakore/iced?rev=ef1bd187831c0f637463331dea4be0f2e5002e59#ef1bd187831c0f637463331dea4be0f2e5002e59"
+source = "git+https://github.com/albakore/iced?rev=a188e41f9d6bedccfbb33118f393191f349a91ac#a188e41f9d6bedccfbb33118f393191f349a91ac"
 dependencies = [
  "iced_core",
  "iced_debug",
