@@ -68,7 +68,7 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 # initial-exec TLS the whole library needs static TLS, which runs out on Linux ARM ("cannot
 # allocate memory in static TLS block").
 [target.'cfg(not(target_os = "android"))'.dependencies]
-mimalloc = { version = "0.1", default-features = false, features = ["local_dynamic_tls"] }
+mimalloc = { version = "3.7", default-features = false, features = ["local_dynamic_tls"] }
 # Native file dialogs (Command.pick_files) and images on the clipboard (Command.paste_image).
 rfd = "0.17"
 arboard = { version = "3.7", features = ["wayland-data-control"] }
