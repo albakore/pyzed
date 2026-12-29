@@ -199,6 +199,9 @@ def anchored(control: Control, design: Tuple[float, float], actual: Tuple[float,
     """
     from .. import anchors
 
+    if design == actual and not control.layout and control.width >= anchors.MIN_SIZE \
+            and control.height >= anchors.MIN_SIZE:  # the usual case while designing: nothing moved
+        return (float(control.x), float(control.y), float(control.width), float(control.height))
     return anchors.place(control.rect, control.anchor, design, actual, min_size=control.min_size,
                          max_size=control.max_size, pivot=control.pivot)
 

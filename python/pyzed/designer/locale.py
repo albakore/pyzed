@@ -19,9 +19,23 @@ from .. import i18n
 LOCALES_DIR = Path(__file__).resolve().parent / "locales"
 
 
+#: The texts looked up since the language last changed (a view asks for hundreds).
+_found: Dict[str, str] = {}
+_found_in: Any = None
+
+
 def tr(text: str, **values: Any) -> str:
     """``text`` in the designer's language (``{name}`` placeholders filled from ``values``)."""
-    return i18n.t(f"designer.{text}", default=text, **values)
+    global _found_in
+    if values:
+        return i18n.t(f"designer.{text}", default=text, **values)
+    if _found_in is not i18n._state or len(_found) > 8192:
+        _found.clear()
+        _found_in = i18n._state
+    found = _found.get(text)
+    if found is None:
+        found = _found[text] = i18n.t(f"designer.{text}", default=text)
+    return found
 
 
 def apply(language: str) -> None:

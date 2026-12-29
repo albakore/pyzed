@@ -11,6 +11,7 @@ color, a ``pz.Gradient``, or a ``pz.Paint`` when a mask is on. Any of them works
 from __future__ import annotations
 
 import colorsys
+import functools
 import inspect
 from typing import Any, List, Optional, Tuple
 
@@ -50,6 +51,12 @@ def _clamp(value: float) -> float:
 
 def checkerboard(width: float, height: float, size: float = 6) -> _core.Widget:
     """A light/dark checkerboard, drawn under translucent colors."""
+    return _checkerboard(width, height, size)
+
+
+@functools.lru_cache(maxsize=64)
+def _checkerboard(width: float, height: float, size: float) -> _core.Widget:
+    """The checkerboard of each size, shared by every swatch that shows it (widgets never change)."""
     from .. import draw
 
     cells = [(x * size, y * size, size, size)

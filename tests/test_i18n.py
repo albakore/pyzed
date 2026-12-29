@@ -141,6 +141,21 @@ def test_designer_menus_code_panel_and_color_picker_are_translated(tmp_path):
     assert all(components.get(type_).description in locale._ES for type_ in ("label", "button", "table", "timer"))
 
 
+def test_the_designers_texts_follow_the_language_and_new_catalogs():
+    from pyzed.designer import locale
+
+    assert locale.tr("Save as…") == "Save as…"
+    i18n.set_language("es")
+    assert locale.tr("Save as…") == "Guardar como…"
+    i18n.add("es", {"designer": {"Save as…": "Otro nombre"}})
+    try:
+        assert locale.tr("Save as…") == "Otro nombre"
+    finally:
+        i18n.add("es", {"designer": {"Save as…": "Guardar como…"}})
+    i18n.set_language("en")
+    assert locale.tr("Save as…") == "Save as…"
+
+
 def test_every_designer_text_has_a_spanish_translation():
     import ast
     from pathlib import Path

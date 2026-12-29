@@ -117,13 +117,17 @@ class Document:
     @property
     def selected(self) -> List[Control]:
         """The selected controls, primary first (names that no longer exist are skipped)."""
-        return [c for c in (self.form.get(n) for n in self.selection) if c is not None]
+        if len(self.selection) < 2:
+            found = [self.form.get(n) for n in self.selection]
+        else:  # reversed: the first of two controls with the same name wins, as in ``Form.get``
+            named = {c.name: c for c in reversed(self.form.controls)}
+            found = [named.get(n) for n in self.selection]
+        return [c for c in found if c is not None]
 
     @property
     def primary(self) -> Optional[Control]:
         """The primary (first) selected control, or ``None`` when nothing is selected."""
-        selected = self.selected
-        return selected[0] if selected else None
+        return next((c for c in map(self.form.get, self.selection) if c is not None), None)
 
     def select(self, names: Union[str, Iterable[str], None], *, add: bool = False) -> None:
         """Selects the controls ``names`` (one name, several, or ``None`` for none); unknown names are

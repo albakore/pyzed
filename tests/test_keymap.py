@@ -60,6 +60,18 @@ def test_the_users_file_overrides_and_removes_defaults():
     assert not km.is_changed("workspace::undo")
 
 
+def test_the_bindings_of_an_action_follow_the_changes():
+    km = keymap.get()
+    before = km.keys_for("workspace::save")
+    assert [b.keys for b in km.bindings_for("workspace::save")] == [
+        b.keys for b in km.active if b.action == "workspace::save"]
+    km.add("workspace::save", "ctrl-alt-9", "Workspace")
+    assert "ctrl-alt-9" in [b.keys for b in km.bindings_for("workspace::save")]
+    km.reset_all()
+    assert km.keys_for("workspace::save") == before
+    assert km.bindings_for("workspace::no_such_action") == []
+
+
 def test_changes_are_saved_in_zeds_format_and_reset():
     km = keymap.get()
     [save] = km.bindings_for("workspace::save")

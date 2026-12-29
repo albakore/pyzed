@@ -366,7 +366,7 @@ def drop_index(form: Form, rects: Dict[str, Rect], container: Control, x: float,
 def visible(form: Form, control: Control, revealed: Iterable[str] = ()) -> bool:
     """``True`` when the control and every container holding it are visible (or in ``revealed``)."""
     shown = revealed if isinstance(revealed, (set, frozenset)) else set(revealed)
-    return all(c.visible or c.name in shown for c in (control, *form.ancestors(control.name)))
+    return all(c.visible or c.name in shown for c in (control, *form.holders(control)))
 
 
 def reveal(form: Form, selection: Iterable[str]) -> Tuple[Optional[str], Set[str]]:
@@ -378,11 +378,14 @@ def reveal(form: Form, selection: Iterable[str]) -> Tuple[Optional[str], Set[str
     """
     revealed: Set[str] = set()
     front: Optional[str] = None
+    if all(c.visible for c in form.controls):
+        return front, revealed
+    named = {c.name: c for c in reversed(form.controls)}
     for i, name in enumerate(selection):
-        control = form.get(name)
+        control = named.get(name)
         if control is None:
             continue
-        hidden = [c.name for c in (control, *form.ancestors(name)) if not c.visible]
+        hidden = [c.name for c in (control, *form.holders(control)) if not c.visible]
         revealed.update(hidden)
         if i == 0 and hidden:
             front = hidden[-1]

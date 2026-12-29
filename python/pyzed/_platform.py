@@ -32,6 +32,7 @@ Environment variables (all optional):
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 import shlex
@@ -59,13 +60,17 @@ def is_wsl(release: Optional[str] = None) -> bool:
         return False
     if os.environ.get("WSL_DISTRO_NAME") or os.environ.get("WSL_INTEROP"):
         return True
-    if release is None:
-        try:
-            with open("/proc/sys/kernel/osrelease", encoding="utf-8") as f:
-                release = f.read()
-        except OSError:
-            return False
-    return "microsoft" in release.lower()
+    return "microsoft" in (_kernel_release() if release is None else release).lower()
+
+
+@functools.lru_cache(maxsize=1)
+def _kernel_release() -> str:
+    """The Linux kernel's version (``""`` when it can't be read). Read once: views ask ``is_wsl`` often."""
+    try:
+        with open("/proc/sys/kernel/osrelease", encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
 
 
 #: Where Windows' programs are when they are not on the ``PATH`` (``appendWindowsPath=false`` in wsl.conf).

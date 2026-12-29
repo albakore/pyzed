@@ -130,10 +130,10 @@ def grips(d: "Designer", rects: Optional[Dict[str, Tuple[float, float, float, fl
     if d.tool or (d.drag is not None and d.drag.mode != "band") or d.carry is not None:
         return []
     rects = rects if rects is not None else d.rects
-    wanted = set()
+    wanted: set = set()
     for c in doc.selected:
         wanted.add(c.name)
-        wanted.update(a.name for a in form.ancestors(c.name))
+        wanted.update(a.name for a in form.holders(c))
     if d.over_form:
         px, py = d.pointer
         for name, (x, y, w, h) in rects.items():
@@ -207,16 +207,16 @@ def form_surface(d: "Designer", t: Theme) -> Any:
     shown = []
     drawn: List[Any] = []
     raised: List[Any] = []
-    hidden: set = set()
+    hidden = d.canvas_hidden()
     for c, _depth in form.walk():
         if not _components.spec(c.type).visual:
             continue  # in the tray under the form
-        if d.hidden_on_canvas(c):
-            hidden.add(c.name)
-            if not d.show_all_hidden:
-                continue
+        if c.name in hidden and not d.show_all_hidden:
+            continue
         x, y, cw, ch = rects[c.name]
-        placed = Control(**{**c.__dict__, "width": cw, "height": ch})
+        placed = c
+        if cw != c.width or ch != c.height or c.name in bound or c.name in animated:
+            placed = Control(**{**c.__dict__, "width": cw, "height": ch})
         if c.name in bound:
             placed.props = {**placed.props, **bound[c.name]}
         if c.name in animated:
@@ -261,9 +261,11 @@ def form_surface(d: "Designer", t: Theme) -> Any:
         ), x=x, y=y))
 
     # 4. selection, handles, rubber band
-    selected = [c for c in doc.selected if _components.spec(c.type).visual and d.on_canvas(c)]
+    selected = [c for c in doc.selected if _components.spec(c.type).visual
+                and (d.show_all_hidden or c.name not in hidden)]
+    main = doc.primary
     for c in selected:
-        primary = c is doc.primary
+        primary = c is main
         x, y, cw, ch = rects.get(c.name, c.rect)
         layers.append(_core.pin(_core.container(
             width=cw + 2, height=ch + 2,
@@ -278,11 +280,11 @@ def form_surface(d: "Designer", t: Theme) -> Any:
     if len(selected) == 1 and selected[0] is doc.primary and not doc.primary.locked \
             and not d.tab_order_mode:  # type: ignore[union-attr]
         layers.extend(_handles(d, rects.get(doc.primary.name, doc.primary.rect), t))  # type: ignore[union-attr]
+    shown_grips = d.shown_grips[id(doc)] = grips(d, rects)
     if len(selected) == 1 and not d.tab_order_mode:
-        gripped = any(name == selected[0].name for name, _x, _y in grips(d, rects))
+        gripped = any(name == selected[0].name for name, _x, _y in shown_grips)
         layers.append(size_tag(selected[0], rects.get(selected[0].name, selected[0].rect), t, right=gripped))
     # 5. grip tabs on containers, above everything they hold
-    shown_grips = d.shown_grips[id(doc)] = grips(d, rects)
     for name, gx, gy in shown_grips:
         layers.append(_core.pin(_grip(d, name, t), x=gx, y=gy))
     band = d.band_rect

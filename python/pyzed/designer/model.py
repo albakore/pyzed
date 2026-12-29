@@ -217,8 +217,12 @@ class Form:
 
     def ancestors(self, name: str) -> List[Control]:
         """The containers holding ``name``, nearest first."""
-        out: List[Control] = []
         control = self.get(name)
+        return self.holders(control) if control is not None else []
+
+    def holders(self, control: Control) -> List[Control]:
+        """The containers holding ``control``, nearest first (``ancestors`` without looking it up by name)."""
+        out: List[Control] = []
         while control is not None and control.parent:
             control = self.get(control.parent)
             if control is None or control in out:
@@ -228,9 +232,19 @@ class Form:
 
     def walk(self, parent: Optional[str] = None, depth: int = 0) -> Iterable[Tuple[Control, int]]:
         """``(control, depth)`` in drawing order: each control, then what it contains."""
-        for child in self.children(parent):
-            yield child, depth
-            yield from self.walk(child.name, depth + 1)
+        inside: Dict[Optional[str], List[Control]] = {}
+        for control in self.controls:
+            inside.setdefault(control.parent, []).append(control)
+        pending = [(iter(inside.get(parent, ())), depth)]
+        while pending:
+            siblings, level = pending[-1]
+            child = next(siblings, None)
+            if child is None:
+                pending.pop()
+                continue
+            yield child, level
+            if child.name in inside:
+                pending.append((iter(inside[child.name]), level + 1))
 
     def is_inside(self, name: str, container: str) -> bool:
         """Whether control ``name`` is inside ``container``, at any depth."""
