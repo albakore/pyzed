@@ -43,7 +43,7 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Set
 
 from . import _platform
 
@@ -410,13 +410,46 @@ def bundle(app: Path, abis: Sequence[str], out: Path, *, site_packages: Optional
             z.write(app, "app/main.py")
 
 
-def project_app(project, folder: Path) -> Path:
-    """Writes the app folder of a ``pyzed.project.Project``: the project and a ``main.py`` that starts it."""
+def _is_private(path: Path) -> bool:
+    """Whether ``path`` looks like a password or a private key. A ``.pem`` with only certificates is not: an app
+    may carry the one of its server."""
+    from .agents.tools import is_secret
+
+    if not is_secret(path) or not path.is_file():
+        return False
+    try:
+        return path.suffix.lower() != ".pem" or b"PRIVATE KEY" in path.read_bytes()
+    except OSError:
+        return True
+
+
+def project_app(project, folder: Path, *, include: Sequence[str] = (),
+                report: Callable[[str], None] = print) -> Path:
+    """Writes the app folder of a ``pyzed.project.Project``: the project and a ``main.py`` that starts it.
+
+    Files that look like passwords or private keys (``.env``, ``*.key``...) stay out, because anyone can unpack
+    an app and read them; ``include`` names the ones to pack anyway."""
     if folder.exists():
         shutil.rmtree(folder)
     copy = folder / "project"
-    shutil.copytree(project.root, copy, ignore=shutil.ignore_patterns(
-        ".venv", ".git", "dist", "build", "__pycache__", "*.pyc", ".pyzed", "*.jks", "*.keystore"))
+    skip = shutil.ignore_patterns(".venv", ".git", "dist", "build", "__pycache__", "*.pyc", ".pyzed", "*.jks",
+                                  "*.keystore")
+    wanted = {(project.root / item).resolve() for item in include}
+    private: List[str] = []
+
+    def ignore(place: str, names: List[str]) -> Set[str]:
+        out = set(skip(place, names))
+        for name in set(names) - out:
+            path = Path(place, name)
+            if _is_private(path) and wanted.isdisjoint((path.resolve(), *path.resolve().parents)):
+                out.add(name)
+                private.append(path.relative_to(project.root).as_posix())
+        return out
+
+    shutil.copytree(project.root, copy, ignore=ignore)
+    if private:
+        report(f"Left out (they may hold passwords or private keys): {', '.join(sorted(private))}. Name them in "
+               "include of [tool.pyzed.build] if the app needs them")
     paths = [p.relative_to(project.root).as_posix() or "." for p in project.paths()]
     if project.script is not None:
         script = project.script.relative_to(project.root).as_posix()

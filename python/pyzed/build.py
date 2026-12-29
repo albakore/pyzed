@@ -968,7 +968,8 @@ def build_android(project: Project, opts: Optional[BuildOptions] = None, abis: O
     try:
         signing = (android.Signing.release(project.root / settings.keystore, settings.key_alias)
                    if settings.keystore else None)
-        app = android.project_app(project, project.root / "build" / "pyzed" / "android" / "app")
+        app = android.project_app(project, project.root / "build" / "pyzed" / "android" / "app",
+                                  include=opts.include, report=report)
         android.package(app, out, name=app_name(project, opts),
                         package=android.package_name(settings.package or app_identifier(project, opts)),
                         version=app_version(project, opts), code=settings.version_code, icon=icon,

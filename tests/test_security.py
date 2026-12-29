@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 import pytest
+from test_project import shop  # noqa: F401 - the fixture
 
 from pyzed import agents
 from pyzed.agents import providers
@@ -320,3 +321,131 @@ def test_the_update_script_is_not_in_a_shared_folder(tmp_path, monkeypatch):
     assert (tmp_path / "victim").read_text() == "mine"
     assert len({s.parent for s in scripts}) == 2 and all(s.parent.stat().st_mode & 0o077 == 0 for s in scripts)
     assert all(s.with_suffix(".log").is_file() for s in scripts)  # the designer reads it on the next start
+
+
+# -- the local network ------------------------------------------------------------------------------------
+
+
+def test_a_discovered_device_only_describes_itself(web, tmp_path):
+    """Any program of the network can answer a scan: its "description" could be a file of this computer, the
+    router, or a redirect to either."""
+    from pyzed.iot import DeviceDiscovery
+
+    (first, second), seen = web
+    finder = DeviceDiscovery()
+    description = tmp_path / "desc.xml"
+    description.write_text("<friendlyName>token</friendlyName>")
+    assert finder._description(description.as_uri(), "127.0.0.1") == {}
+    assert finder._description(f"{first}/desc.xml", "192.168.1.66") == {} and not seen
+    finder._description(f"{first}/to/{second}/desc.xml", "127.0.0.1")
+    assert [port for port, _ in seen] == [int(first.rsplit(":", 1)[1])]  # the redirect was not followed
+
+
+class _Fake:
+    """A server that answers the first bytes it gets with ``answer(them)`` and keeps the connection open."""
+
+    def __init__(self, answer):
+        import socket
+
+        self.listener = socket.socket()
+        self.listener.bind(("127.0.0.1", 0))
+        self.listener.listen(1)
+        self.port = self.listener.getsockname()[1]
+        self.sock = None
+
+        def serve():
+            sock, _ = self.listener.accept()
+            self.sock = sock
+            sock.sendall(answer(sock.recv(4096)))
+
+        self.thread = threading.Thread(target=serve, daemon=True)
+        self.thread.start()
+
+    def close(self):
+        self.thread.join(5)
+        self.listener.close()
+        if self.sock is not None:
+            self.sock.close()
+
+
+def _failure(client):
+    client.connect()
+    deadline = time.time() + 10
+    while client.running and time.time() < deadline:
+        time.sleep(0.01)
+    client.disconnect()
+    return client.error
+
+
+@pytest.mark.parametrize("frames, error", [
+    (b"\x82\x7f" + (1 << 40).to_bytes(8, "big"), "more than 1000 bytes"),  # it says 1 TB
+    (b"\x02\x7e\x03\x20" + bytes(800) + b"\x80\x7e\x03\x20" + bytes(800), "more than 1000 bytes"),  # in pieces
+    (b"\x81\x82abcd12", "only clients mask"),
+])
+def test_a_websocket_server_cannot_fill_the_memory(frames, error):
+    import re
+
+    from pyzed.iot import WebSocket
+    from pyzed.iot.websocket import accept_key
+
+    def answer(request):
+        key = re.search(rb"Sec-WebSocket-Key: (\S+)", request).group(1).decode()
+        return f"HTTP/1.1 101 OK\r\nSec-WebSocket-Accept: {accept_key(key)}\r\n\r\n".encode() + frames
+
+    server = _Fake(answer)
+    try:
+        assert error in _failure(WebSocket(f"ws://127.0.0.1:{server.port}/", max_size=1000))
+    finally:
+        server.close()
+    assert WebSocket().max_size == 64 * 1024 * 1024
+
+
+def test_a_websocket_header_cannot_add_others():
+    from pyzed.iot import WebSocket
+
+    server = _Fake(lambda _: b"")
+    try:
+        client = WebSocket(f"ws://127.0.0.1:{server.port}/", headers={"X-Name": "a\r\nAuthorization: evil"})
+        assert "line break" in _failure(client)
+    finally:
+        server.close()
+
+
+def test_an_mqtt_broker_cannot_fill_the_memory():
+    from pyzed.iot import MqttClient
+
+    server = _Fake(lambda _: b"\x20\x02\x00\x00" + b"\x30\xff\xff\xff\x7f" + bytes(100))  # a message of 256 MB
+    try:
+        client = MqttClient("127.0.0.1", server.port, reconnect=0)
+        assert "more than 67108864 bytes" in _failure(client)
+    finally:
+        server.close()
+
+
+def test_a_dns_name_cannot_grow_without_end():
+    from pyzed.iot import discovery
+
+    data = bytes(12) + b"\x3fa" + b"a" * 62 + b"\xc0\x0c"  # a label and a pointer to itself
+    with pytest.raises(ValueError, match="too long|a loop"):
+        discovery._read_name(data, 12)
+
+
+# -- what an app carries ----------------------------------------------------------------------------------
+
+
+def test_an_android_app_does_not_carry_the_secrets_of_the_project(shop, tmp_path):  # noqa: F811
+    """The whole project goes in the package, which anyone can unpack: its ``.env`` went too."""
+    from pyzed import android
+
+    root = shop.root
+    for name in (".env", "deploy.key", "ui/id_rsa", "certs/client.pem"):
+        (root / name).parent.mkdir(exist_ok=True)
+        (root / name).write_text("-----BEGIN PRIVATE KEY-----")
+    (root / "certs" / "broker.pem").write_text("-----BEGIN CERTIFICATE-----")
+    said: list = []
+    app = android.project_app(shop, tmp_path / "app", report=said.append) / "project"
+    assert not any((app / name).exists() for name in (".env", "deploy.key", "ui/id_rsa", "certs/client.pem"))
+    assert (app / "certs" / "broker.pem").is_file() and (app / "ui" / "main.pzform").is_file()
+    assert len(said) == 1 and ".env, certs/client.pem, deploy.key, ui/id_rsa" in said[0]
+    app = android.project_app(shop, tmp_path / "app", include=[".env", "certs"], report=said.append) / "project"
+    assert (app / ".env").is_file() and (app / "certs" / "client.pem").is_file() and not (app / "deploy.key").exists()
