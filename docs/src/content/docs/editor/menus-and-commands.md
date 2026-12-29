@@ -46,6 +46,7 @@ A row with **›** opens another menu beside it when the pointer reaches it.
 | --- | --- | --- |
 | Run | <kbd>F5</kbd> | [Runs](/pyzed/editor/console-and-running/) the form or previews the component. |
 | Stop | <kbd>Shift</kbd>+<kbd>F5</kbd> | Closes the running form. |
+| Try on the canvas | <kbd>F6</kbd> | Makes the form or the component [work in its place](/pyzed/editor/try-on-the-canvas/); again, goes back to the design. |
 | Run project script | | Starts the project's `[tool.pyzed] script` with `uv run` (see [Welcome and examples](/pyzed/editor/examples/#running-it)). |
 | Build app for this computer | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> | Builds the app for this system with the last export options. |
 | Choose startup file… | | Picks the form or script the app starts from (see [The startup file](/pyzed/editor/projects/#the-startup-file)). |

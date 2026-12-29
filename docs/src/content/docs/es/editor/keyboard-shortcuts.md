@@ -41,6 +41,7 @@ Funcionan en cualquier sitio, incluso mientras escribes en el editor de código.
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd> | [Asistente en línea](/pyzed/es/editor/ai-agents/#asistente-en-línea) en el editor de código |
 | <kbd>F5</kbd> | Ejecutar |
 | <kbd>Shift</kbd>+<kbd>F5</kbd> | Detener |
+| <kbd>F6</kbd> | [Probar en el lienzo](/pyzed/es/editor/try-on-the-canvas/), y volver al diseño (también con <kbd>Esc</kbd>) |
 | <kbd>F7</kbd> | Editar el código |
 | <kbd>F1</kbd> | Atajos de teclado |
 | <kbd>Shift</kbd>+<kbd>F1</kbd> | [Referencia](/pyzed/es/editor/reference/) del control seleccionado o del nombre bajo el cursor |

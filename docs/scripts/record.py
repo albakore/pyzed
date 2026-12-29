@@ -26,6 +26,7 @@ and under ~400 KB per file: the encoder raises its quality factor until the clip
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
 import os
@@ -55,12 +56,13 @@ ANIM_TARGET = 200_000
 ANIM_WIDTH = 640
 
 os.environ.setdefault("PYZED_CONFIG_DIR", tempfile.mkdtemp(prefix="pyzed-record-"))
+os.environ.setdefault("PYZED_TRUST_ALL", "1")  # the examples are ours: running them does not ask
 for sub in ("", "games", "showcase", "tutorial"):
     sys.path.insert(0, str(EXAMPLES / sub) if sub else str(EXAMPLES))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # The pointer drawn on clips, its ease-in-out glide and the animated WebP encoder are shared with anim_webp.py.
-from anim_webp import (Step, draw_pointer, fit_webp, glide, images, key, move, press, record_frames, save_poster,
+from anim_webp import (Step, call, draw_pointer, fit_webp, glide, images, key, move, press, record_frames, save_poster,
                        type_text, wait)
 
 
@@ -1075,6 +1077,41 @@ def designer_write_text_clip(c: Clip):
     return Script(app, size, steps, crop=(left - 120.0, top - 66.0, 680.0, 524.0))
 
 
+def _trying_point(app, x: float, y: float) -> tuple[float, float]:
+    """Where the point (x, y) of the form or component being tried is in the window: it is in the middle of the
+    canvas, over the strip of events, at the zoom it fits in."""
+    from pyzed.designer import component_view, components, surface, try_mode
+
+    sizes = {dock: app.layout.sizes[dock] if app.layout.panels_in(dock, app) else 0.0 for dock in ("left", "right")}
+    sizes["left"] += 56.0  # the side bar
+    if component_view.is_component(app):
+        width, height, tray = app.doc.form.width, app.doc.form.height, 0.0
+    else:
+        host = try_mode.trial(app).host
+        width, height = host.window_size
+        tray = 70.0 if any(not components.spec(c.type).visual for c in app.doc.form.controls) else 0.0
+    ox, oy = surface.form_origin(app)
+    wide, tall = width + 2 * surface.FRAME, oy + height + surface.FRAME + 16 + tray
+    zoom = app.canvas.zoom
+    top, bottom = 100.0, 100.0 + (DESIGNER_SIZE[1] - 28.0 - 100.0) * try_mode.ratio(app)
+    return (sizes["left"] + (DESIGNER_SIZE[0] - sizes["left"] - sizes["right"] - wide * zoom) / 2 + (ox + x) * zoom,
+            (top + bottom - tall * zoom) / 2 + (oy + y) * zoom)
+
+
+#: The part of the designer's window with the toolbar, the canvas and the strip of events under it.
+CANVAS_AND_EVENTS = (296.0, 64.0, 704.0, 758.0)
+#: Where the "Try" half of the toolbar's switch is.
+TRY_SWITCH = (411.0, 82.0)
+
+
+def _events_clock() -> None:
+    """The events of what is being tried happen at the same time in every recording, one second after another."""
+    from pyzed.designer import event_log
+
+    ticks = itertools.count(1_767_001_800)
+    event_log.now = lambda: float(next(ticks))
+
+
 def _form_origin(app, size=None) -> tuple[float, float]:
     """Where the form's top-left corner is in a window of ``size``: the canvas centers the form with its size
     grip and its tray between the docks, under the toolbar and over the status bar."""
@@ -1091,6 +1128,63 @@ def _form_origin(app, size=None) -> tuple[float, float]:
     top, bottom = 100.0, height - 28.0
     return (sizes["left"] + (width - sizes["left"] - sizes["right"] - form.width - 18) / 2 + ox,
             top + (bottom - top - tall) / 2 + oy)
+
+
+@clip("designer-try", "Trying a form on the canvas",
+      "Pyzed Design: the Try switch makes the login form work in its place; an email without @ shows the error its code "
+      "writes, a good one signs in, each event is listed under the canvas and Esc goes back to the design.",
+      fps=20, poster=0.62, tags=["designer"], anim=True, width=880)
+def designer_try_clip(c: Clip):
+    from pyzed.designer import try_mode
+
+    _events_clock()
+    work = Path(tempfile.mkdtemp(prefix="pyzed-record-"))
+    for name in ("login.pzform", "login.py"):
+        shutil.copy(EXAMPLES / "designer" / name, work / name)
+    app = _designer(work / "login.pzform")
+    app.doc.select(None)
+    app._selection_changed()
+    size = app.window_size = DESIGNER_SIZE
+
+    def at(name: str, dx: float | None = None):
+        def point(_ctx):
+            control = app.doc.form[name]
+            return _trying_point(app, control.x + (control.width / 2 if dx is None else dx),
+                                 control.y + control.height / 2)
+        return point
+
+    def ticks(_app):  # a recording has no timers
+        ticker = try_mode.trial(app).host.runtime.services["ticker"]
+        for _ in range(2):
+            ticker.tick()
+
+    steps = [
+        wait(500), move(TRY_SWITCH, 500), press(after=900),
+        type_text("ada", cps=9, after=300), press(at("sign_in"), after=1200),
+        press(at("email", 250.0), after=200), type_text("@pyzed.dev", cps=14, after=300),
+        press(at("sign_in"), after=100), *[call(ticks) for _ in range(16)], wait(1800),
+        key("Escape", after=1300),
+    ]
+    return Script(app, size, steps, crop=CANVAS_AND_EVENTS)
+
+
+@clip("designer-try-component", "Trying a component on the canvas",
+      "Pyzed Design: the Try switch runs a profile card; pressing its stars changes its score and raises its rated "
+      "event, both listed under the canvas.",
+      fps=20, poster=0.8, tags=["designer"], anim=True, width=880)
+def designer_try_component_clip(c: Clip):
+    _events_clock()
+    app = _designer(EXAMPLES / "designer" / "components" / "profile_card.pzcomp")
+    app.doc.select(None)
+    app._selection_changed()
+    size = app.window_size = DESIGNER_SIZE
+
+    def star(n: int):
+        return lambda _ctx: _trying_point(app, 26.0 + 22.0 * (n - 1), 92.0)
+
+    steps = [wait(500), move(TRY_SWITCH, 500), press(after=700), press(star(2), after=900), press(star(5), after=900),
+             press(star(4), after=1500)]
+    return Script(app, size, steps, crop=CANVAS_AND_EVENTS)
 
 
 @clip("shader-graph", "Building a shader graph",

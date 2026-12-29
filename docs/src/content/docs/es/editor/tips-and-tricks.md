@@ -40,7 +40,7 @@ sidebar:
 - **Columnas iguales**: en una fila flex, da a cada hijo **Crecer** 1; en una grilla, usa **Alto de fila** 0 para
   que las filas se repartan el alto.
 - **Hazla redimensionable**: ancla el contenedor principal por los cuatro lados y deja que los contenedores flex de
-  dentro se repartan el espacio con **Crecer**. Ejecuta con <kbd>F5</kbd> y cambia el tamaño de la ventana para
+  dentro se repartan el espacio con **Crecer**. Pulsa <kbd>F6</kbd> y arrastra la esquina del formulario para
   comprobarlo.
 
 ## Capas
@@ -75,6 +75,9 @@ sidebar:
 
 ## Ejecutar
 
+- **F6 para comprobar una cosa**: [Probar](/pyzed/es/editor/try-on-the-canvas/) hace que el formulario funcione en su
+  sitio. Déjalo en marcha mientras escribes el código de un evento: cada cambio llega al momento, con lo que habías
+  escrito en él.
 - **F5 ejecuta lo que ves**: dentro del entorno del proyecto, Ejecutar usa el documento actual, con los cambios sin
   guardar. Deja la ventana abierta y pulsa <kbd>Ctrl</kbd>+<kbd>S</kbd> para actualizarla en su sitio, conservando lo
   que escribiste en ella.
@@ -82,8 +85,8 @@ sidebar:
   (`email.change ('ada@') → email_change()`), y los errores, la traza completa empezando por tu manejador. Fíltrala
   por el nombre de un control para seguir solo ese.
 - **Apaga el registro de eventos** (Ajustes → Ejecución) cuando un temporizador o un deslizador inundan la consola.
-- **Prueba los componentes por separado**: abre un `.pzcomp` y pulsa <kbd>F5</kbd>; la vista previa lista cada
-  evento personalizado que lanza el componente, con su valor.
+- **Prueba los componentes por separado**: abre un `.pzcomp` y pulsa <kbd>F6</kbd> (en el lienzo) o <kbd>F5</kbd> (en
+  una ventana); los dos listan cada evento personalizado que lanza el componente, con su valor.
 
 ## La disposición del editor
 

@@ -447,6 +447,42 @@
       "poster_bytes": 16460
     },
     {
+      "name": "designer-try",
+      "title": "Trying a form on the canvas",
+      "description": "Pyzed Design: the Try switch makes the login form work in its place; an email without @ shows the error its code writes, a good one signs in, each event is listed under the canvas and Esc goes back to the design.",
+      "tags": [
+        "designer"
+      ],
+      "width": 880,
+      "height": 948,
+      "fps": 20,
+      "duration": 10.35,
+      "recorded": "off-screen",
+      "quality": 82,
+      "webp": "media/designer-try.webp",
+      "webp_bytes": 160716,
+      "poster": "media/designer-try.poster.webp",
+      "poster_bytes": 29622
+    },
+    {
+      "name": "designer-try-component",
+      "title": "Trying a component on the canvas",
+      "description": "Pyzed Design: the Try switch runs a profile card; pressing its stars changes its score and raises its rated event, both listed under the canvas.",
+      "tags": [
+        "designer"
+      ],
+      "width": 880,
+      "height": 948,
+      "fps": 20,
+      "duration": 6.65,
+      "recorded": "off-screen",
+      "quality": 82,
+      "webp": "media/designer-try-component.webp",
+      "webp_bytes": 65198,
+      "poster": "media/designer-try-component.poster.webp",
+      "poster_bytes": 26064
+    },
+    {
       "name": "shader-graph",
       "title": "Building a shader graph",
       "description": "Pyzed Design's Shader view: Voronoi and Palette nodes dragged in and wired to the Output, with live previews.",

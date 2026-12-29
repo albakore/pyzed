@@ -139,7 +139,8 @@ Más en [Crear un proyecto](https://albakore.github.io/pyzed/es/getting-started/
 ## Pyzed Design
 
 Un diseñador visual hecho con Pyzed, con la interfaz de Zed: arrastra componentes a una grilla con anclajes, edita
-sus propiedades y estilos, haz doble clic para escribir el código de cada evento y pulsa **F5** para ejecutarlo.
+sus propiedades y estilos, escribe sus textos en su sitio, pulsa Enter para escribir el código de cada evento,
+pruébalo en el mismo lienzo con **F6** y ejecútalo con **F5**.
 
 <table>
 <tr>

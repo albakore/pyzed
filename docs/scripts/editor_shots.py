@@ -7,6 +7,7 @@ They are written to docs/screenshots/editor-*.png. The designer runs with a thro
 folder, so your own preferences (theme, docks, recent files) never leak into the images.
 """
 
+import itertools
 import os
 import shutil
 import sys
@@ -234,6 +235,34 @@ def text_bar():
     app.text_editor.make_translatable()
     app.toggle_quick_menu("text:translate")
     save(app, "text-bar", size=(1000, 640))
+
+
+@shot
+def try_error():
+    """The login form being tried, with a mistake in the code of its button."""
+    from pyzed.designer import event_log
+
+    seconds = itertools.count(1_767_001_800)
+    event_log.now = lambda: float(next(seconds))
+    work = Path(tempfile.mkdtemp(prefix="pyzed-shots-try-"))
+    shutil.copy(EXAMPLES / "login.pzform", work / "login.pzform")
+    code = (EXAMPLES / "login.py").read_text(encoding="utf-8")
+    (work / "login.py").write_text(code.replace("form.progress.show()", "form.progres.show()"), encoding="utf-8")
+    trust.trust(work)
+    app = designer.Designer(work / "login.pzform", language_servers=False)
+    app.dialog = None
+    app.layout.toggle("right")
+    app.doc.select(None)
+    app.toggle_try()
+    runtime = app.trials[0].host.runtime
+    for name, event, value in (("email", "change", "ada@pyzed.dev"), ("password", "change", "secret"),
+                               ("sign_in", "click", None)):
+        control = runtime.form[name]
+        if event == "change":
+            control.props["text"] = value
+        runtime.dispatch(control, event, value)
+    save(app, "try-error", size=(1000, 760))
+    app.stop_trials()
 
 
 @shot

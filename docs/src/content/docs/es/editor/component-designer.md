@@ -214,7 +214,7 @@ en la lista, o elige **Expression…** y escribe cualquier expresión de Python 
 Los enlaces se evalúan en cada render, así que los controles siguen siempre a las propiedades. En el lienzo, un
 pequeño eslabón marca los controles que tienen enlaces, y se dibujan con los valores que estás probando (mira abajo).
 
-## Probar valores, Diseño y En vivo
+## Probar valores, Diseño y Probar
 
 Un componente se hace para reutilizarlo con valores distintos, así que su vista te deja probarlos sin escribir lógica:
 
@@ -223,13 +223,15 @@ Un componente se hace para reutilizarlo con valores distintos, así que su vista
   Los valores probados no se guardan ni cambian el código: los **valores por defecto** siguen en la sección
   **Properties**, que escribe la clase. El botón ↺ devuelve una propiedad a su valor por defecto, y **Volver a los
   valores por defecto** todas.
-- **Diseño | En vivo**, al principio de la barra de herramientas, cambia lo que muestra el lienzo. **Diseño** es
-  donde colocas y ordenas controles (los enlaces dibujados con los valores probados, sin ejecutar código). **En
-  vivo** ejecuta la clase: el componente se dibuja como dice su código, con `setup()` y los manejadores, recibiendo
-  los valores probados como props, así que puedes hacer clic y ver cómo su propio código cambia su comportamiento.
-  Debajo se listan los eventos personalizados que lanza, y ↺ **Reiniciar** lo vuelve a ejecutar desde `setup()`.
-  En vivo ejecuta tu código, así que un proyecto en modo restringido pide confiar en él primero; hasta entonces en
-  Diseño solo se dibujan los enlaces a una propiedad, no las expresiones.
+- **Diseño | Probar** (<kbd>F6</kbd>), al principio de la barra de herramientas, cambia lo que muestra el lienzo.
+  **Diseño** es donde colocas y ordenas controles (los enlaces dibujados con los valores probados, sin ejecutar
+  código). **Probar** ejecuta la clase: el componente se dibuja como dice su código, con `setup()` y los manejadores,
+  recibiendo los valores probados como props, así que puedes hacer clic y ver cómo su propio código cambia su
+  comportamiento. La franja de debajo lista cada evento con lo que hizo el código, y los eventos personalizados que
+  lanza el componente; ↺ lo vuelve a ejecutar desde `setup()`, y <kbd>Esc</kbd> vuelve al diseño. Mira
+  [Probar en el lienzo](/pyzed/es/editor/try-on-the-canvas/). Probar ejecuta tu código, así que un proyecto en modo
+  restringido pide confiar en él primero; hasta entonces en Diseño solo se dibujan los enlaces a una propiedad, no las
+  expresiones.
 
 ## Miembros
 

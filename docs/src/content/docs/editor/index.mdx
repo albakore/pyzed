@@ -91,7 +91,8 @@ flowchart LR
    and set the data, the style and the anchors in [Properties](/pyzed/editor/properties/).
 4. **Write the logic**: press <kbd>Enter</kbd> on a control to open the handler of its main event in the
    [code editor](/pyzed/editor/code-editor/).
-5. **Run** with <kbd>F5</kbd>. The [console](/pyzed/editor/console-and-running/) shows prints, events and errors;
+5. **Try it** with <kbd>F6</kbd>, [in its place on the canvas](/pyzed/editor/try-on-the-canvas/), and **run** it in its
+   window with <kbd>F5</kbd>. The [console](/pyzed/editor/console-and-running/) shows prints, events and errors;
    saving updates the running window.
 6. **Reuse and ship**: turn repeated pieces into [components](/pyzed/editor/component-designer/), and package the app
    with `pyzed build` (see [Distribute](/pyzed/packaging/)).
@@ -138,6 +139,7 @@ flowchart LR
 <NavCards
 	min="13rem"
 	items={[
+		{ title: 'Try on the canvas', text: 'The form working in its place, and what each event did.', href: '/pyzed/editor/try-on-the-canvas/', icon: 'approve-check-circle' },
 		{ title: 'Running and the console', text: 'F5, output, errors and hot reload.', href: '/pyzed/editor/console-and-running/', icon: 'right-arrow' },
 		{ title: 'Files and scripting', text: 'Tabs, templates, the .pzform format, the Python API.', href: '/pyzed/editor/files-and-scripting/', icon: 'document' },
 		{ title: 'AI agents', text: 'An agent that builds forms and writes their code.', href: '/pyzed/editor/ai-agents/', icon: 'comment-alt' },

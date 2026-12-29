@@ -169,9 +169,9 @@ cambios al documento abierto nunca preguntan, porque se pueden deshacer.
 
 El código que escribió el agente solo se ejecuta con tu permiso. `screenshot_form` ejecuta el formulario para
 mirarlo, así que pregunta mientras tenga código del agente que aún no se ha ejecutado; deja de preguntar cuando lo
-permites, ejecutas el formulario o conservas los cambios. Un
-[componente en marcha en el lienzo](/pyzed/es/editor/component-designer/) (**En vivo**) vuelve a **Diseño** cuando
-el agente cambia su código. En un proyecto en [modo restringido](/pyzed/es/editor/projects/#modo-restringido) el
+permites, ejecutas el formulario o conservas los cambios. Un formulario o un componente que
+[estás probando en el lienzo](/pyzed/es/editor/try-on-the-canvas/) vuelve a **Diseño** cuando el agente cambia su
+código. En un proyecto en [modo restringido](/pyzed/es/editor/projects/#modo-restringido) el
 agente no ejecuta nada, y las reglas y habilidades del propio proyecto se dejan fuera.
 
 ## Imágenes

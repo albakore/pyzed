@@ -165,7 +165,7 @@ they can be undone.
 
 Code the agent wrote runs only with your OK. `screenshot_form` runs the form to look at it, so it asks while the
 form has code of the agent that has not run yet; once you allow it, run the form or keep the changes, it stops
-asking. A [component running on the canvas](/pyzed/editor/component-designer/) (**Live**) goes back to **Design**
+asking. A form or a component [being tried on the canvas](/pyzed/editor/try-on-the-canvas/) goes back to **Design**
 when the agent changes its code. In a project in [restricted mode](/pyzed/editor/projects/#restricted-mode) the
 agent runs nothing, and the project's own rules and skills are left out.
 
