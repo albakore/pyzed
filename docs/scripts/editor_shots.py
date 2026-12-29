@@ -8,6 +8,7 @@ folder, so your own preferences (theme, docks, recent files) never leak into the
 """
 
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -217,6 +218,22 @@ def quick_bar():
     app._selection_changed()
     app.toggle_quick_menu("prop:variant")
     save(app, "quick-bar", size=(1000, 640))
+
+
+@shot
+def text_bar():
+    work = Path(tempfile.mkdtemp(prefix="pyzed-shots-text-"))
+    shutil.copy(EXAMPLES / "login.pzform", work / "login.pzform")
+    (work / "locales").mkdir()
+    for language in ("en", "es", "fr"):
+        (work / "locales" / f"{language}.json").write_text("{}")
+    app = designer.Designer(work / "login.pzform", language_servers=False)
+    app.dialog = None
+    app.layout.toggle("right")
+    app.edit_text("title")
+    app.text_editor.make_translatable()
+    app.toggle_quick_menu("text:translate")
+    save(app, "text-bar", size=(1000, 640))
 
 
 @shot

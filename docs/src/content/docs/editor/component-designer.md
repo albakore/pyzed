@@ -182,7 +182,7 @@ class ProfileCard(SceneComponent, scene="profile_card.pzcomp"):
 
 ## Events of the controls
 
-Double-click a control, or use the Events tab, to write the code of its events, as in a form. In a component they
+Press <kbd>Enter</kbd> on a control, or use the Events tab, to write the code of its events, as in a form. In a component they
 are methods: `def star1_click(self, event)`. Controls are attributes of the component and their properties read
 and write like attributes:
 

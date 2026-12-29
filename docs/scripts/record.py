@@ -60,7 +60,8 @@ for sub in ("", "games", "showcase", "tutorial"):
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # The pointer drawn on clips, its ease-in-out glide and the animated WebP encoder are shared with anim_webp.py.
-from anim_webp import draw_pointer, fit_webp, glide, save_poster
+from anim_webp import (Step, draw_pointer, fit_webp, glide, images, key, move, press, record_frames, save_poster,
+                       type_text, wait)
 
 
 # -- clips -----------------------------------------------------------------------------------------
@@ -74,6 +75,18 @@ class Frame:
     pointer: tuple[float, float] | None = None
     pressed: bool = False
     hold: int = 1
+
+
+@dataclass
+class Script:
+    """A clip played with a real pointer and keyboard (the steps of ``anim_webp``) instead of drawn frame by
+    frame: what a clip function returns to film ``app`` doing ``steps``. ``crop`` is the part of the window
+    shown, ``(x, y, width, height)`` in logical pixels."""
+
+    app: Any
+    size: tuple[float, float]
+    steps: list
+    crop: tuple[float, float, float, float] | None = None
 
 
 @dataclass
@@ -368,8 +381,8 @@ def menus_clip(c: Clip):
             yield Frame(app, app.size)
 
     yield from hold(1.1)
-    for key in ("down", "up"):
-        app.on_key(key)
+    for combo in ("down", "up"):
+        app.on_key(combo)
         yield from hold(0.35)
     app.on_key("enter")
     yield from hold(2.0, steer=True)
@@ -1016,6 +1029,52 @@ def designer_timer_outline_clip(c: Clip):
     yield Frame(app, size, pointer, hold=c.fps)
 
 
+@clip("designer-write-text", "Writing the texts on the canvas",
+      "Pyzed Design: a double click on the title of the login form writes a new one, Tab goes on to the next text, and "
+      "the button's text is written, translated and written again in Spanish.",
+      fps=20, poster=0.33, tags=["designer"], anim=True, width=960)
+def designer_write_text_clip(c: Clip):
+    work = Path(tempfile.mkdtemp(prefix="pyzed-record-"))
+    shutil.copy(EXAMPLES / "designer" / "login.pzform", work / "login.pzform")
+    (work / "locales").mkdir()
+    for language in ("en", "es"):
+        (work / "locales" / f"{language}.json").write_text("{}")
+    app = _designer(work / "login.pzform")
+    app.doc.select(None)
+    app._selection_changed()
+    size = app.window_size = DESIGNER_SIZE
+    left, top = _form_origin(app)
+
+    def at(name: str, dx: float = 30.0):
+        control = app.doc.form[name]
+        return (left + control.x + dx, top + control.y + control.height / 2)
+
+    def double(target):
+        def run(ctx):  # both clicks between two frames: the time to draw one is longer than a double click
+            for side in ("down", "up", "down", "up"):
+                yield (side, "left")
+            ctx.pressed = True
+            yield from wait(150).run(ctx)
+            ctx.pressed = False
+            yield from wait(500).run(ctx)
+
+        return [move(target, 500), Step(run, "double click")]
+
+    button = app.doc.form["sign_in"]
+    translate = (left + button.x + button.width / 2 + 89.0, top + button.y - 24.0)  # in the bar over the button
+    steps = [
+        wait(500), *double(at("title")), type_text("Good to see you", cps=16, after=500),
+        key("Tab", after=500), type_text("Your desk is ready.", cps=16, after=500),
+        *double(at("sign_in", app.doc.form["sign_in"].width / 2)), type_text("Open my desk", cps=16, after=500),
+        # moved to the translation files, and written in Spanish
+        move(translate, 500), press(after=400), move((translate[0] + 80.0, translate[1] + 36.0), 300), press(after=700),
+        move(translate, 300), press(after=500), move((translate[0] + 50.0, translate[1] + 87.0), 400), press(after=600),
+        type_text("Abrir mi mesa", cps=16, after=500), key("Enter", after=400), move((left + 470.0, top + 250.0), 400),
+        wait(1200),
+    ]
+    return Script(app, size, steps, crop=(left - 120.0, top - 66.0, 680.0, 524.0))
+
+
 def _form_origin(app, size=None) -> tuple[float, float]:
     """Where the form's top-left corner is in a window of ``size``: the canvas centers the form with its size
     grip and its tray between the docks, under the toolbar and over the status bar."""
@@ -1218,7 +1277,16 @@ def render_offscreen(c: Clip, folder: Path) -> int:
 
     n = 0
     started = time.time()
-    for frame in c.make(c):
+    made = c.make(c)
+    if isinstance(made, Script):
+        x, y, w, h = made.crop or (0.0, 0.0, *made.size)
+        box = tuple(round(v * SCALE) for v in (x, y, x + w, y + h))
+        for im in images(record_frames(made.app, made.steps, size=made.size, scale=SCALE, fps=c.fps)):
+            n += 1
+            im.crop(box).save(folder / f"{n:05d}.png", compress_level=1)
+        print(f"  {n} frames in {time.time() - started:.0f}s")
+        return n
+    for frame in made:
         # Drawn straight to pixels with the renderer the process keeps (no PNG to read back).
         im = recording.screenshot(frame.app, size=frame.size, scale=SCALE, wait=0.0)
         if frame.pointer is not None:

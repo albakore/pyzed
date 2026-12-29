@@ -350,9 +350,9 @@
       "recorded": "off-screen",
       "quality": 82,
       "webp": "media/designer-themes.webp",
-      "webp_bytes": 168674,
+      "webp_bytes": 168438,
       "poster": "media/designer-themes.poster.webp",
-      "poster_bytes": 31466
+      "poster_bytes": 31334
     },
     {
       "name": "form-validation",
@@ -388,9 +388,9 @@
       "recorded": "off-screen",
       "quality": 75,
       "webp": "media/designer-place-controls.webp",
-      "webp_bytes": 199468,
+      "webp_bytes": 199596,
       "poster": "media/designer-place-controls.poster.webp",
-      "poster_bytes": 41356
+      "poster_bytes": 41352
     },
     {
       "name": "designer-tabs-anywhere",
@@ -406,9 +406,9 @@
       "recorded": "off-screen",
       "quality": 58,
       "webp": "media/designer-tabs-anywhere.webp",
-      "webp_bytes": 199892,
+      "webp_bytes": 199090,
       "poster": "media/designer-tabs-anywhere.poster.webp",
-      "poster_bytes": 24634
+      "poster_bytes": 24676
     },
     {
       "name": "designer-timer-outline",
@@ -424,9 +424,27 @@
       "recorded": "off-screen",
       "quality": 82,
       "webp": "media/designer-timer-outline.webp",
-      "webp_bytes": 145902,
+      "webp_bytes": 146010,
       "poster": "media/designer-timer-outline.poster.webp",
       "poster_bytes": 25216
+    },
+    {
+      "name": "designer-write-text",
+      "title": "Writing the texts on the canvas",
+      "description": "Pyzed Design: a double click on the title of the login form writes a new one, Tab goes on to the next text, and the button's text is written, translated and written again in Spanish.",
+      "tags": [
+        "designer"
+      ],
+      "width": 960,
+      "height": 740,
+      "fps": 20,
+      "duration": 14.55,
+      "recorded": "off-screen",
+      "quality": 82,
+      "webp": "media/designer-write-text.webp",
+      "webp_bytes": 122132,
+      "poster": "media/designer-write-text.poster.webp",
+      "poster_bytes": 16460
     },
     {
       "name": "shader-graph",

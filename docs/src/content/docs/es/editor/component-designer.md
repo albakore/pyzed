@@ -186,7 +186,7 @@ class ProfileCard(SceneComponent, scene="profile_card.pzcomp"):
 
 ## Eventos de los controles
 
-Haz doble clic en un control, o usa la pestaña Events, para escribir el código de sus eventos, como en un
+Pulsa <kbd>Enter</kbd> en un control, o usa la pestaña Events, para escribir el código de sus eventos, como en un
 formulario. En un componente son métodos: `def star1_click(self, event)`. Los controles son atributos del
 componente y sus propiedades se leen y escriben como atributos:
 

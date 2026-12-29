@@ -118,6 +118,10 @@ proyecto (`pyproject.toml` o `.git`), un archivo por idioma:
 El diseñador y el formulario en ejecución los cargan solos. Consulta [Traducciones](/pyzed/es/guides/i18n/) para
 plurales, idiomas de respaldo y cambiar el idioma en tiempo de ejecución.
 
+No hace falta escribir las claves ni los archivos a mano: [escribe el texto en el lienzo](/pyzed/es/editor/toolbox-and-canvas/#la-barra-del-texto)
+y pulsa **Traducir** en su barra. El texto pasa a los archivos de todos los idiomas con una clave propia, y el mismo
+menú te lleva por los idiomas para escribirlo en cada uno.
+
 ## Vista previa con otro tema o idioma
 
 **Ver → Vista previa → Vista previa con tema…** y **Ver → Vista previa → Vista previa con idioma…** eligen un tema y un idioma para el lienzo sin

@@ -202,7 +202,7 @@ para el buscador.
 | `render` | `render(control, ctx) -> Widget`, como arriba. |
 | `size` | `(ancho, alto)` por defecto al soltarlo en el formulario. |
 | `props` | Las propiedades del panel de propiedades, en orden (ver abajo). |
-| `events` | Los eventos propios del control. El primero es el **evento por defecto**, que se abre con doble clic en el control. |
+| `events` | Los eventos propios del control. El primero es el **evento por defecto**, el que abre <kbd>Enter</kbd> en el control. |
 | `description` | Una frase; es el tooltip del panel Insertar y el subtítulo del panel de propiedades. |
 | `visual` | `False` para controles que no dibujan nada en ejecución (como `timer`): no reciben eventos del ratón. |
 | `container` | `"free"`, `"flex"` o `"grid"` cuando se pueden soltar otros controles dentro (mira `designer/layout.py`). |
@@ -252,7 +252,7 @@ para el buscador.
 
 ## 3. Qué guarda y genera el editor
 
-Colocar un Rating, ponerle nombre y hacer doble clic en él deja esto en el `.pzform` (solo `type`, la
+Colocar un Rating, ponerle nombre y pulsar <kbd>Enter</kbd> en él deja esto en el `.pzform` (solo `type`, la
 geometría, `props` y `events` dependen de tu componente):
 
 ```json
