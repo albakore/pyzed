@@ -20,6 +20,8 @@ from pyzed.theme import PYZED_DARK
 SIZE = (1360, 850)
 #: Each control shows at least one text of these, whatever its properties are at first.
 WORDS = "Words"
+#: The components as they come: other tests load examples whose components take the name of some of them.
+BUILT_IN = dict(components._REGISTRY)
 
 
 def add(form, type_, name, x, y, w, h, parent=None, **props):
@@ -32,6 +34,7 @@ def add(form, type_, name, x, y, w, h, parent=None, **props):
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     monkeypatch.setattr(i18n, "_catalogs", copy.deepcopy(i18n._catalogs))
+    monkeypatch.setattr(components, "_REGISTRY", dict(BUILT_IN))
     form = Form(width=560, height=420, grid=10, title="Sign up")
     add(form, "heading", "head", 20, 20, 260, 36, text="Create your account")
     add(form, "label", "hint", 20, 60, 120, 22, text="It takes a minute")
