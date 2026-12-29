@@ -1317,12 +1317,10 @@ class AgentController:
 
     def open_markdown(self) -> None:
         """Opens the thread as Markdown in the code editor (Zed's "Open Thread as Markdown")."""
-        import tempfile
-
         self.menu = None
-        folder = Path(tempfile.gettempdir()) / "pyzed-threads"
+        folder = self.store.folder / "markdown"  # private, like the threads: not the shared temporary folder
         try:
-            folder.mkdir(parents=True, exist_ok=True)
+            folder.mkdir(parents=True, exist_ok=True, mode=0o700)
             path = folder / f"{self.thread.id}.md"
             path.write_text(self.thread_markdown(), encoding="utf-8")
         except OSError as err:

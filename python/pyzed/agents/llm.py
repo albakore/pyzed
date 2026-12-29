@@ -22,6 +22,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
+from .. import _http
 from . import providers as _providers
 
 OnEvent = Callable[[str, str], None]
@@ -394,7 +395,7 @@ def _stream_openai(provider_id: str, model: str, system: str, messages: Sequence
     request = urllib.request.Request(f"{base}/chat/completions", data=json.dumps(body).encode(),
                                      headers=_headers(provider_id, key), method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=300) as response:
+        with _http.urlopen(request, timeout=300) as response:
             return parse_sse(response, on_event, cancel)
     except urllib.error.HTTPError as err:
         raise _http_error(provider_id, err) from err
@@ -422,7 +423,7 @@ def _github_models(key: Optional[str]) -> List[str]:
         "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
         **({"Authorization": f"Bearer {key}"} if key else {})})
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with _http.urlopen(request, timeout=20) as response:
             data = json.loads(response.read().decode() or "[]")
     except urllib.error.HTTPError as err:
         raise _http_error("github", err) from err
@@ -474,7 +475,7 @@ def list_models(provider_id: str, settings: Optional[_providers.AgentSettings] =
         raise AgentError("Set the server's base URL first")
     request = urllib.request.Request(f"{base}/models", headers=_headers(provider_id, key))
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with _http.urlopen(request, timeout=20) as response:
             data = json.loads(response.read().decode() or "{}")
     except urllib.error.HTTPError as err:
         raise _http_error(provider_id, err) from err

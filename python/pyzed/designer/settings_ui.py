@@ -899,7 +899,7 @@ def dialog(d: "Designer", t: Theme) -> Any:
     footer = [
         ui.button(label, c.reset_all, icon="rotate-ccw", variant="solid" if armed else "ghost",
                   tint="error" if armed else None, disabled=not changed, theme=t),
-        ui.button(tr("Open settings file"), lambda: d.open_url(file.as_uri()), icon="file-json", variant="ghost",
+        ui.button(tr("Open settings file"), lambda: d.open_outside(file), icon="file-json", variant="ghost",
                   disabled=not file.is_file(), theme=t),
         _core.space(width="fill"),
         ui.button(tr("Done"), d.close_dialog, variant="solid", theme=t),

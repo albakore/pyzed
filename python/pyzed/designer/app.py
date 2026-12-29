@@ -1727,11 +1727,20 @@ class Designer(App):
         return _commands.run(action_id, self)
 
     def open_url(self, url: str) -> None:
-        """Opens ``url`` in the web browser, in a background thread so the UI does not wait."""
+        """Opens a web link (http, https or mailto) in the browser, in a background thread so the UI does not
+        wait. Links to files and programs are not followed: the text of a release or a form may hold one."""
+        import threading
+
+        from .._platform import open_link
+
+        threading.Thread(target=open_link, args=(url,), daemon=True).start()
+
+    def open_outside(self, path: Path) -> None:
+        """Opens one of the designer's own files or folders with the system's app for it."""
         import threading
         import webbrowser
 
-        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+        threading.Thread(target=webbrowser.open, args=(path.as_uri(),), daemon=True).start()
 
     def open_docs(self) -> None:
         """Opens Pyzed's documentation in the web browser."""

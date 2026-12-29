@@ -112,6 +112,16 @@ def browser_env() -> Dict[str, str]:
     return {"BROWSER": f"{shlex.quote(rundll)} url.dll,FileProtocolHandler %s"} if rundll else {}
 
 
+def open_link(url: str) -> bool:
+    """Opens a link of some content (release notes, a document, an answer of a server) in the web browser: only
+    http, https and mailto ones. With any other, ``webbrowser`` hands the system a file or a program to open."""
+    from . import _http
+
+    if not _http.is_web(url) and not re.match(r"mailto:[^\s]+$", url, re.IGNORECASE):
+        return False
+    return webbrowser.open(url)
+
+
 class WindowsBrowser(webbrowser.BaseBrowser):
     """Opens pages in Windows' default browser from WSL."""
 

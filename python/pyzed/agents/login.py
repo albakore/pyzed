@@ -36,12 +36,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import webbrowser
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from .. import _platform
+from .. import _http, _platform
 from . import _localhttp
 
 OPENROUTER_AUTH = "https://openrouter.ai/auth"
@@ -106,10 +105,8 @@ def ant_logout(*, run: Callable[..., "subprocess.CompletedProcess"] = subprocess
 
 def open_browser(url: str) -> bool:
     """Opens ``url`` in the default browser; under WSL, Windows' (its callbacks to 127.0.0.1 still reach Pyzed)."""
-    from .._platform import use_windows_browser
-
-    use_windows_browser()
-    return webbrowser.open(url)
+    _platform.use_windows_browser()
+    return _platform.open_link(url)
 
 
 def pkce_pair() -> "tuple[str, str]":
@@ -183,7 +180,7 @@ def _post_json(url: str, payload: dict) -> dict:
     request = urllib.request.Request(url, data=json.dumps(payload).encode(),
                                      headers={"Content-Type": "application/json"}, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with _http.urlopen(request, timeout=30) as response:
             return json.loads(response.read().decode() or "{}")
     except urllib.error.HTTPError as err:
         raise LoginError(f"The provider refused the sign-in ({err.code})") from err
@@ -197,7 +194,7 @@ def _post_form(url: str, payload: dict) -> dict:
                                      headers={"Content-Type": "application/x-www-form-urlencoded",
                                               "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with _http.urlopen(request, timeout=30) as response:
             return json.loads(response.read().decode() or "{}")
     except urllib.error.HTTPError as err:
         try:
@@ -409,7 +406,7 @@ def google_projects(token: str) -> List[str]:
                                      + urllib.parse.quote("lifecycleState:ACTIVE"),
                                      headers={"Authorization": f"Bearer {token}"})
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with _http.urlopen(request, timeout=20) as response:
             data = json.loads(response.read().decode() or "{}")
     except (OSError, ValueError):
         return []
