@@ -1,6 +1,6 @@
 """Edit tab order: the order Tab moves the keyboard focus through a form's fields, as in Qt Designer.
 
-**Edit → Edit tab order** turns the canvas into a numbering mode: every field that can take the
+**☰ → Arrange → Edit tab order** turns the canvas into a numbering mode: every field that can take the
 keyboard (text boxes, checks, selects, sliders, your own components...) shows its place in a badge,
 and clicking the fields one after another numbers them 1, 2, 3... The fields not clicked keep their
 order after the clicked ones. Esc or the command again goes back to editing. The order is saved in

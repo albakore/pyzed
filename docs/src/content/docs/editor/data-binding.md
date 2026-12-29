@@ -116,7 +116,7 @@ fallbacks and switching the language at run time.
 
 ## Preview in another theme or language
 
-**View → Preview theme…** and **View → Preview language…** pick a theme and a language for the canvas, without
+**View → Preview → Preview theme…** and **View → Preview → Preview language…** pick a theme and a language for the canvas, without
 touching the form: the form keeps its own theme and the app its language, and the first entry of each picker goes
 back to them.
 

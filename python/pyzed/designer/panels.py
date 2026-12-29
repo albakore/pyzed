@@ -6,8 +6,10 @@ to its methods, so all behavior stays in ``Designer``/``Document``.
 
 from __future__ import annotations
 
+import copy
 import re
-from typing import TYPE_CHECKING, Any, Callable, List, Optional
+from collections import Counter
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, NamedTuple, Optional, Sequence
 
 from .. import _core, component as _component, ui
 from ..icons import icon as _icon
@@ -16,6 +18,7 @@ from ..ui.base import TEXT_SIZES
 from . import components as _components
 from . import help as _help
 from . import keymap as _keymap
+from . import layout as _layout
 from . import scene_code as _scene_code
 from . import prop_editors, roles as _roles, spacing
 from .components import Prop
@@ -68,10 +71,10 @@ def plain_doc(text: str) -> str:
     return re.sub(r"``?([^`]+?)``?", r"\1", " ".join(text.split()))
 
 
-def scroll_panel(content: Any) -> Any:
+def scroll_panel(content: Any, **kwargs: Any) -> Any:
     """A dock panel's scrolling body, with room for the scroll bar so the gutter shows on both sides."""
     return _core.scrollable(_core.container(content, padding=(0, spacing.SCROLLBAR, 0, 0), width="fill"),
-                            height="fill")
+                            height="fill", **kwargs)
 
 
 class Group:
@@ -81,24 +84,74 @@ class Group:
         self.title = title
 
 
+class RowState(NamedTuple):
+    """Whether what a property row edits was changed, for its label (see ``prop_row``)."""
+
+    #: It is not the default: the label stands out, and a button to go back shows under the pointer.
+    changed: bool = False
+    #: The selected controls have different values (the field shows the primary one's).
+    mixed: bool = False
+    on_reset: Optional[Callable[[], Any]] = None
+
+
+#: The titles of the rows built while the properties are filtered, by the row's ``id`` (``None``: not filtered).
+_titles: Optional[Dict[int, str]] = None
+
+
 def prop_row(title: str, editor: Any, t: Theme, *, tip: Optional[str] = None, tall: bool = False,
-             end: Any = None, lines: int = 1) -> Any:
+             end: Any = None, lines: int = 1, state: RowState = RowState()) -> Any:
     """A property: its name, then its editor on the same line, or below it at full width when ``tall``
     (lists, tables and text areas). ``end`` goes at the end of a tall row's title line. ``lines`` is how many
-    rows of fields the editor stacks (two for a box edited side by side)."""
-    label = ui.label(tr(title), size="sm", color="text_muted", wrap=False, theme=t)
+    rows of fields the editor stacks (two for a box edited side by side). ``state`` marks it as changed, with a
+    button to go back to the default, or as different among the selected controls."""
+    label = ui.label(tr(title), size="sm", color="text" if state.changed else "text_muted", wrap=False, theme=t)
     if tip:
         label = ui.tooltip(label, tr(tip), theme=t)
+    mixed = ui.tooltip(_icon("equal-not", size=12, color=t.warning),
+                       tr("The selected controls have different values here: a change sets all of them"),
+                       theme=t) if state.mixed else None
     if tall:
-        head = _core.row([label, _core.space(width="fill"), end], align="center", height=ROW_HEIGHT - 4)
-        return _core.container(_core.column([head, editor], spacing=4, width="fill"), padding=(spacing.ROW_PAD, 0),
-                               width="fill")
-    return _core.container(
-        _core.row([_core.container(label, width=LABEL_WIDTH, clip=True),
-                   _core.container(editor, width="fill", height=ROW_HEIGHT * lines + 4 * (lines - 1),
-                                   align_y="center")],
-                  spacing=spacing.LABEL_GAP, align="center"),
-        padding=(spacing.ROW_PAD, 0), width="fill")
+        head = _core.row([label, mixed, _core.space(width="fill"), end], spacing=4, align="center",
+                         height=ROW_HEIGHT - 4)
+        row = _core.container(_core.column([head, editor], spacing=4, width="fill"), padding=(spacing.ROW_PAD, 0),
+                              width="fill")
+    else:
+        name = _core.container(_core.row([_core.container(label, width="fill", clip=True), mixed], spacing=4,
+                                         align="center"), width=LABEL_WIDTH)
+        row = _core.container(
+            _core.row([name, _core.container(editor, width="fill", height=ROW_HEIGHT * lines + 4 * (lines - 1),
+                                             align_y="center")],
+                      spacing=spacing.LABEL_GAP, align="center"),
+            padding=(spacing.ROW_PAD, 0), width="fill")
+    if state.changed and state.on_reset is not None:
+        reset = _core.container(ui.icon_button("rotate-ccw", state.on_reset, size="xs",
+                                               tooltip=tr("Back to the default"), theme=t),
+                                bg=t.panel, radius=t.radius_sm)
+        at = _core.row([_core.container(reset, width=LABEL_WIDTH, align_x="end"), _core.space(width="fill")],
+                       height=ROW_HEIGHT + 2 * spacing.ROW_PAD - (4 if tall else 0), align="center")
+        row = _core.hover(row, at)
+    if _titles is not None:
+        _titles[id(row)] = f"{title} {tr(title)}".lower()
+    return row
+
+
+def prop_state(d: "Designer", c: Any, prop: Prop) -> RowState:
+    """The ``RowState`` of the property ``prop`` of control ``c`` (and of the others selected with it)."""
+    form = d.doc.form
+    values = [form[n].props.get(prop.name, prop.default) for n in d.edited(c.name) if n is not None]
+    changed = any((v or None) != (prop.default or None) for v in values)
+    setter = d.prop_setter(c.name, prop)
+    return RowState(changed, any(v != values[0] for v in values), lambda: setter(copy.deepcopy(prop.default)))
+
+
+def style_state(d: "Designer", name: Optional[str], keys: Sequence[str]) -> RowState:
+    """The ``RowState`` of the row that edits the style properties ``keys`` of control ``name`` (the form's
+    global style when ``None``)."""
+    form = d.doc.form
+    styles = [form.style if n is None else form[n].style for n in d.edited(name)]
+    shown = [[s.get(key) for key in keys] for s in styles]
+    return RowState(any(v is not None for row in shown for v in row), any(row != shown[0] for row in shown),
+                    lambda: d.reset_style(name, keys))
 
 
 _HEX = re.compile(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
@@ -154,8 +207,9 @@ def editor_for(d: "Designer", prop: Prop, value: Any, on_change: Callable[[Any],
     if kind == "bool":
         return _core.container(ui.switch(bool(value), on_change, theme=t), width="fill", align_x="end")
     if kind == "number":
-        number = 0.0 if value in (None, "") else float(value)
-        return ui.number_field(number, on_change, min=prop.min, max=prop.max, step=prop.step, width="fill", theme=t)
+        number = None if value in (None, "") else float(value)
+        return ui.number_field(number, on_change, min=prop.min, max=prop.max, step=prop.step, width="fill",
+                               placeholder=tr("Auto"), theme=t)
     if kind == "choice":
         choices = [str(c) for c in prop.choices]
         if prop_editors.fits_segmented(choices):
@@ -381,8 +435,12 @@ def rows_editor(value: Any, on_change: Callable[[str], Any], t: Theme) -> Any:
 def press_row(d: "Designer", key: str, label: str, on_press: Callable[[], Any], t: Theme, *, icon: Optional[str] = None,
               selected: bool = False, height: float = spacing.ITEM_HEIGHT, indent: float = 0, start: Any = None, end: Any = None,
               color: Optional[str] = None, on_right_press: Any = None, on_move: Any = None, on_exit: Any = None,
-              drop: Optional[str] = None, icon_color: Optional[str] = None) -> Any:
+              drop: Optional[str] = None, icon_color: Optional[str] = None, on_double_click: Any = None,
+              hover_end: Any = None, field: Any = None) -> Any:
     """A list row that reacts on press (not on click, like ``ui.list_item``), so it can start a drag.
+
+    ``hover_end`` takes the place of ``end`` while the pointer is over the row, and ``field`` (a text field
+    renaming it) the place of its label.
 
     ``icon_color`` paints the icon (a component's role color, see ``roles``) instead of the muted icon color.
 
@@ -394,6 +452,7 @@ def press_row(d: "Designer", key: str, label: str, on_press: Callable[[], Any], 
         _core.space(width=indent) if indent else None,
         start,
         _icon(icon, size=14, color=icon_color or t.icon_muted) if icon else None,
+        field if field is not None else
         _core.container(_core.text(label, size=13.5, color=text_color, wrap=False), width="fill", clip=True),
         end,
     ], spacing=6, align="center")
@@ -409,8 +468,16 @@ def press_row(d: "Designer", key: str, label: str, on_press: Callable[[], Any], 
 
     if not selected:  # highlighted under the pointer by the widget itself: hovering redraws nothing in Python
         body = body.style(hover={"background": t.ghost_hover})
-    return _core.mouse_area(body, on_press=on_press, on_right_press=on_right_press, on_exit=on_exit,
-                            on_move=on_move)
+    if field is not None:  # typing its new name: the row itself does nothing
+        return body
+    row = _core.mouse_area(body, on_press=on_press, on_right_press=on_right_press, on_exit=on_exit,
+                           on_move=on_move, on_double_click=on_double_click)
+    if hover_end is not None:
+        buttons = _core.container(hover_end, padding=(0, 0, 0, 4), bg=t.element_hover, radius=t.radius_sm)
+        row = _core.hover(row, _core.container(_core.row([_core.space(width="fill"), buttons], align="center",
+                                                         height="fill"),
+                                               padding=(0, spacing.GUTTER), width="fill", height=height))
+    return row
 
 
 def toolbox(d: "Designer", t: Theme) -> Any:
@@ -478,6 +545,34 @@ def legend_card(t: Theme) -> Any:
 
 
 OUTLINE_ROW = 24
+#: The text field that renames a control in the outline.
+RENAME_ID = "outline-rename"
+OUTLINE_ID = "outline"
+
+
+def _outline_children(form: Any, parent: Optional[str]) -> List[Any]:
+    """The visual children of ``parent`` in the order the outline lists them: the top-most first, like layers in
+    a drawing app; flex rows and grids in reading order."""
+    children = [c for c in form.children(parent) if _components.spec(c.type).visual]
+    holder = form.get(parent) if parent else None
+    if holder is not None and _components.spec(holder.type).container in ("flex", "grid"):
+        return children
+    return children[::-1]
+
+
+def outline_names(d: "Designer") -> List[str]:
+    """The controls in the outline, from top to bottom (the ones in a folded container are not there)."""
+    form = d.doc.form
+    out: List[str] = []
+
+    def add(parent: Optional[str]) -> None:
+        for c in _outline_children(form, parent):
+            out.append(c.name)
+            if _components.spec(c.type).container is not None and c.name not in d.folded:
+                add(c.name)
+
+    add(None)
+    return out + [c.name for c in form.controls if not _components.spec(c.type).visual]
 
 
 def outline(d: "Designer", t: Theme) -> Any:
@@ -499,14 +594,8 @@ def outline(d: "Designer", t: Theme) -> Any:
                                  height=OUTLINE_ROW, end=root_end)]
 
     def add(parent: Optional[str], depth: int) -> None:
-        children = form.children(parent)
-        holder = form.get(parent) if parent else None
-        # top-most first, like layers in a drawing app; flex rows and grids list them in reading order
-        flowing = holder is not None and _components.spec(holder.type).container in ("flex", "grid")
-        for c in (children if flowing else reversed(children)):
+        for c in _outline_children(form, parent):  # the non-visual components are listed at the end
             spec = _components.spec(c.type)
-            if not spec.visual:
-                continue  # listed at the end, with the other non-visual components
             container = spec.container is not None
             folded = c.name in d.folded
             members = None if container else scene_panel.child_members(c.type)  # a component placed here
@@ -514,7 +603,8 @@ def outline(d: "Designer", t: Theme) -> Any:
             target = d.outline_target
             drop = target[1] if target is not None and target[0] == c.name else None
             key = (token, id(doc), c.type, c.visible, c.hidden_in_editor, editor_eye, c.locked, folded, depth,
-                   doc.is_selected(c.name), drop, bool(members), opened)
+                   doc.is_selected(c.name), drop, bool(members), opened,
+                   d.name_buffer if d.renaming == c.name else None)
             hit = drawn.get(c.name)
             row = hit[1] if hit is not None and hit[0] == key else \
                 _outline_row(d, c, spec, depth, container, folded, bool(members), opened, drop, editor_eye, t)
@@ -539,7 +629,7 @@ def outline(d: "Designer", t: Theme) -> Any:
                 height=OUTLINE_ROW,
                 start=_core.space(width=20), color=None if c.enabled else "text_muted",
                 on_right_press=lambda n=c.name: d.open_outline_menu(n)))
-    return scroll_panel(_core.column(rows, width="fill"))
+    return scroll_panel(_core.column(rows, width="fill"), id=OUTLINE_ID, on_scroll=d.outline_scrolled)
 
 
 def _outline_row(d: "Designer", c: Any, spec: Any, depth: int, container: bool, folded: bool, members: bool,
@@ -547,17 +637,24 @@ def _outline_row(d: "Designer", c: Any, spec: Any, depth: int, container: bool, 
     """One control's row in the outline (``outline`` keeps it while what it shows stays the same)."""
     from . import component_view
 
-    buttons = [
-        component_view.script_button(d, t, c.name),  # a designed component placed here: its own script
+    script = component_view.script_button(d, t, c.name)  # a designed component placed here: its own script
+    hidden = c.hidden_in_editor if editor_eye else not c.visible
+    eye = ui.icon_button("eye-off" if hidden else "eye", lambda n=c.name: d.toggle_eye(n), size="xs",
+                         tooltip=tr("Hide in the editor") if editor_eye else tr("Visible"), theme=t)
+    lock = ui.icon_button("lock" if c.locked else "lock-open",
+                          lambda n=c.name, v=c.locked: d.set_field(n, "locked", not v), size="xs",
+                          selected=c.locked, tooltip=tr("Lock"), theme=t)
+    # Only what is not as usual shows all the time; the rest of the buttons come up under the pointer.
+    end = _core.row([script, eye if hidden else None, lock if c.locked else None], spacing=0)
+    buttons = _core.row([
+        script,
         ui.icon_button("plus", lambda n=c.name: d.open_add_child(n), size="xs", tooltip=tr("Add inside"),
                        theme=t) if container else None,
-        ui.icon_button("eye-off" if (c.hidden_in_editor if editor_eye else not c.visible) else "eye",
-                       lambda n=c.name: d.toggle_eye(n), size="xs",
-                       tooltip=tr("Hide in the editor") if editor_eye else tr("Visible"), theme=t),
-        ui.icon_button("lock" if c.locked else "lock-open",
-                       lambda n=c.name, v=c.locked: d.set_field(n, "locked", not v), size="xs",
-                       selected=c.locked, tooltip=tr("Lock"), theme=t),
-    ]
+        eye, lock], spacing=0)
+    field = None
+    if d.renaming == c.name:
+        field = _core.container(
+            ui.input(d.name_buffer, d.set_name_buffer, id=RENAME_ID, size="sm", mono=True, theme=t), width="fill")
     if container:
         chevron = ui.icon_button("chevron-right" if folded else "chevron-down",
                                  lambda n=c.name: d.toggle_folded(n), size="xs", theme=t)
@@ -571,7 +668,8 @@ def _outline_row(d: "Designer", c: Any, spec: Any, depth: int, container: bool, 
     return press_row(
         d, f"outline:{c.name}", c.name, lambda n=c.name: d.press_outline(n), t, icon=spec.icon,
         icon_color=_roles.icon_color(spec, t), selected=d.doc.is_selected(c.name), indent=4 + depth * 14, start=chevron, height=OUTLINE_ROW,
-        end=_core.row(buttons, spacing=0), color=None if c.visible and not c.hidden_in_editor else "text_muted",
+        end=end, hover_end=buttons, field=field, on_double_click=lambda n=c.name: d.start_rename(n),
+        color=None if c.visible and not c.hidden_in_editor else "text_muted",
         on_right_press=lambda n=c.name: d.open_outline_menu(n),
         on_move=lambda _x, y, n=c.name: d.hover_outline(n, y, OUTLINE_ROW),
         on_exit=lambda n=c.name: d.leave_outline(n), drop=drop)
@@ -582,7 +680,6 @@ def _outline_row(d: "Designer", c: Any, spec: Any, depth: int, container: bool, 
 def _position_rows(d: "Designer", c, t: Theme) -> List[Any]:
     """The Position section: where the control is and how big, by its container's rules (free, flex, grid or
     dock), first in the grid like Figma's."""
-    from . import layout as _layout
     from . import layout_panel
 
     form = d.doc.form
@@ -673,7 +770,7 @@ def control_properties(d: "Designer", t: Theme) -> List[Any]:
             key = f"{c.name}.{prop.name}"
             rows.append(prop_row(prop.title, editor_for(d, prop, value, d.prop_setter(c.name, prop), key, t), t,
                                  tip=_help.prop_doc(c.type, prop.name) or None, tall=prop.kind in TALL_KINDS,
-                                 end=_text_toggle(d, prop, key, t)))
+                                 end=_text_toggle(d, prop, key, t), state=prop_state(d, c, prop)))
         if group == "Data":
             rows.extend(data)
             data = []
@@ -752,31 +849,90 @@ def data_rows(d: "Designer", c, t: Theme) -> List[Any]:
     return rows
 
 
+def shared_props(specs: Sequence[Any]) -> List[Prop]:
+    """The properties every one of ``specs`` has with the same kind and choices, as the first one lists them."""
+    first, *others = specs
+    tables = [{p.name: p for p in spec.props} for spec in others]
+    return [prop for prop in first.props
+            if all(prop.name in table and table[prop.name].kind == prop.kind
+                   and tuple(table[prop.name].choices) == tuple(prop.choices) for table in tables)]
+
+
+#: Properties that say what one control is about, left out when several are edited at once.
+_OWN_KINDS = ("list", "rows", "multiline", "typed")
+
+
 def multi_properties(d: "Designer", t: Theme) -> List[Any]:
-    """Returns the property grid rows shown when several controls are selected: align, distribute and
-    same-size tools."""
-    count = len(d.doc.selection)
-    tools = [
-        ("Align", [("align-start-vertical", "left", "Left edges"), ("align-center-vertical", "center", "Centers"),
-                   ("align-end-vertical", "right", "Right edges"), ("align-start-horizontal", "top", "Top edges"),
-                   ("align-center-horizontal", "middle", "Middles"), ("align-end-horizontal", "bottom",
-                                                                      "Bottom edges")]),
-    ]
-    rows: List[Any] = [_core.container(ui.label(tr("{count} controls selected", count=count), weight="semibold", theme=t),
-                                       padding=spacing.HEADER_PADDING)]
-    for title, items in tools:
-        rows.append(Group(title))
-        rows.append(_core.container(_core.row([ui.icon_button(icon, lambda e=edge: d.align(e), tooltip=tr(tip), theme=t)
-                                               for icon, edge, tip in items], spacing=2)))
-    rows.append(Group("Spacing and size"))
-    rows.append(_core.container(_core.row([
-        ui.icon_button("align-horizontal-distribute-center", lambda: d.distribute("horizontal"),
-                       tooltip=tr("Distribute horizontally"), theme=t),
-        ui.icon_button("align-vertical-distribute-center", lambda: d.distribute("vertical"),
-                       tooltip=tr("Distribute vertically"), theme=t),
-        ui.icon_button("stretch-horizontal", lambda: d.same_size("width"), tooltip=tr("Same width"), theme=t),
-        ui.icon_button("stretch-vertical", lambda: d.same_size("height"), tooltip=tr("Same height"), theme=t),
-    ], spacing=2)))
+    """Returns the property grid rows shown when several controls are selected: the tools that line them up,
+    their position and size, and the properties and style they share. A change sets all of them, in one undo step;
+    the fields show the values of the primary control, and the ones that differ are marked."""
+    from . import anchor_panel, motion_panel
+
+    doc = d.doc
+    controls = doc.selected
+    specs = [_components.spec(c.type) for c in controls]
+    primary = doc.primary
+    assert primary is not None
+    counts = Counter(tr(spec.label) for spec in specs)
+    summary = ", ".join(f"{n} × {label}" for label, n in counts.most_common())
+    rows: List[Any] = [_core.container(_core.column([
+        ui.label(tr("{count} controls selected", count=len(controls)), weight="semibold", theme=t),
+        ui.label(summary, size="xs", color="text_muted", theme=t),
+    ], spacing=2), padding=spacing.HEADER_PADDING)]
+    names = [c.name for c in controls]
+    drawn = [c for c, spec in zip(controls, specs) if spec.visual]
+
+    def tools(items: Sequence[Any]) -> Any:
+        return _core.row([_core.space(width="fill") if item is None else
+                          ui.icon_button(item[0], item[1], size="sm", tooltip=tr(item[2]), theme=t)
+                          for item in items], spacing=0, align="center", width="fill")
+
+    def field(key: str, tag: str) -> Any:
+        return prop_editors.number(round(getattr(primary, key)), lambda v: doc.set_fields(
+            [c.name for c in drawn if not _layout.managed(doc.form, c)], key, v), t, tag=tag)
+
+    def state(*keys: str) -> RowState:
+        return RowState(mixed=any(getattr(c, key) != getattr(primary, key) for key in keys for c in drawn))
+
+    if drawn:
+        edges = [(icon, lambda e=edge: d.align(e), tip) for icon, edge, tip in anchor_panel.ALIGN_TOOLS]
+        rows += [
+            Group("Position"),
+            prop_row("Align", tools([*edges[:3], None, *edges[3:]]), t, tip="Line them up with each other"),
+            prop_row("Distribute", tools([
+                ("align-horizontal-distribute-center", lambda: d.distribute("horizontal"), "Distribute horizontally"),
+                ("align-vertical-distribute-center", lambda: d.distribute("vertical"), "Distribute vertically"),
+                ("move-horizontal", lambda: d.center("horizontal"), "Center in form horizontally"), None,
+                ("move-vertical", lambda: d.center("vertical"), "Center in form vertically"),
+                ("stretch-horizontal", lambda: d.same_size("width"), "Same width"),
+                ("stretch-vertical", lambda: d.same_size("height"), "Same height")]), t,
+                tip="Even gaps, center and same size"),
+            prop_row("Position", prop_editors.pair(field("x", "X"), field("y", "Y")), t, state=state("x", "y")),
+            prop_row("Size", prop_editors.pair(field("width", "W"), field("height", "H")), t,
+                     state=state("width", "height")),
+        ]
+    spec = _components.spec(primary.type)
+    others = [s for c, s in zip(controls, specs) if c is not primary]
+    groups: dict = {}
+    for prop in shared_props([spec, *others]):
+        if prop.kind not in _OWN_KINDS:
+            groups.setdefault(prop.group, []).append(prop)
+    for group, props in groups.items():
+        rows.append(Group(group))
+        for prop in props:
+            rows.append(prop_row(prop.title, editor_for(d, prop, primary.props.get(prop.name, prop.default),
+                                                        d.prop_setter(primary.name, prop),
+                                                        f"{primary.name}.{prop.name}", t), t,
+                                 tip=_help.prop_doc(primary.type, prop.name) or None, state=prop_state(d, primary, prop)))
+    rows.append(Group("Behavior"))
+    for title, key in (("Visible", "visible"), ("Enabled", "enabled"), ("Locked", "locked")):
+        values = [getattr(c, key) for c in controls]
+        rows.append(prop_row(title, _core.container(
+            ui.switch(getattr(primary, key), lambda v, key=key: doc.set_fields(names, key, v), theme=t),
+            width="fill", align_x="end"), t, state=RowState(mixed=len(set(values)) > 1)))
+    if len(drawn) == len(controls):
+        rows.extend(style_rows(d, primary.name, primary.style, t))
+        rows.extend(motion_panel.effect_rows(d, primary, t))
     return rows
 
 
@@ -807,9 +963,9 @@ def form_properties(d: "Designer", t: Theme) -> List[Any]:
         Group("Window"),
         prop_row("Name", ui.input(form.name, setter("name"), size="sm", mono=True, theme=t), t),
         prop_row("Title", ui.input(form.title, setter("title"), size="sm", theme=t), t),
-        prop_row("Width", ui.number_field(form.width, setter("width", float), min=120, step=8, width="fill", theme=t), t),
-        prop_row("Height", ui.number_field(form.height, setter("height", float), min=80, step=8, width="fill", theme=t),
-                 t),
+        prop_row("Size", prop_editors.pair(
+            prop_editors.number(form.width, setter("width", float), t, min=120, tag="W", tip="Width"),
+            prop_editors.number(form.height, setter("height", float), t, min=80, tag="H", tip="Height")), t),
         prop_row("Resizable", _core.container(ui.switch(form.resizable, setter("resizable"), theme=t), width="fill",
                                               align_x="end"), t),
         prop_row("Direction", ui.select([tr(v) for v in DIRECTIONS.values()],
@@ -819,17 +975,17 @@ def form_properties(d: "Designer", t: Theme) -> List[Any]:
         Group("Look"),
         prop_row("Theme", ui.select(themes.names(), form.theme, setter("theme"), width="fill", size="sm", theme=t), t),
         prop_row("Accent", accent_row, t),
-        prop_row("Custom accent", ui.input(form.accent or "", setter("accent", lambda v: v or None),
-                                           placeholder="#rrggbb", size="sm", mono=True, theme=t), t),
-        prop_row("Background", ui.input(form.background or "", setter("background", lambda v: v or None),
-                                        placeholder=tr("theme default"), size="sm", mono=True, theme=t), t),
-        prop_row("Corner radius", ui.number_field(form.radius if form.radius is not None else 6,
-                                                  setter("radius", float), min=0, max=24, width="fill", theme=t), t),
-        prop_row("Font size", ui.number_field(form.font_size, setter("font_size", float), min=8, max=32, width="fill",
-                                              theme=t), t),
+        prop_row("Custom accent", prop_color_editor(d, form.accent, setter("accent", lambda v: v or None),
+                                                    "form.accent", t), t),
+        prop_row("Background", prop_color_editor(d, form.background, setter("background", lambda v: v or None),
+                                                 "form.background", t, placeholder="theme default"), t),
+        prop_row("Corner radius", prop_editors.number(form.radius, setter("radius", float), t, min=0, max=24,
+                                                      suffix="px", placeholder=tr("Auto"), start=6), t),
+        prop_row("Font size", prop_editors.number(form.font_size, setter("font_size", float), t, min=8, max=32,
+                                                  suffix="px"), t),
         *style_rows(d, None, form.style, t, fields=_global_fields()),
         Group("Designer"),
-        prop_row("Grid size", ui.number_field(form.grid, setter("grid", int), min=2, max=64, width="fill", theme=t), t),
+        prop_row("Grid size", prop_editors.number(form.grid, setter("grid", int), t, min=2, max=64, suffix="px"), t),
     ]
 
 
@@ -841,6 +997,36 @@ def _global_fields() -> Any:
 
 def properties(d: "Designer", t: Theme) -> Any:
     """The property grid: a header, then one collapsible box per group of properties."""
+    global _titles
+    query = d.prop_query.strip().lower()
+    titles: Dict[int, str] = {}
+    _titles = titles if query else None
+    try:
+        grid = _grid(d, t, query, titles)
+        if getattr(d.doc, "is_scene", False) and not d.doc.selection:  # the component's own panel has few rows
+            return grid
+        return _core.column([_filter_box(d, t), grid], width="fill", height="fill")
+    finally:
+        _titles = None
+
+
+def _filter_box(d: "Designer", t: Theme) -> Any:
+    return _core.container(ui.search_input(d.prop_query, d.set_prop_query, placeholder=tr("Search properties…"),
+                                           size="sm", theme=t), padding=(spacing.BLOCK, spacing.GUTTER, 0, spacing.GUTTER))
+
+
+def _matching(groups: List[Any], query: str, titles: Dict[int, str]) -> List[Any]:
+    """The sections of the property grid with a row whose name has ``query``, or all of a section named so."""
+    out = []
+    for title, items in groups:
+        if query not in title.lower() and query not in tr(title).lower():
+            items = [row for row in items if query in titles.get(id(row), "")]
+        if items:
+            out.append((title, items))
+    return out
+
+
+def _grid(d: "Designer", t: Theme, query: str, titles: Dict[int, str]) -> Any:
     if len(d.doc.selection) > 1:
         rows = multi_properties(d, t)
     elif d.doc.primary is not None:
@@ -865,9 +1051,14 @@ def properties(d: "Designer", t: Theme) -> Any:
             current.append(row)
         else:
             head.append(row)
+    if query:
+        groups = _matching(groups, query, titles)
+        if not groups:
+            return ui.empty_state(tr("No property matches"), tr("Try another word, or clear the search."),
+                                  icon="search-x", theme=t)
     sections = [(title, tr(title), _core.column(items, width="fill", spacing=spacing.ROW_GAP))
                 for title, items in groups]
-    body = ui.accordion(sections, open={title for title, _ in groups} - d.collapsed_sections,
+    body = ui.accordion(sections, open={title for title, _ in groups} - (set() if query else d.collapsed_sections),
                         on_toggle=d.toggle_section, icons=SECTION_ICONS, padding=spacing.GROUP_PADDING, theme=t)
     top = _core.column(head, width="fill", spacing=spacing.ROW_GAP, padding=(0, 0, spacing.ROW_GAP * 2, 0))
     return scroll_panel(_core.column([top, _core.container(body, padding=(0, 0, 16, 0), width="fill")],
@@ -970,11 +1161,11 @@ def _style_choice_editor(field: Any, value: str, on_change: Callable[[str], Any]
     """On/off/default and alignments side by side; longer lists of choices as a drop-down."""
     icons = ALIGN_ICONS.get(field.key)
     if icons:
-        choices = [("", prop_editors.choice_label(""), None)]
+        choices = [("", prop_editors.segment_label(""), None)]
         choices += [(c, prop_editors.choice_label(c), i) for c, i in zip(field.choices[1:], icons)]
         return prop_editors.segmented(choices, value, on_change, t)
     if prop_editors.fits_segmented(field.choices):
-        return prop_editors.segmented([(c, prop_editors.choice_label(c), None) for c in field.choices], value,
+        return prop_editors.segmented([(c, prop_editors.segment_label(c), None) for c in field.choices], value,
                                       on_change, t)
     return _choice_editor(field.choices, value, on_change, t)
 
@@ -987,7 +1178,8 @@ PICKER_HEIGHT = 520.0
 PROP_PICKER = "prop:"  # the key prefix of a color picker opened from a property (not a Style row)
 
 
-def prop_color_editor(d: "Designer", value: Any, on_change: Callable[[Any], Any], key: str, t: Theme) -> Any:
+def prop_color_editor(d: "Designer", value: Any, on_change: Callable[[Any], Any], key: str, t: Theme,
+                      placeholder: str = "token or #hex") -> Any:
     """A color property: its swatch (click it for the color picker) and the token or ``#hex`` as text.
 
     Text that is not a color yet (``#`` while typing) leaves the swatch empty."""
@@ -1000,7 +1192,7 @@ def prop_color_editor(d: "Designer", value: Any, on_change: Callable[[Any], Any]
     with _using(ft):
         box = ui.color_swatch(valid_color(value, ft) or "transparent", size=18,
                               on_press=lambda: d.toggle_color_picker(None, picker))
-    return _core.row([box, ui.input(str(value or ""), on_change, placeholder=tr("token or #hex"), size="sm",
+    return _core.row([box, ui.input(str(value or ""), on_change, placeholder=tr(placeholder), size="sm",
                                     mono=True, theme=t)], spacing=6, align="center")
 
 
@@ -1098,7 +1290,8 @@ def _background_rows(d: "Designer", name: Optional[str], value: Any, t: Theme) -
         ui.icon_button("x", lambda: d.set_style_value(name, "background", None), size="xs", tooltip=tr("No background"),
                        theme=t) if value else _core.space(width=0),
     ], spacing=6, align="center")
-    return [prop_row("Background", summary, t, tip="A color, a gradient or a masked fill: click to pick")]
+    return [prop_row("Background", summary, t, tip="A color, a gradient or a masked fill: click to pick",
+                     state=style_state(d, name, ("background",)))]
 
 
 def style_rows(d: "Designer", name: Optional[str], style: dict, t: Theme, *, fields: Any = None) -> List[Any]:

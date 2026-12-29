@@ -985,13 +985,21 @@ def designer_timer_outline_clip(c: Clip):
     yield Frame(app, size, pointer, hold=c.fps)
 
 
-def _form_origin(app) -> tuple[float, float]:
-    """Where the form's top-left corner is in the window: the left dock, the canvas's margin and the
-    title bar the canvas draws around the form (GNOME's, see ``_designer``)."""
-    from pyzed.designer import surface
-    from pyzed.ui import frame as ui_frame
+def _form_origin(app, size=None) -> tuple[float, float]:
+    """Where the form's top-left corner is in a window of ``size``: the canvas centers the form with its size
+    grip and its tray between the docks, under the toolbar and over the status bar."""
+    from pyzed.designer import components, surface
 
-    return (240.0 + surface.MARGIN + 1, 102.0 + surface.MARGIN + ui_frame.HEIGHTS["gnome"] + 1)
+    width, height = size or DESIGNER_SIZE
+    sizes = {dock: app.layout.sizes[dock] if app.layout.panels_in(dock, app) else 0.0 for dock in ("left", "right")}
+    form = app.doc.form
+    ox, oy = surface.form_origin(app)
+    tray = [c.name for c in form.controls if not components.spec(c.type).visual]
+    rows = len(surface.tray_rows(tray, form.width))
+    tall = oy + form.height + surface.FRAME + 16 + (20 + 16 + rows * (28 + surface.TRAY_GAP) if rows else 0)
+    top, bottom = 100.0, height - 28.0
+    return (sizes["left"] + (width - sizes["left"] - sizes["right"] - form.width - 18) / 2 + ox,
+            top + (bottom - top - tall) / 2 + oy)
 
 
 @clip("shader-graph", "Building a shader graph",

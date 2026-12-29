@@ -13,15 +13,21 @@ sidebar:
   <kbd>Enter</kbd>. With the left dock hidden (<kbd>Ctrl</kbd>+<kbd>B</kbd>) the canvas gets the whole width.
 - **Pick the alignment reference**: after selecting several controls, click the one that is already right. It
   becomes the primary control (thicker outline), and **Same width** / **Same height** copy *its* size.
-- **Align to the form**: with a single control selected, the align buttons line it up with the form's edges and
-  center; **Center in form** centers the whole selection as a group.
+- **Align to the container**: with a single control selected, the align buttons line it up with the container that
+  holds it, or with the form; **Center in form** centers the whole selection there as a group.
+- **Copy by dragging**: hold <kbd>Alt</kbd> as you start to move a control and a copy moves instead.
+- **Measure before you move**: select a control, hold <kbd>Alt</kbd> and point at another one to read the distance
+  between them.
+- **Change ten controls at once**: select them and edit Properties; what they have in common changes in all of them.
+- **Get close and come back**: <kbd>Shift</kbd>+<kbd>2</kbd> zooms to the selection, <kbd>Shift</kbd>+<kbd>1</kbd> shows
+  the whole form again.
 - **Nudge in grid steps**: <kbd>Shift</kbd>+arrows moves by one grid step, plain arrows by one pixel. A run of
   nudges is a single undo step.
 - **Cancel a bad drag**: press <kbd>Esc</kbd> before letting go of the mouse and everything goes back.
 - **Fix a messy layout at once**: with nothing selected, **Fit selection to grid** (toolbar) snaps every control
   of the form onto the grid.
-- **Guides fight you?** Turn off **Smart guides** (ruler) or **Snap** (magnet, or click *Snap* in the status bar)
-  for pixel-precise placement, and turn them back on after.
+- **Guides fight you?** Turn off **Smart guides** (ruler) or **Snap** (magnet), or hold <kbd>Ctrl</kbd>
+  while you drag to skip both just once.
 
 ## Containers
 
@@ -76,7 +82,7 @@ sidebar:
 - **Two panels at once**: move **Events** to the left (or top) dock with the dock button, so Properties and Events
   are both visible.
 - **Fold the sections you do not use** in Properties: they stay folded while you move between controls.
-- **Lost a panel?** **View → Reset panel layout** puts everything back.
+- **Lost a panel?** **View → Layouts → Reset panel layout** puts everything back.
 - **Portable settings**: set `PYZED_CONFIG_DIR` to keep the editor's settings with a project or on a USB stick.
 
 ## Files

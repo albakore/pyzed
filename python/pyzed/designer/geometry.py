@@ -247,3 +247,29 @@ def smart_guides(rect: Rect, others: Iterable[Rect], size: Tuple[float, float],
         left, right = (0.0, size[0]) if owner is None else (min(x, owner[0]), max(x + w, owner[0] + owner[2]))
         lines.append((left, gy, right, gy + 1))
     return dx, dy, lines
+
+
+def distances(rect: Rect, other: Rect) -> List[Tuple[Line, float]]:
+    """How far ``rect`` is from ``other``: one line per side with its length, as design tools measure.
+
+    Apart on an axis, the gap between them; one inside the other (or overlapping), the distance between
+    the sides that face the same way. Lengths of 0 are left out.
+    """
+    x1, y1, x2, y2 = rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]
+    ox1, oy1, ox2, oy2 = other[0], other[1], other[0] + other[2], other[1] + other[3]
+
+    def spans(a1: float, a2: float, b1: float, b2: float) -> List[Tuple[float, float]]:
+        if b1 >= a2:
+            return [(a2, b1)]
+        if b2 <= a1:
+            return [(b2, a1)]
+        return [(min(a1, b1), max(a1, b1)), (min(a2, b2), max(a2, b2))]
+
+    def middle(a1: float, a2: float, b1: float, b2: float) -> float:
+        low, high = max(a1, b1), min(a2, b2)  # where both are side by side, else the middle of ``rect``
+        return (low + high) / 2 if low < high else (a1 + a2) / 2
+
+    y, x = middle(y1, y2, oy1, oy2), middle(x1, x2, ox1, ox2)
+    lines = [((a, y, b, y), b - a) for a, b in spans(x1, x2, ox1, ox2)]
+    lines += [((x, a, x, b), b - a) for a, b in spans(y1, y2, oy1, oy2)]
+    return [(line, length) for line, length in lines if length > 0.5]

@@ -46,7 +46,7 @@ detiene y la consola muestra la traza, con una notificación que nombra el error
 
 ## La consola
 
-El panel **Consola** (dock inferior, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd> o **Ver → Consola**) muestra lo
+El panel **Consola** (dock inferior, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd> o **Ver → Paneles → Consola**) muestra lo
 que hace el formulario en ejecución sin salir del editor:
 
 ![La consola después de unos clics y un error](../../../../../screenshots/designer-console.png)
@@ -95,7 +95,7 @@ Un **clic derecho** en una línea abre su menú:
 
 ## El panel Logs
 
-**Ver → Logs** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd>) abre el panel **Logs**, el registro del propio editor:
+**Ver → Paneles → Logs** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd>) abre el panel **Logs**, el registro del propio editor:
 todo lo que hace Pyzed Design y cada error que encuentra, mientras que la consola es para tu formulario en ejecución.
 Como cualquier panel, puede ir a otro dock o a una ventana propia.
 

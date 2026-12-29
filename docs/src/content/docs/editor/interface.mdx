@@ -120,11 +120,11 @@ What you can do with them:
 - **Resize** a dock by dragging its edge that faces the canvas.
 - **Hide** a dock with its **×**, or toggle it: <kbd>Ctrl</kbd>+<kbd>B</kbd> (left), <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd>
   (right), <kbd>Ctrl</kbd>+<kbd>J</kbd> (bottom).
-- **Save the layout** with **View → Save layout as…** and switch between layouts from **View → Layouts**. Pyzed
+- **Save the layout** with **View → Layouts → Save layout as…** and switch between layouts from **View → Layouts**. Pyzed
   comes with **Default**, **Coding** (code next to the properties), **Focus** (only the canvas and the right dock),
   **Events and code** and **Code with the forms** (the code editor as a tab beside the forms, the events on the left);
   **Delete this layout** removes one of yours.
-- **Reset** everything with **View → Reset panel layout**. Where each panel is, the tab order, the size of each dock
+- **Reset** everything with **View → Layouts → Reset panel layout**. Where each panel is, the tab order, the size of each dock
   and the panel windows (with their size and position) are saved with your settings and reopen next time.
 
 <Media clip="designer-tabs-anywhere" alt="The Events panel dragged next to the form tabs, a form dragged into the left dock, and both dragged back, with the target lit up and a copy of the tab under the pointer" caption="Any tab goes anywhere: the place it would land in lights up while you drag." />
@@ -157,19 +157,20 @@ or the release notes. The end of the tab row says which view is in front (**Form
 
 ### Toolbar
 
-Under the tabs of a form or component: **New form**, **Open**, **Save**, **New component**; **Undo** and **Redo**;
+Under the tabs of a form or component: **New…**, **Undo** and **Redo**;
 the **align**, **distribute**, **same size** and **center** tools; **Bring to front**, **Send to back** and
-**Delete**; and at the end **Grid**, **Snap**, **Smart guides**, **Resize contents with their anchors**, **Fit
-selection to grid** and **Edit code file** (<kbd>F7</kbd>). Tools that don't apply to the selection are grayed out,
-and every tooltip shows its shortcut. A shader has its own toolbar; see [the Shader view](/pyzed/shading/shader-designer/).
+**Delete**; and at the end **Snap**, **Smart guides**, **Grid**, **Resize contents with their anchors**, **Fit
+selection to grid** and **Edit code file** (<kbd>F7</kbd>). The tools for the selection show while something is
+selected, and every tooltip shows its shortcut. A shader has its own toolbar; see [the Shader view](/pyzed/shading/shader-designer/).
 
 ### Canvas
 
 The form exactly as it will look when it runs, inside a window frame, over a dot grid. Click to select, drag to
-move, pull the handles to resize. Everything about it is in [Toolbox and canvas](/pyzed/editor/toolbox-and-canvas/).
+move, pull the handles to resize. The wheel moves the canvas, <kbd>Ctrl</kbd>+wheel zooms it and
+<kbd>Shift</kbd>+<kbd>1</kbd> shows the whole form again. Everything about it is in [Toolbox and canvas](/pyzed/editor/toolbox-and-canvas/).
 
 <Aside type="note" title="See your form on other systems">
-**View → Preview window frame…** draws the form inside the frame of macOS, Windows 11, GNOME, Ubuntu or KDE Plasma,
+**View → Preview → Preview window frame…** draws the form inside the frame of macOS, Windows 11, GNOME, Ubuntu or KDE Plasma,
 so you can check how it will look there without leaving your computer. It changes nothing in the form.
 </Aside>
 
@@ -185,13 +186,14 @@ The bar at the bottom tells you where you are and toggles a few things with a cl
 | Theme / language | Shown while you preview another theme or language; click to change it. |
 | **macOS**, **Windows 11**... | The window frame the canvas shows; click to pick another. |
 | **12 controls** | How many controls the document has. |
-| **Grid 8px** · **Snap** | Click to toggle the grid and snapping. |
+| **−** **100%** **+** | The canvas's zoom: click the percentage to go back to 100%, and the frame after it to see the whole form. |
+| **Grid 8px** · **Snap** | Shown while the toolbar is hidden: click to toggle the grid and snapping. |
 | `Ln 12, Col 8` · **ty** · **ruff** | While coding: the cursor and the state of the language servers. |
 | **Update to X.Y.Z** | A new version is ready; see [Updates](/pyzed/download/#updates). |
 
-Hide it with **View → Status bar**.
+Hide it with **View → Interface → Status bar**.
 
-<Media src={statusBar} alt="The status bar: pointer position, the selected control sign_in with its size and position, the GNOME frame, 12 controls, Grid 8px and Snap" caption="The status bar with the <code>sign_in</code> button selected." plain />
+<Media src={statusBar} alt="The status bar: pointer position, the selected control sign_in with its size and position, the GNOME frame, 12 controls and the zoom" caption="The status bar with the <code>sign_in</code> button selected." plain />
 
 ## The welcome window
 

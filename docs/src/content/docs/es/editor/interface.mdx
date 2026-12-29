@@ -124,12 +124,12 @@ Qué puedes hacer con ellos:
 - **Cambiar el tamaño** de un dock arrastrando su borde que da al lienzo.
 - **Ocultar** un dock con su **×**, o alternarlo: <kbd>Ctrl</kbd>+<kbd>B</kbd> (izquierdo),
   <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> (derecho), <kbd>Ctrl</kbd>+<kbd>J</kbd> (inferior).
-- **Guardar la distribución** con **Ver → Guardar la distribución como…** y cambiar entre distribuciones desde
+- **Guardar la distribución** con **Ver → Distribuciones → Guardar la distribución como…** y cambiar entre distribuciones desde
   **Ver → Distribuciones**. Pyzed trae **Por defecto**, **Programar** (el código junto a las propiedades),
   **Concentración** (solo el lienzo y el dock derecho), **Eventos y código** y **Código con los formularios** (el
   editor de código como una pestaña junto a los formularios y los eventos a la izquierda); **Eliminar esta
   distribución** borra una tuya.
-- **Restablecer** todo con **Ver → Restablecer los paneles**. Dónde está cada panel, el orden de las pestañas, el tamaño
+- **Restablecer** todo con **Ver → Distribuciones → Restablecer los paneles**. Dónde está cada panel, el orden de las pestañas, el tamaño
   de cada dock y las ventanas de paneles (con su tamaño y posición) se guardan con tus ajustes y se reabren la próxima
   vez.
 
@@ -167,21 +167,21 @@ Python, la referencia o las notas de la versión. El final de la fila de pestañ
 
 ### Barra de herramientas
 
-Bajo las pestañas de un formulario o componente: **Nuevo formulario**, **Abrir**, **Guardar**, **Nuevo componente**;
-**Deshacer** y **Rehacer**; las herramientas de **alinear**, **distribuir**, **mismo tamaño** y **centrar**; **Traer
-al frente**, **Enviar al fondo** y **Eliminar**; y al final **Cuadrícula**, **Ajustar**, **Guías inteligentes**,
+Bajo las pestañas de un formulario o componente: **Nuevo…**, **Deshacer** y **Rehacer**; las herramientas de **alinear**, **distribuir**, **mismo tamaño** y **centrar**; **Traer
+al frente**, **Enviar al fondo** y **Eliminar**; y al final **Imán**, **Guías inteligentes**, **Cuadrícula**,
 **Redimensionar el contenido con sus anclajes**, **Ajustar la selección a la cuadrícula** y **Editar el código**
-(<kbd>F7</kbd>). Las herramientas que no se aplican a la selección aparecen en gris, y cada tooltip muestra su atajo.
-Un shader tiene su propia barra; ver [la vista Shader](/pyzed/es/shading/shader-designer/).
+(<kbd>F7</kbd>). Las herramientas de la selección aparecen cuando hay algo seleccionado, y cada tooltip muestra su
+atajo. Un shader tiene su propia barra; ver [la vista Shader](/pyzed/es/shading/shader-designer/).
 
 ### Lienzo
 
 El formulario tal como se verá al ejecutarse, dentro de un marco de ventana, sobre una cuadrícula de puntos. Haz clic
-para seleccionar, arrastra para mover, tira de las asas para cambiar el tamaño. Todo está en
+para seleccionar, arrastra para mover, tira de las asas para cambiar el tamaño. La rueda mueve el lienzo,
+<kbd>Ctrl</kbd>+rueda lo acerca y <kbd>Shift</kbd>+<kbd>1</kbd> vuelve a mostrar el formulario entero. Todo está en
 [Herramientas y lienzo](/pyzed/es/editor/toolbox-and-canvas/).
 
 <Aside type="note" title="Mira tu formulario en otros sistemas">
-**Ver → Vista previa del marco de ventana…** dibuja el formulario dentro del marco de macOS, Windows 11, GNOME, Ubuntu
+**Ver → Vista previa → Vista previa del marco de ventana…** dibuja el formulario dentro del marco de macOS, Windows 11, GNOME, Ubuntu
 o KDE Plasma, para comprobar cómo se verá allí sin salir de tu equipo. No cambia nada del formulario.
 </Aside>
 
@@ -197,13 +197,14 @@ La barra de abajo te dice dónde estás y alterna algunas cosas con un clic:
 | Tema / idioma | Aparece mientras previsualizas otro tema o idioma; haz clic para cambiarlo. |
 | **macOS**, **Windows 11**... | El marco de ventana que muestra el lienzo; haz clic para elegir otro. |
 | **12 controles** | Cuántos controles tiene el documento. |
-| **Cuadrícula 8px** · **Ajustar** | Haz clic para activar o desactivar la cuadrícula y el ajuste. |
+| **−** **100 %** **+** | El zoom del lienzo: clic en el porcentaje para volver al 100 %, y en el marco de después para ver el formulario entero. |
+| **Cuadrícula 8px** · **Ajustar** | Con la barra de herramientas oculta: clic para activar o desactivar la cuadrícula y el ajuste. |
 | `Ln 12, Col 8` · **ty** · **ruff** | Mientras programas: el cursor y el estado de los servidores de lenguaje. |
 | **Actualizar a X.Y.Z** | Hay una versión nueva lista; ver [Actualizaciones](/pyzed/es/download/#actualizaciones). |
 
-Ocúltala con **Ver → Barra de estado**.
+Ocúltala con **Ver → Interfaz → Barra de estado**.
 
-<Media src={statusBar} alt="La barra de estado: posición del puntero, el control sign_in seleccionado con su tamaño y posición, el marco GNOME, 12 controles, Cuadrícula 8px y Ajustar" caption="La barra de estado con el botón <code>sign_in</code> seleccionado." plain />
+<Media src={statusBar} alt="La barra de estado: posición del puntero, el control sign_in seleccionado con su tamaño y posición, el marco GNOME, 12 controles y el zoom" caption="La barra de estado con el botón <code>sign_in</code> seleccionado." plain />
 
 ## La ventana de bienvenida
 

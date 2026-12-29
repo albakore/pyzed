@@ -1208,6 +1208,9 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             on_end.clone(),
         )
         .into(),
+        Kind::Board { child, props } => {
+            crate::board::Board::new(build(py, child, ctx), props.clone()).into()
+        }
         Kind::Styled(props) => {
             let inner = if props.defaults {
                 Ctx {

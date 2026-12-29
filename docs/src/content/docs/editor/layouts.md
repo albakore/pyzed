@@ -39,7 +39,7 @@ flowchart TB
 - **Add inside…**: the **+** on the container's outline row, or its context menu, opens the Add control list.
 - **Group**: select some controls and press <kbd>Ctrl</kbd>+<kbd>G</kbd> to put them in an invisible panel that
   wraps them exactly, without moving them. <kbd>Shift</kbd>+<kbd>A</kbd> (**Add auto layout**) wraps them in a
-  flex row or column instead, guessed from how they are placed. **Edit → Group in a row / column / grid** (palette)
+  flex row or column instead, guessed from how they are placed. **☰ → Arrange → Group in a row / column / grid** (palette)
   and the context menu offer every kind, including **Group in a panel**.
 - **Ungroup**: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> on a container takes its children out and removes it.
   They keep the place and size they had on the canvas, even the ones a flex row stretched.

@@ -14,7 +14,7 @@ reject the whole run at once.
 
 ## Getting started
 
-1. Open the panel: the **Agent** tab in the right dock, **View → Agent panel**, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>.
+1. Open the panel: the **Agent** tab in the right dock, **View → Panels → Agent**, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>.
 2. The first time, the panel asks you to **connect a model** and lists the main providers. Click one to
    [sign in with the browser](#signing-in), or **All providers…** for the rest.
 3. Type what you want and press <kbd>Enter</kbd>.
@@ -210,7 +210,7 @@ running the app.
 
 ## Generating forms and components
 
-**View → Generate a form with AI…** and **Generate a component with AI…** (also in the command palette) open the
+**☰ → Generate with AI** has a form and a component (also in the command palette): both open the
 panel with the start of the request written for you: finish the sentence and press <kbd>Enter</kbd>. For example:
 
 > Create a new form for a customer: name, email, a country drop-down and Save / Cancel buttons; Save validates

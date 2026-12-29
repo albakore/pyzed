@@ -21,7 +21,7 @@ import threading
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
 
 from .. import _core, _platform, ui, updater
 from ..app import App, renderer_info
@@ -32,6 +32,7 @@ from .. import brand
 from .. import package_managers as _package_managers
 from .. import rendering as _rendering
 from . import binding as _binding
+from . import canvas as _canvas
 from . import spacing
 from . import code as _code
 from . import components as _components
@@ -49,6 +50,7 @@ from . import roles as _roles
 from . import new as _new
 from .console import ConsoleController
 from . import logs as _logs
+from . import menus as _menus
 from . import locale as _locale
 from .locale import tr
 from .code_panel import CodeAssist
@@ -84,6 +86,8 @@ from . import trust as _trust
 
 Rect = Tuple[float, float, float, float]
 TITLE_HEIGHT = 34.0
+#: Windows narrower than this show the canvas switches of the toolbar as icons.
+NARROW = 1360.0
 
 #: Files the designer opens: forms and components designed visually.
 DOCUMENT_SUFFIXES = (SUFFIX, _scene.SUFFIX, _shader_doc.SUFFIX)
@@ -116,6 +120,12 @@ class Drag:
     absolute: Dict[str, Rect] = field(default_factory=dict)
     #: rectangles of what is inside the form or container being resized, to follow their anchors
     inside: Dict[str, Rect] = field(default_factory=dict)
+    #: a selected control pressed with Shift or Ctrl: it leaves the selection unless it is dragged
+    deselect: Optional[str] = None
+    #: the selection before the drag, to go back to: a band that adds to it, or copies that Escape removes
+    before: List[str] = field(default_factory=list)
+    #: the copies an Alt drag moves instead of the originals
+    copies: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -194,6 +204,8 @@ class Designer(App):
         self.pointer: Tuple[float, float] = (0.0, 0.0)
         self.view_pointer: Tuple[float, float] = (0.0, 0.0)
         self.guides: List[Rect] = []
+        #: The distances shown while Alt is held: lines and their lengths (see ``canvas.measures``).
+        self.measures: List[Tuple[Rect, float]] = []
         self.drop_name: Optional[str] = None
         #: the context menu: control name and where it opens, in window coordinates
         self.menu: Optional[Tuple[str, float, float]] = None
@@ -242,12 +254,17 @@ class Designer(App):
         # panels in windows of their own, panel tab drags and work layouts
         self.dock_windows = DockWindows(self)
         self.app_menu: Optional[str] = None  # the title bar menu that is open: "file", "view" or "help"
+        self.submenu: Optional[str] = None  # the submenu open beside it (see ``menus.MENUS``)
         self.new_state: Dict[str, str] = {}
         self.left_ratio = 0.62
         #: How much of the area under the toolbox the Outline takes in a component (the Members list gets the rest).
         self.members_ratio = 0.5
         self.toolbox_query = ""
+        #: What the Properties panel is filtered by.
+        self.prop_query = ""
         self.name_buffer = ""
+        self.renaming: Optional[str] = None  # the control being renamed in the outline
+        self.outline_view: Tuple[float, float] = (0.0, 200.0)  # the part of the outline in sight: from, height
         self.folded: set = set()  # containers folded in the outline
         self.members_open: set = set()  # placed components whose properties and methods the outline lists
         self.collapsed_sections: set = set()  # property groups folded in the Properties panel
@@ -427,11 +444,83 @@ class Designer(App):
         self.name_buffer = primary.name if primary else ""
         self.menu = None
         self.color_picker = None
+        self.renaming = None
 
     def select_form(self) -> None:
         """Clears the selection, so the Properties panel shows the form itself."""
         self.doc.select(None)
         self._selection_changed()
+
+    def outline_scrolled(self, info: Dict[str, float]) -> Any:
+        """Notes the part of the outline in sight."""
+        self.outline_view = (info["y"], info["height"])
+        return _core.UNCHANGED
+
+    def reveal_row(self) -> Any:
+        """Scrolls the outline to the primary control, unfolding what holds it, when its row is out of sight."""
+        primary = self.doc.primary
+        if primary is None:
+            return None
+        self.folded.difference_update(c.name for c in self.doc.form.ancestors(primary.name))
+        names = panels.outline_names(self)
+        y = (names.index(primary.name) + 1) * panels.OUTLINE_ROW  # the form's row goes first
+        top, height = self.outline_view
+        if top <= y and y + panels.OUTLINE_ROW <= top + height:
+            return None
+        return _core.Command.scroll_to(panels.OUTLINE_ID, y=max(y - height / 2, 0))
+
+    def select_parent(self) -> Any:
+        """Selects the container that holds the selection, or the form when nothing does."""
+        primary = self.doc.primary
+        self.doc.select(primary.parent if primary is not None and len(self.doc.selection) == 1 else None)
+        self._selection_changed()
+        return self.reveal_row()
+
+    def select_step(self, step: int) -> Any:
+        """Selects the next (``1``) or previous (``-1``) control beside the primary one, in the order the
+        fields are read; the first or last of the form when nothing is selected."""
+        form = self.doc.form
+        primary = self.doc.primary
+        rects = self.rects
+        beside = [c for c in form.children(primary.parent if primary is not None else None)
+                  if _components.spec(c.type).visual and self.on_canvas(c) and c.name in rects]
+        if not beside:
+            return None
+        beside.sort(key=lambda c: (rects[c.name][1], rects[c.name][0]))
+        names = [c.name for c in beside]
+        at = names.index(primary.name) if primary is not None and primary.name in names else None
+        self.doc.select(names[(0 if step > 0 else -1) if at is None else (at + step) % len(names)])
+        self._selection_changed()
+        return self.reveal_row()
+
+    # -- the canvas's zoom ----------------------------------------------------------
+    @property
+    def canvas(self) -> "_canvas.CanvasView":
+        """The zoom and position of the document in front."""
+        return _canvas.view(self.doc)
+
+    def canvas_zoomed(self, doc: Document, zoom: float) -> None:
+        """The board of ``doc`` changed its zoom (the wheel with Ctrl, a pinch, fitting it to the space)."""
+        _canvas.view(doc).zoom = zoom
+
+    def zoom_canvas(self, step: int) -> None:
+        """Zooms the canvas in (``1``) or out (``-1``) by one step, or back to 100% (``0``)."""
+        self.canvas.step(step)
+
+    def zoom_to_fit(self) -> None:
+        """Shows the whole form, zooming out when it is larger than the space there is."""
+        self.canvas.show()
+
+    def zoom_to_selection(self) -> None:
+        """Brings the selected controls to the middle of the canvas, as large as they fit."""
+        rects = self.rects
+        boxes = [rects[n] for n in self.doc.selection if n in rects]
+        if not boxes:
+            self.zoom_to_fit()
+            return
+        x1, y1 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+        x2, y2 = max(b[0] + b[2] for b in boxes), max(b[1] + b[3] for b in boxes)
+        self.canvas.show((x1, y1, x2 - x1, y2 - y1))
 
     def select_from_outline(self, name: str) -> None:
         """Selects the control ``name`` from an outline row and gives the keyboard to the canvas."""
@@ -529,6 +618,10 @@ class Designer(App):
         """Filters the toolbox by ``text``."""
         self.toolbox_query = text
 
+    def set_prop_query(self, text: str) -> None:
+        """Shows only the properties whose name has ``text``."""
+        self.prop_query = text
+
     # -- pointer gestures on the surface ------------------------------------
     def pointer_moved(self, x: float, y: float) -> Any:
         """Pointer over the form, in form coordinates. Redraws only when what is shown depends on it (a carry,
@@ -537,7 +630,7 @@ class Designer(App):
         if self.carry is not None and self.carry.moved:
             self.drop_name = self._carry_container()
             return None
-        if self._grips_changed():
+        if self._grips_changed() or self._measures_changed():
             return None
         self._pointer_moved_at = time.monotonic()
         if self._pointer_refresh is None:
@@ -546,6 +639,13 @@ class Designer(App):
 
     def _grips_changed(self) -> bool:
         return surface.grips(self) != self.shown_grips.get(id(self.doc))
+
+    def _measures_changed(self) -> bool:
+        """Whether the distances shown while Alt is held (see ``canvas.measures``) are not the ones drawn."""
+        found = _canvas.measures(self)
+        changed = found != self.measures
+        self.measures = found
+        return changed
 
     def _refresh_pointer_later(self, delay: float) -> None:
         """Redraws (for the status bar's position) once the pointer has rested ``POINTER_REST`` seconds."""
@@ -599,14 +699,33 @@ class Designer(App):
         self.carry = Carry("tool", [type_], self.window_pointer)
 
     def press_outline(self, name: str) -> None:
-        """Press on an outline row: selects the control and starts a possible drag to reorder it."""
+        """Press on an outline row: selects the control and starts a possible drag to reorder it. With Ctrl it
+        joins or leaves the selection, and with Shift so do the rows from the primary control to it."""
         self.menu = None
+        name = self.finish_rename(name) or name
+        if _canvas.adding():
+            primary = self.doc.primary
+            if _canvas.held("shift") and primary is not None:
+                self.doc.select([primary.name, *self._outline_range(primary.name, name)])
+            else:
+                self.doc.select(name, add=True)
+            self.focus = "canvas"
+            self._selection_changed()
+            return
         if not self.doc.is_selected(name):
             self.select_from_outline(name)
         self.focus = "canvas"
         names = [n for n in self.doc.selection if not any(self.doc.is_selected(a.name)
                                                            for a in self.doc.form.ancestors(n))]
         self.carry = Carry("outline", names or [name], self.window_pointer)
+
+    def _outline_range(self, first: str, last: str) -> List[str]:
+        """The controls listed in the outline from ``first`` to ``last``, in whichever order they are."""
+        names = panels.outline_names(self)
+        if first not in names or last not in names:
+            return [last]
+        a, b = sorted((names.index(first), names.index(last)))
+        return names[a:b + 1]
 
     def hover_outline(self, name: str, y: float, height: float) -> Any:
         """The pointer over an outline row while carrying: before, inside (a container) or after it."""
@@ -733,10 +852,11 @@ class Designer(App):
             self._selection_changed()
 
     def pointer_moved_view(self, x: float, y: float) -> Any:
-        """Pointer anywhere over the surface's scroll view, in view coordinates (redraws only while dragging)."""
+        """Pointer anywhere over the canvas, in the coordinates of what it shows, whatever the zoom (redraws only
+        while dragging)."""
         self.view_pointer = (x, y)
         if self.drag is None:
-            return _core.UNCHANGED
+            return None if self._measures_changed() else _core.UNCHANGED
         self._drag_to()
         return None
 
@@ -808,22 +928,30 @@ class Designer(App):
             found = form.get(found.parent) if found.parent else None
         return found.name if found is not None else None
 
-    def press_control(self, name: str) -> None:
+    def press_control(self, name: str) -> Any:
         """Mouse press on the control ``name``: selects it and starts moving the selection.
 
-        Pressing a control that is already selected makes it the primary one (the alignment reference).
-        With a tool picked, the press starts placing a new control instead. Locked controls do not move.
+        Pressing a control that is already selected makes it the primary one (the alignment reference); with
+        Shift or Ctrl the control joins or leaves the selection. With a tool picked, the press starts placing a
+        new control instead. Locked controls do not move.
         """
+        name = self.finish_rename(name) or name
         self.focus = "canvas"
         self.menu = None
         if self.tab_editor.active:
             self.tab_editor.click(name)
-            return
+            return None
         if self.tool:
             self.press_empty()
-            return
+            return None
         doc = self.doc
-        if not doc.is_selected(name):
+        deselect = None
+        if _canvas.adding():  # joins the selection; one already in it leaves it, unless it is dragged
+            if doc.is_selected(name):
+                deselect = name
+            else:
+                doc.select(name, add=True)
+        elif not doc.is_selected(name):
             doc.select(name)
         else:  # clicking a selected control makes it the primary one (alignment reference)
             doc.selection.remove(name)
@@ -840,7 +968,11 @@ class Designer(App):
         rects = {c.name: c.rect for c in moving}
         if rects:
             starts = {n: (*absolute[n][:2], r[2], r[3]) if n in absolute else r for n, r in rects.items()}
-            self._start("move", rects=rects, absolute=starts)
+            self._start("move", rects=rects, absolute=starts, deselect=deselect)
+        elif deselect is not None:  # locked: nothing to drag
+            doc.select(deselect, add=True)
+            self._selection_changed()
+        return self.reveal_row()
 
     def press_handle(self, handle: str) -> None:
         """Mouse press on the resize ``handle`` ("n", "se", ...) of the primary control: resizes it."""
@@ -862,16 +994,30 @@ class Designer(App):
         With a tool picked it starts placing a control (click or drag a rectangle); otherwise it clears
         the selection and starts a rubber band selection.
         """
+        self.finish_rename()
         self.focus = "canvas"
         self.menu = None
         if self.tab_editor.active:  # numbering fields: an empty spot does nothing
             return
         if self.tool:
             self._start("create")
-        else:
+            return
+        before = list(self.doc.selection) if _canvas.adding() else []
+        if not before:
             self.doc.select(None)
             self._selection_changed()
-            self._start("band")
+        self._start("band", before=before)
+
+    def press_canvas(self, x: float, y: float) -> None:
+        """Mouse press on the canvas outside the form: like on an empty spot of the form, so a rubber band can
+        start out there."""
+        ox, oy = surface.form_origin(self)
+        self.view_pointer = (x, y)
+        self.pointer = (x - ox, y - oy)
+        if self.tool:  # a control goes inside the form
+            self.pointer = (min(max(self.pointer[0], 0.0), self.doc.form.width),
+                            min(max(self.pointer[1], 0.0), self.doc.form.height))
+        self.press_empty()
 
     def _drag_to(self) -> None:
         drag = self.drag
@@ -881,15 +1027,21 @@ class Designer(App):
         grid = form.grid
         dx = self.view_pointer[0] - drag.origin[0]
         dy = self.view_pointer[1] - drag.origin[1]
-        if abs(dx) + abs(dy) > 2:
+        if not drag.moved and abs(dx) + abs(dy) > 2 * _canvas.view(doc).unit:
             drag.moved = True
+            if drag.mode == "move" and _canvas.held("alt"):
+                self._drag_copies(drag)
         if not drag.moved:
             return
+        snapping = self.snap and not _canvas.held("ctrl", "cmd")
         if drag.mode == "move":
             self._drag_move(dx, dy)
         elif drag.mode == "resize":
             (name, start), = drag.rects.items()
-            x, y, w, h = geometry.resize(start, drag.handle or "se", dx, dy, grid=grid, snapping=self.snap)
+            handle = drag.handle or "se"
+            x, y, w, h = geometry.resize(start, handle, dx, dy, grid=grid, snapping=snapping)
+            if _canvas.held("shift"):
+                x, y, w, h = _canvas.keep_ratio(start, (x, y, w, h), handle)
             control = form.get(name)
             parent = form.get(control.parent) if control is not None and control.parent else None
             limit = (parent.width, parent.height) if parent is not None else (form.width, form.height)
@@ -907,6 +1059,21 @@ class Designer(App):
             form.width = max(geometry.snap(start[2] + dx, grid, self.snap), 120)
             form.height = max(geometry.snap(start[3] + dy, grid, self.snap), 80)
             self._follow_anchors(None, start)
+
+    def _drag_copies(self, drag: Drag) -> None:
+        """Alt held as a move starts: the originals stay where they are and copies of them move."""
+        doc = self.doc
+        moving = list(drag.rects)
+        drag.before = list(doc.selection)
+        drag.deselect = None
+        doc.select(moving)
+        names = doc.duplicate(0, commit=False)
+        if len(names) != len(moving):
+            return
+        drag.copies = names
+        drag.rects = {new: drag.rects[old] for old, new in zip(moving, names)}
+        drag.absolute = {new: drag.absolute.get(old, drag.rects[new]) for old, new in zip(moving, names)}
+        self._selection_changed()
 
     def _follow_anchors(self, parent: Optional[str], start: Rect) -> None:
         """While the form or container ``parent`` is resized from ``start``, what is inside follows its anchors."""
@@ -928,8 +1095,12 @@ class Designer(App):
         else:
             primary_rect = absolute[primary.name]
         px, py = primary_rect[0], primary_rect[1]
-        nx = geometry.snap(px + dx, form.grid, self.snap)
-        ny = geometry.snap(py + dy, form.grid, self.snap)
+        straight = _canvas.held("shift")
+        if straight:
+            dx, dy = _canvas.one_axis(dx, dy)
+        free = _canvas.held("ctrl", "cmd")  # no snapping while it is held
+        nx = geometry.snap(px + dx, form.grid, self.snap and not free) if dx or not straight else px
+        ny = geometry.snap(py + dy, form.grid, self.snap and not free) if dy or not straight else py
         # keep the whole group inside the form (in absolute coordinates: some may be in containers)
         x1 = min(r[0] for r in absolute.values())
         y1 = min(r[1] for r in absolute.values())
@@ -938,7 +1109,7 @@ class Designer(App):
         ddx = max(-x1, min(nx - px, form.width - x2))
         ddy = max(-y1, min(ny - py, form.height - y2))
         self.guides = []
-        if self.smart_guides:
+        if self.smart_guides and not free:
             moving = (x1 + ddx, y1 + ddy, x2 - x1, y2 - y1)
             inside = {c.name for n in drag.rects for c in form.descendants(n)}
             rects = _layout.resolve(form, free=drag.rects.keys())
@@ -946,6 +1117,8 @@ class Designer(App):
                       if c.name not in drag.rects and c.name not in inside and c.visible and c.name in rects
                       and _components.spec(c.type).visual]
             gx, gy, self.guides = geometry.smart_guides(moving, others, (form.width, form.height))
+            if straight:  # it stays on its line: no pull to the sides
+                gx, gy = (gx if dx else 0.0), (gy if dy else 0.0)
             ddx += gx
             ddy += gy
         sx, sy = drag.start
@@ -1009,8 +1182,11 @@ class Designer(App):
                 hit = [c.name for c in form.controls if c.name in rects and _components.spec(c.type).visual
                        and c.name not in hidden and geometry.intersects(rects[c.name], band)]
                 # a container and what is inside it move together: keep the outermost
-                doc.select([n for n in hit if not any(a.name in hit for a in form.ancestors(n))])
+                doc.select([*drag.before, *(n for n in hit if not any(a.name in hit for a in form.ancestors(n)))])
                 self._selection_changed()
+        elif drag.deselect is not None and not drag.moved:
+            doc.select(drag.deselect, add=True)
+            self._selection_changed()
         elif drag.mode == "move" and drag.moved:
             self._drop(list(drag.rects), target, moving_rects)
         elif drag.moved:
@@ -1271,8 +1447,20 @@ class Designer(App):
         def setter(value: Any) -> None:
             if prop.kind == "number" and isinstance(value, float) and value.is_integer():
                 value = int(value)
-            self.doc.set_prop(name, prop.name, value)
+            names = [n for n in self.edited(name) if n is not None]
+            if len(names) > 1:
+                self.doc.set_props(names, prop.name, value)
+            else:
+                self.doc.set_prop(name, prop.name, value)
         return setter
+
+    def edited(self, name: Optional[str]) -> List[Optional[str]]:
+        """The controls an edit in the Properties panel of control ``name`` changes: with several selected, all
+        of them. Alone (or the form, ``None``), only itself."""
+        doc = self.doc
+        if name is not None and len(doc.selection) > 1 and doc.is_selected(name):
+            return [n for n in doc.selection if doc.form.get(n) is not None]
+        return [name]
 
     def set_form(self, key: str, value: Any) -> None:
         """Sets the form's own setting ``key`` (title, size, grid, ...) to ``value``."""
@@ -1286,15 +1474,28 @@ class Designer(App):
             stored = styling.field_value(key, value)
         except (TypeError, ValueError):
             return
-        self.doc.set_style(name, key, stored)
+        self.set_style_value(name, key, stored)
 
     def set_style_value(self, name: Optional[str], key: str, value: Any) -> None:
         """Stores an already built style value (a background, a shadow) as it is."""
-        self.doc.set_style(name, key, value)
+        names = self.edited(name)
+        if len(names) > 1:
+            self.doc.set_styles(names, {key: value})
+        else:
+            self.doc.set_style(name, key, value)
+
+    def reset_style(self, name: Optional[str], keys: Sequence[str]) -> None:
+        """Takes the style properties ``keys`` back to the component's own look."""
+        self.doc.set_styles(self.edited(name), dict.fromkeys(keys))
 
     def clear_style(self, name: Optional[str]) -> None:
         """Removes every style override of the control ``name`` (the form's when ``None``)."""
-        self.doc.clear_style(name)
+        names = self.edited(name)
+        if len(names) > 1:
+            keys = {key for n in names if n is not None for key in self.doc.form[n].style}
+            self.doc.set_styles(names, dict.fromkeys(sorted(keys)))
+        else:
+            self.doc.clear_style(name)
 
     # -- animations ------------------------------------------------------------------
 
@@ -1384,6 +1585,29 @@ class Designer(App):
     def set_name_buffer(self, text: str) -> None:
         """Keeps the text typed in the Name field until it is committed."""
         self.name_buffer = text
+
+    def start_rename(self, name: str) -> Any:
+        """Turns the name of control ``name`` in the outline into a text field, to type a new one."""
+        if self.doc.form.get(name) is None:
+            return None
+        self.carry = None
+        self.doc.select(name)
+        self._selection_changed()
+        shown = self.show_panel("design")
+        self.renaming = name
+        self.focus = "rename"  # what is typed is not for the canvas
+        field = _core.Command.select_all(panels.RENAME_ID)
+        return field if shown is None else [shown, field]
+
+    def finish_rename(self, name: Optional[str] = None) -> Optional[str]:
+        """Gives the control being renamed in the outline the name typed. Returns ``name``, a control that was
+        pressed meanwhile, as it is called now."""
+        old, self.renaming = self.renaming, None
+        if old is None or self.doc.primary is None:
+            return name
+        self.commit_name()
+        self.focus = "canvas"
+        return self.name_buffer if name == old else name
 
     def commit_name(self) -> None:
         """Renames the primary control to the Name field's text (the document may adjust it).
@@ -1725,6 +1949,7 @@ class Designer(App):
     def toggle_app_menu(self, name: str) -> None:
         """Opens the title bar menu ``name`` ("file", "view" or "help"), or closes it if open."""
         self.app_menu = None if self.app_menu == name else name
+        self.submenu = None
         self.layout.menu = None
 
     def close_app_menu(self) -> None:
@@ -2730,6 +2955,12 @@ class Designer(App):
         """
         if self.dialog == "keymap" and self.keymap_editor.recording is not None:
             return self.keymap_editor.record(combo)
+        if self.renaming is not None and combo in ("enter", "escape"):
+            if combo == "escape":  # the name stays as it was
+                self._selection_changed()
+            self.finish_rename()
+            self.focus = "canvas"
+            return None
         km = _keymap.get()
         reloaded = km.refresh()
         keys = _keymap.normalize(combo) or combo
@@ -2801,6 +3032,8 @@ class Designer(App):
                 self.tool = None
             elif self.focus == "canvas" and self.revealed[0] is not None:
                 self.select_form()  # leave the hidden dialog being edited
+            elif self.focus == "canvas" and self.doc.selection:
+                return self.select_parent()
             return None
         return None if reloaded else _core.UNCHANGED
 
@@ -2829,6 +3062,12 @@ class Designer(App):
             scale = step if where.startswith("grid_") else 1
             dx, dy = moves[where.removeprefix("grid_")]
             return self.doc.nudge(dx * scale, dy * scale)
+        if name == "rename" and self.doc.primary:
+            return self.start_rename(self.doc.primary.name)
+        if name in ("select_next", "select_previous"):
+            return self.select_step(1 if name == "select_next" else -1)
+        if name == "select_parent":
+            return self.select_parent()
         if name == "open_main_event" and self.doc.primary:
             return self.open_default_event(self.doc.primary.name)
         return None
@@ -2856,6 +3095,11 @@ class Designer(App):
             return
         self.drop_name = None
         form = self.doc.form
+        if drag.copies:  # an Alt drag: the copies go, the originals never moved
+            form.remove(drag.copies)
+            self.doc.select(drag.before)
+            self._selection_changed()
+            return
         for name, (x, y, w, h) in drag.rects.items():
             if name == "":
                 form.width, form.height = w, h
@@ -3058,38 +3302,14 @@ class Designer(App):
             return _project_picker.view(self, t)
         if name == "branches":
             return _project_picker.branch_menu(self, t)
-        groups = {"file": ("File", "Run"), "view": ("View",), "help": ("Help",)}[name]
-        km = _keymap.get()
-        items: List[Any] = []
-        for group, actions in _commands.groups():
-            if group not in groups:
-                continue
-            if items:
-                items.append(ui.SEPARATOR)
-            for a in actions:
-                if not a.menu:
-                    continue
-                items.append(ui.MenuItem(a.label, (lambda a=a: self.run_action(a.id)) if a.enabled(self) else None,
-                                         icon=None if a.checked else a.icon, keys=km.keys_for(f"workspace::{a.id}"),
-                                         checked=a.checked(self) if a.checked else None,
-                                         disabled=not a.enabled(self)))
-            if group == "File" and self.prefs.recent:
-                items += [ui.SEPARATOR, tr("Recent")]
-                for path in self.prefs.recent[:5]:
-                    items.append(ui.MenuItem(Path(path).name, lambda path=path: self._open_recent(path),
-                                             icon="layout-template"))
-            if group == "View":
-                items += [ui.SEPARATOR, tr("Panels")]
-                for pid, panel in docks.PANELS.items():
-                    items.append(ui.MenuItem(f"{panel.title}  ·  {self.layout.place_label(pid)}",
-                                             lambda pid=pid: self.run_panel(pid), icon=panel.icon,
-                                             disabled=pid == "code" and self.editing is None
-                                                      and not self.buffers.items))
-                items += [ui.SEPARATOR, tr("Layouts")]
-                for name in self.dock_windows.names():
-                    items.append(ui.MenuItem(tr(name), lambda name=name: self.use_layout(name),
-                                             checked=self.prefs.layout_name == name))
-        return ui.menu(items, width=260, theme=t)
+        return _menus.view(self, name, t, before=name != "file")
+
+    def open_submenu(self, name: str) -> Any:
+        """Opens the submenu ``name`` of the title bar menu that is open."""
+        if self.submenu == name:
+            return _core.UNCHANGED
+        self.submenu = name
+        return None
 
     def run_panel(self, panel: str) -> None:
         """Shows the panel ``panel`` from the View menu, closing the menu."""
@@ -3183,7 +3403,7 @@ class Designer(App):
 
         * create and history: "New…" (a form, a component or a shader, picked in the dialog), undo and redo;
         * the selection: align, distribute and size, then order and delete. These only show while something
-          is selected (a hint takes their place otherwise), so the bar is not a wall of disabled buttons;
+          is selected, so the bar is not a wall of disabled buttons;
         * at the end, how the canvas behaves (grid, snap, guides, anchors) and the code file.
 
         Opening and saving live in the File menu and their shortcuts. The bar scrolls sideways when the
@@ -3240,21 +3460,24 @@ class Designer(App):
                       tool("send-to-back", lambda: self.reorder("back"), "Send to back", command="send_to_back"),
                       tool("trash-2", self.delete, "Delete", command="delete")),
             ]
-        else:
-            groups.append(ui.label(tr("Select controls to align, size and order them"), size="xs",
-                                   color="text_muted", wrap=False, theme=t))
         start: List[Any] = []
         for g in groups:
             if g is not None:
                 start += [sep, g] if start else [g]
-        def switch(label: str, key: str, tip: str, command: Optional[str] = None) -> Any:
+        narrow = bool(count) and self.panes.window_size()[0] < NARROW  # room for the tools of the selection
+
+        def switch(label: str, key: str, icon: str, tip: str, command: Optional[str] = None) -> Any:
+            if narrow:
+                return tool(icon, self.toggle(key), tip, selected=getattr(self, key), command=command)
             keys = _keymap.shown_keys(command) if command else None
             return ui.led_toggle(tr(label), getattr(self, key), lambda _on: self.toggle(key)(), tooltip=tr(tip),
                                  keys=keys, theme=t)
 
         end = [
-            _core.row([switch("Snap", "snap", "Snap to grid"), switch("Guides", "smart_guides", "Smart guides"),
-                       switch("Grid", "show_grid", "Show grid", "grid")], spacing=4, align="center"),
+            _core.row([switch("Snap", "snap", "magnet", "Snap to grid"),
+                       switch("Guides", "smart_guides", "ruler", "Smart guides"),
+                       switch("Grid", "show_grid", "grid-3x3", "Show grid", "grid")], spacing=2 if narrow else 4,
+                      align="center"),
             _core.space(width=6),
             group(tool("anchor", self.toggle_follow_anchors, "Resize contents with their anchors",
                        selected=doc.follow_anchors),
@@ -3288,8 +3511,29 @@ class Designer(App):
                            tooltip=tip, theme=t) if warnings else None,
         ], spacing=2, align="center")
 
+    def canvas_status_items(self, t) -> List[Any]:
+        """The canvas's zoom at the end of the status bar: out, the zoom (a click goes back to 100%), in and fit
+        to the window. The grid and snap switches join them while the toolbar, which has them, is hidden."""
+        if self.nothing_open or self.buffers.current is not None or self.editing is not None:
+            return []
+        grid = [] if self.prefs.show_toolbar else [
+            ui.status_item(tr("Grid {size}px", size=self.doc.form.grid), self.toggle("show_grid"), icon="grid-3x3",
+                           selected=self.show_grid, theme=t),
+            ui.status_item(tr("Snap"), self.toggle("snap"), icon="magnet", selected=self.snap, theme=t)]
+
+        def item(content: Optional[str], action: Any, icon: Optional[str], tip: str, command: str) -> Any:
+            return ui.status_item(content, action, icon=icon, tooltip=tr(tip), keys=_keymap.shown_keys(command),
+                                  theme=t)
+
+        return [*grid, _core.row([
+            item(None, lambda: self.zoom_canvas(-1), "minus", "Zoom out", "zoom_out"),
+            item(self.canvas.label, lambda: self.zoom_canvas(0), None, "Back to 100%", "zoom_100"),
+            item(None, lambda: self.zoom_canvas(1), "plus", "Zoom in", "zoom_in"),
+            item(None, self.zoom_to_fit, "scan", "Fit the form to the window", "zoom_fit"),
+        ], spacing=0, align="center")]
+
     def status_bar(self, t) -> Any:
-        """Returns the status bar: pointer position, selection, tool hint, control count, grid and snap.
+        """Returns the status bar: pointer position, selection, tool hint, control count and the canvas's zoom.
 
         While editing code it also shows the cursor position and the language servers.
         """
@@ -3330,9 +3574,7 @@ class Designer(App):
                            icon="app-window", tooltip=tr("Window frame shown around the form")),
             ui.status_item(tr("{count} controls", count=len(doc.form.controls)), icon="layers")
             if not self.nothing_open else None,
-            ui.status_item(tr("Grid {size}px", size=doc.form.grid), self.toggle("show_grid"), icon="grid-3x3",
-                           selected=self.show_grid),
-            ui.status_item(tr("Snap"), self.toggle("snap"), icon="magnet", selected=self.snap),
+            *self.canvas_status_items(t),
         ]
         if self.buffers.current is not None:
             line, column = self.assist.cursor
@@ -3382,9 +3624,11 @@ class Designer(App):
                 if self.dialog_path and self.dialog_path.lower() not in p.as_posix().lower():
                     continue
                 kind, icon = FILE_KINDS.get(p.suffix, ("File", "file"))
-                rows.append(ui.list_item(p.as_posix(), lambda p=p: self.open_path(p), icon=icon,
-                                         end=ui.label(tr(kind), size="xs", color="text_muted", theme=t), inset=True,
-                                         theme=t))
+                folder = "" if p.parent == Path(".") else p.parent.as_posix()
+                rows.append(ui.list_item(p.name, lambda p=p: self.open_path(p), icon=icon, end=_core.row([
+                    ui.label(folder, size="xs", mono=True, color="text_muted", wrap=False, theme=t),
+                    _core.container(ui.label(tr(kind), size="xs", color="text_muted", theme=t), width=84,
+                                    align_x="end")], spacing=8, align="center"), inset=True, theme=t))
             if not rows:
                 rows = [ui.label(tr("No Pyzed files here; type a path above or browse."), size="sm",
                                  color="text_muted", theme=t)]
@@ -3392,12 +3636,10 @@ class Designer(App):
                 _core.column([
                     ui.input(self.dialog_path, self.set_dialog_path, placeholder=tr("Filter or type a path…"),
                              icon="search", on_submit=lambda: self.open_path(self.dialog_path), theme=t),
-                    _core.container(_core.scrollable(_core.column(rows, width="fill")), height=300),
+                    _core.container(panels.scroll_panel(_core.column(rows, width="fill")), height=340),
                 ], spacing=10),
-                title=tr("Open file"), on_close=self.close_dialog, width=560, theme=t,
-                footer=[ui.label(".pzform  .pzcomp  .pzshad  .pzanim", size="xs", mono=True, color="text_muted",
-                                 theme=t),
-                        _core.space(width="fill"),
+                title=tr("Open file"), on_close=self.close_dialog, width=640, theme=t,
+                footer=[_core.space(width="fill"),
                         ui.button(tr("Browse…"), self.browse_open, icon="folder-search", variant="ghost", theme=t),
                         ui.button(tr("Cancel"), self.close_dialog, variant="ghost", theme=t)])
         if self.dialog == "icon_picker":

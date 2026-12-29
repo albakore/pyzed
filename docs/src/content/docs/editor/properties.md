@@ -11,11 +11,22 @@ The **Properties** panel (right dock) edits whatever is selected. Its content ch
 | --- | --- |
 | Nothing | The **form** itself: window, look, global style and designer settings. In a component, the [Component panel](/pyzed/editor/component-designer/#the-component-panel). |
 | One control | Its name, **Position** first, then its own properties by group, **Behavior**, its style (**Text**, **Fill**, **Border**, **Spacing**), **Effects** and **Animation**. |
-| Several controls | Alignment, distribution and same-size tools. |
+| Several controls | Alignment and distribution, and what they have in common: position, size, shared properties, behavior and style. |
 
 Every section is collapsible: click its header to fold it. The folded sections are remembered while the editor is
 open, so you can keep only the ones you use. Every change is one undo step, and typing in a field merges into a
 single step.
+
+### Find a property
+
+**Search properties…**, at the top of the panel, leaves only the rows whose name has what you type, in English or in
+the editor's language, from every section at once. **×** brings the rest back.
+
+### What you changed
+
+The name of a property that is not at its default stands out from the others. Point at its row and a **↺** button
+shows: it takes the property back to the default. A style field you have not set shows **Auto** (or **none**), and
+dragging it starts from the value the theme gives.
 
 ### Number fields
 
@@ -202,9 +213,17 @@ in WinForms:
 
 ## Several controls
 
-With two or more controls selected the panel shows **Align** (left edges, centers, right edges, top edges,
-middles, bottom edges) and **Spacing and size** (distribute horizontally or vertically, same width, same height).
-They work as the [toolbar buttons](/pyzed/editor/toolbox-and-canvas/#align-distribute-and-size).
+With two or more controls selected, a change in the panel reaches **all of them** and is one undo step:
+
+- **Position** aligns and distributes them, as the
+  [toolbar buttons](/pyzed/editor/toolbox-and-canvas/#align-distribute-and-size) do, and sets their X, Y, width and
+  height.
+- Then come the properties **every one of them has**: two buttons share their text, variant and icon; a button and a
+  check box, only the text.
+- **Behavior** (visible, enabled, locked), the **style** sections and **Effects** work as with one control.
+
+A **≠** next to a name says the controls have different values there. The field shows the one of the
+[primary control](/pyzed/editor/toolbox-and-canvas/#selecting).
 
 ## The form
 
@@ -214,7 +233,7 @@ Click an empty spot of the canvas, or the first row of the outline, to edit the 
 | --- | --- | --- |
 | **Window** | **Name** | The form's name: the file name and the prefix of the form's handlers. |
 | | **Title** | The window title. |
-| | **Width**, **Height** | The window's size (also the grip under the canvas). |
+| | **Size** | The window's width and height (also the grip under the canvas). |
 | | **Resizable** | Whether the user can resize the running window. |
 | | **Direction** | *Auto (language)*, *Left to right* or *Right to left*: a right-to-left form places its controls from the right edge when it runs ([Right-to-left languages](/pyzed/guides/rtl/)). |
 | **Look** | **Theme** | Any registered theme: One Dark, One Light, Ayu, Gruvbox... or your own. |

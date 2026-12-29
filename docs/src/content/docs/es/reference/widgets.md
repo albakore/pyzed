@@ -1338,7 +1338,7 @@ Detecta eventos del ratón sobre su contenido.
 | `on_scroll` | Callable que recibe `(dx, dy)` en líneas al usar la rueda. |
 | `on_middle_press` | Clic con el botón central. |
 | `on_middle_release` | Se suelta el botón central (para desplazar la vista, por ejemplo). |
-| `cursor` | `"pointer"`, `"text"`, `"grab"`, `"grabbing"`, `"crosshair"`, `"not-allowed"`, `"resize-horizontal"`, `"resize-vertical"`, `"move"` o `"default"`. |
+| `cursor` | `"pointer"`, `"text"`, `"grab"`, `"grabbing"`, `"crosshair"`, `"not-allowed"`, `"resize-horizontal"`, `"resize-vertical"`, `"resize-diagonal-down"`, `"resize-diagonal-up"`, `"move"` o `"default"`. |
 
 ### `hover`
 

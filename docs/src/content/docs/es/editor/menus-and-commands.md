@@ -21,28 +21,41 @@ esas vistas. En el centro: **Ejecutar** (<kbd>F5</kbd>), **Detener** y el buscad
 
 ![El menú ☰ con archivos recientes](../../../../assets/editor/menu-file.png)
 
+Una fila con **›** abre otro menú a su lado cuando el puntero llega a ella.
+
 | Entrada | Teclas | Hace |
 | --- | --- | --- |
 | Nuevo formulario… | <kbd>Ctrl</kbd>+<kbd>N</kbd> | El diálogo Nuevo, en Formulario. |
 | Nuevo componente… | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> | El diálogo Nuevo, en Componente. |
+| **Generar con IA ›** | | Un formulario o un componente: abre el agente con el comienzo de una petición ("Crea un formulario nuevo para…") para que la completes. |
 | Abrir… | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Lista los formularios, componentes, shaders y bibliotecas de animaciones del proyecto; **Examinar…** para cualquier archivo. |
-| Abrir proyecto reciente… | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd> | El selector de proyectos de la barra de título; ver [Varios proyectos en una ventana](/pyzed/es/editor/projects/#varios-proyectos-en-una-ventana). |
 | Ir a un archivo… | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Busca un archivo del proyecto por su nombre y lo abre; ver [Ir a un archivo](/pyzed/es/editor/projects/#ir-a-un-archivo). |
+| Abrir proyecto reciente… | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd> | El selector de proyectos de la barra de título; ver [Varios proyectos en una ventana](/pyzed/es/editor/projects/#varios-proyectos-en-una-ventana). |
+| **Archivos recientes ›** | | Los últimos archivos abiertos. |
 | Guardar | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Guarda el documento y su código. |
 | Guardar como… | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Guarda en una ruta nueva. |
+| Exportar aplicación… | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | Crea los instaladores de tu app; ver [Exportar](/pyzed/es/editor/exporting/). |
+| **Editar ›**, **Organizar ›** | | Los [comandos de edición](#comandos-de-edición). |
+| **Ejecutar ›** | | Los [comandos de ejecución](#comandos-de-ejecución). |
 | Ajustes… | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Los [ajustes](/pyzed/es/editor/settings/). |
-| *Recientes* | | Los cinco últimos archivos abiertos. |
+| Editor de keymap… | <kbd>Ctrl</kbd>+<kbd>K</kbd> <kbd>Ctrl</kbd>+<kbd>S</kbd> | El [editor de keymap](/pyzed/es/editor/keymap/). |
+
+### Comandos de ejecución
+
+| Comando | Teclas | Hace |
+| --- | --- | --- |
 | Ejecutar | <kbd>F5</kbd> | [Ejecuta](/pyzed/es/editor/console-and-running/) el formulario o muestra la vista previa del componente. |
 | Detener | <kbd>Shift</kbd>+<kbd>F5</kbd> | Cierra el formulario en ejecución. |
 | Ejecutar el script del proyecto | | Inicia el `[tool.pyzed] script` del proyecto con `uv run` (ver [Bienvenida y ejemplos](/pyzed/es/editor/examples/#ejecutarlo)). |
+| Compilar la aplicación para este equipo | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> | Compila la app para este sistema con las últimas opciones de exportación. |
 | Elegir el archivo de inicio… | | Elige el formulario o script desde el que inicia la app (ver [El archivo de inicio](/pyzed/es/editor/projects/#el-archivo-de-inicio)). |
 | Usar este formulario como archivo de inicio | | Hace del formulario abierto el archivo de inicio. |
 | Editar el código | <kbd>F7</kbd> | Abre el archivo de código entero en el editor de código. |
 
 ## Comandos de edición
 
-Los comandos de Editar no tienen menú propio: están en la barra de herramientas, en el menú contextual del control,
-en el teclado y en la paleta de comandos.
+Están en **☰ → Editar** y **☰ → Organizar**, en el menú contextual del control, en el teclado y en la paleta de
+comandos; los más usados están también en la barra de herramientas.
 
 | Comando | Teclas |
 | --- | --- |
@@ -52,7 +65,10 @@ en el teclado y en la paleta de comandos.
 | Eliminar | <kbd>Supr</kbd> |
 | Seleccionar todo | <kbd>Ctrl</kbd>+<kbd>A</kbd> |
 | Añadir control… | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> |
+| Agrupar / Desagrupar | <kbd>Ctrl</kbd>+<kbd>G</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> |
 | Agrupar en una fila / en una columna / en una cuadrícula | |
+| Añadir auto layout | <kbd>Shift</kbd>+<kbd>A</kbd> |
+| Renombrar | <kbd>F2</kbd>, en el lienzo; ver [La estructura](/pyzed/es/editor/toolbox-and-canvas/#la-estructura) |
 | Traer adelante / Enviar atrás | <kbd>Ctrl</kbd>+<kbd>]</kbd> / <kbd>Ctrl</kbd>+<kbd>[</kbd>; ver [Orden z](/pyzed/es/editor/toolbox-and-canvas/#orden-z) |
 | Traer al frente / Enviar al fondo | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>]</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>[</kbd> |
 | Editar orden de tabulación | también en la barra de herramientas; ver [Orden de tabulación](/pyzed/es/editor/toolbox-and-canvas/#orden-de-tabulación) |
@@ -66,24 +82,22 @@ en el teclado y en la paleta de comandos.
 | Entrada | Teclas | Hace |
 | --- | --- | --- |
 | Paleta de comandos… | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | Ejecuta cualquier comando por su nombre. |
-| Panel izquierdo / Panel derecho / Panel inferior | <kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>J</kbd> | Muestra u oculta cada dock (marcado cuando se ve). |
-| Consola | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd> | Muestra la consola y la mantiene abierta. |
-| Logs | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> | Muestra el panel Logs: los eventos y errores del editor. |
-| Panel del agente | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd> | Muestra u oculta el [agente de IA](/pyzed/es/editor/ai-agents/) (marcado cuando se ve). |
-| Generar un formulario con IA… / Generar un componente con IA… | | Abre el agente con el comienzo de una petición ("Crea un formulario nuevo para…") para que la completes. |
-| Mover la pestaña a una ventana nueva / Mover la pestaña a la ventana principal | | Abre el documento que está delante en una ventana propia, o lo devuelve a las pestañas de la ventana principal. Ver [Pestañas de documentos](/pyzed/es/editor/files-and-scripting/#pestañas-de-documentos). |
-| Barra de herramientas, Barra de estado | | Las muestra u oculta. |
+| **Lienzo ›** Acercar / Alejar | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> | El zoom del lienzo; ver [Acercar y moverse por el lienzo](/pyzed/es/editor/toolbox-and-canvas/#acercar-y-moverse-por-el-lienzo). |
+| Zoom al 100 % / Ajustar a la ventana / Zoom a la selección | <kbd>Ctrl</kbd>+<kbd>0</kbd> / <kbd>Shift</kbd>+<kbd>1</kbd> / <kbd>Shift</kbd>+<kbd>2</kbd> | El formulario a su tamaño, entero, o lo que está seleccionado. |
 | Cuadrícula | <kbd>G</kbd> | Muestra u oculta la cuadrícula de puntos. |
-| Ajustar a la cuadrícula | | Activa o desactiva el snap. |
-| Guías inteligentes | | Activa o desactiva las guías de alineación. |
+| Ajustar a la cuadrícula, Guías inteligentes | | Activan o desactivan el snap y las guías de alineación. |
 | Mostrar todos los controles ocultos | | Dibuja atenuados en el lienzo todos los controles ocultos. Apagado, uno oculto solo aparece mientras está seleccionado. |
+| **Vista previa ›** Con tema…, con idioma… | | Muestra el lienzo (y la próxima ejecución) con otro tema o idioma sin cambiar el formulario (marcada mientras está activa). Consulta [Vista previa con otro tema o idioma](/pyzed/es/editor/data-binding/#vista-previa-con-otro-tema-o-idioma). |
 | Vista previa del marco de ventana… | | Muestra el formulario en el lienzo con el marco de ventana de otra plataforma: macOS, Windows 11, GNOME, Ubuntu o KDE Plasma (marcada mientras no es el de este sistema). |
-| Vista previa con tema…, Vista previa con idioma… | | Muestra el lienzo (y la próxima ejecución) con otro tema o idioma sin cambiar el formulario (marcada mientras está activa). Consulta [Vista previa con otro tema o idioma](/pyzed/es/editor/data-binding/#vista-previa-con-otro-tema-o-idioma). |
-| Restablecer los paneles | | Devuelve cada panel a su dock y tamaño iniciales y cierra las ventanas de paneles. |
+| **Paneles ›** Panel izquierdo / derecho / inferior | <kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>J</kbd> | Muestra u oculta cada dock (marcado cuando se ve). |
+| *Una entrada por panel* | | El panel con el dock en el que está (`Propiedades · Derecha`, o `Ventana` si flota): clic para traerlo al frente. |
+| **Distribuciones ›** *Una entrada por distribución* | | Las distribuciones de trabajo (Por defecto, Programar, Concentración, Eventos y código, Código con los formularios, y las tuyas); la que está en uso aparece marcada. |
 | Guardar la distribución como… | | Guarda con un nombre dónde está cada panel, el tamaño de los docks y las ventanas de paneles. |
+| Restablecer los paneles | | Devuelve cada panel a su dock y tamaño iniciales y cierra las ventanas de paneles. |
 | Eliminar esta distribución | | Borra la distribución guardada que está en uso. |
-| *Paneles* | | Una entrada por panel, con el dock en el que está (`Propiedades · Derecha`, o `Ventana` si flota): clic para traerlo al frente. |
-| *Distribuciones* | | Las distribuciones de trabajo (Por defecto, Programar, Concentración, Eventos y código, Código con los formularios, y las tuyas); la que está en uso aparece marcada. |
+| **Interfaz ›** Barra de herramientas, Barra de estado | | Las muestra u oculta. |
+| Ampliar / Reducir / Restablecer el zoom de la interfaz | | El tamaño de todo el editor, del 75 % al 150 %. |
+| Mover la pestaña a una ventana nueva / a la ventana principal | | Abre el documento que está delante en una ventana propia, o lo devuelve a las pestañas de la ventana principal. Ver [Pestañas de documentos](/pyzed/es/editor/files-and-scripting/#pestañas-de-documentos). |
 
 Los interruptores se recuerdan entre sesiones.
 
@@ -114,13 +128,14 @@ Bajo las pestañas de documentos, en grupos de izquierda a derecha:
 1. **Nuevo…** (un formulario, un componente o un shader, a elegir en el diálogo Nuevo), **Deshacer** y **Rehacer**.
 2. Con algo seleccionado: **Alinear a la izquierda, los centros, a la derecha, arriba, al medio, abajo**; **Centrar
    horizontal y verticalmente en el formulario**, luego **Distribuir** (tres o más controles) y **Mismo ancho, alto**
-   (dos o más); **Traer al frente**, **Enviar al fondo** y **Eliminar**. Sin selección, un aviso ocupa su lugar.
+   (dos o más); **Traer al frente**, **Enviar al fondo** y **Eliminar**.
 3. Al final, cómo se comporta el lienzo: **Mostrar la cuadrícula**, **Ajustar a la cuadrícula**, **Guías
    inteligentes**, **Redimensionar el contenido con sus anclajes**, **Ajustar la selección a la cuadrícula** y
    **Editar el código**.
 
 **Abrir** y **Guardar** están en el menú ☰ y en <kbd>Ctrl</kbd>+<kbd>O</kbd> y <kbd>Ctrl</kbd>+<kbd>S</kbd>. Cada botón
-tiene un tooltip con su atajo, y las herramientas de edición se desplazan de lado cuando la ventana es estrecha. Ocúltala con **Ver → Barra de herramientas**. Ver
+tiene un tooltip con su atajo, y las herramientas de edición se desplazan de lado cuando la ventana es estrecha (**Imán**, **Guías** y
+**Cuadrícula** pasan a ser iconos para dejarles sitio). Ocúltala con **Ver → Interfaz → Barra de herramientas**. Ver
 [Herramientas y lienzo](/pyzed/es/editor/toolbox-and-canvas/#alinear-distribuir-e-igualar-tamaños).
 
 ## Paleta de comandos
@@ -176,8 +191,8 @@ propia, el botón del dock ofrece **Devolver todo a los paneles laterales** y la
 ![Moviendo el panel Propiedades a otro dock](../../../../../screenshots/editor-dock-menu.png)
 
 Arrastra el borde de un dock que da al lienzo para cambiar su tamaño (cada dock tiene un tamaño mínimo). Dónde está
-cada panel, qué docks están ocultos, sus tamaños y las ventanas de paneles se guardan con tus ajustes, y **Ver →
-Guardar la distribución como…** los conserva como una distribución de trabajo a la que volver; **Ver → Restablecer los paneles** (o
+cada panel, qué docks están ocultos, sus tamaños y las ventanas de paneles se guardan con tus ajustes, y **Ver → Distribuciones →
+Guardar la distribución como…** los conserva como una distribución de trabajo a la que volver; **Ver → Distribuciones → Restablecer los paneles** (o
 **Ajustes → Paneles → Restablecer**) vuelve a la disposición inicial.
 
 ```mermaid

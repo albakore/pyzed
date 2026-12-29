@@ -120,7 +120,7 @@ from a script and `Control.animations` reads them. To play one from a handler, c
 ## Timeline animations
 
 For animations that move several controls together (an intro, a transition between states), open the
-**Animation** panel from **View → Animation** (`Ctrl+Shift+M`). It edits **clips**: timelines saved in the
+**Animation** panel from **View → Panels → Animation** (`Ctrl+Shift+M`). It edits **clips**: timelines saved in the
 `.pzform` that play the same way as [`pz.AnimationPlayer`](/pyzed/animation/timeline/) does in code.
 
 ![The Animation panel: dragging the playhead through an intro clip makes the title drop in, the subtitle fade in and the Sign in button grow on the form above](/pyzed/media/animation/editor-scrub.webp)
