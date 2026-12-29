@@ -136,7 +136,10 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Ellipsis {
                 wrapping: text::Wrapping::None,
                 letter_spacing: format.letter_spacing,
             };
-            let changed = state.whole.update(definition(self.content.as_str()));
+            if state.whole.update(definition(self.content.as_str())) {
+                // Here and not where it is cut: a row measures it first with all the room.
+                state.cut = None;
+            }
             let whole = state.whole.min_bounds();
             state.shows_cut = whole.width > space + SLACK;
             if !state.shows_cut {
@@ -145,7 +148,7 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Ellipsis {
             if space <= 0.0 {
                 return Size::new(0.0, whole.height);
             }
-            if changed || state.cut.is_none() || state.space != space {
+            if state.cut.is_none() || state.space != space {
                 state.space = space;
                 state.cut = cut(&state.whole, space)
                     .map(|content| Plain::new(definition("").with_content(content)));
