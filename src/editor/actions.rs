@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use iced::Task;
 use iced::widget::scrollable;
-use iced::widget::text_editor::{self, Action, Cursor, Edit, Motion, Position};
+use iced::widget::text_editor::{Action, Cursor, Edit, Motion, Position};
 
 use super::{EditKey, EditorState, Fold, Outcome, scroll_id};
 use crate::widget::PyMsg;
@@ -846,7 +846,7 @@ impl EditorState {
     }
 
     fn restore(&mut self, snapshot: Snapshot) {
-        self.content = text_editor::Content::with_text(&snapshot.text);
+        self.content.set_text(&snapshot.text);
         self.folds = snapshot.folds;
         self.extra.clear();
         let mut cursors = vec![snapshot.primary];
@@ -941,7 +941,7 @@ impl EditorState {
         } else {
             lines
         };
-        self.content = text_editor::Content::with_text(&lines.join("\n"));
+        self.content.set_text(&lines.join("\n"));
         self.extra.clear();
         self.set_cursors(cursors);
     }
