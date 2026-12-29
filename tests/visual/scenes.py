@@ -190,5 +190,5 @@ def window_frame():
         ui.Menu("Edit", [ui.MenuItem("Undo", keys="ctrl-z")]),
     ]
     menu = ui.frame._menu_state(app)  # the File menu is open
-    menu.open, menu.expanded, menu.x = 0, True, 8
+    menu.open, menu.expanded = 0, True
     return app

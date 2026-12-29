@@ -26,6 +26,15 @@ class Node:
         """``widget.on(...)``: an ``events`` node around this one, holding the handlers."""
         return Node("events", (self,), {"cursor": cursor, **handlers})
 
+    def style(self, **props: Any) -> "Node":
+        """``widget.style(...)``: a ``style`` node around this one, holding the properties."""
+        return Node("style", (self,), props)
+
+    def rows(self) -> List["Node"]:
+        """Every row of the virtual list under this node, built."""
+        column = self.find("virtual_column")
+        return [column.args[1](i) for i in range(column.args[0])]
+
     def children(self) -> Iterator["Node"]:
         for value in (*self.args, *self.props.values()):
             yield from _nodes(value)
