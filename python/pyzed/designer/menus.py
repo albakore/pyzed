@@ -77,7 +77,8 @@ MENUS = {
     "view": (
         "palette", LINE,
         Sub("canvas", "Canvas", "frame", (
-            "zoom_in", "zoom_out", "zoom_100", "zoom_fit", "zoom_selection", LINE, "grid", "snap", "guides", LINE,
+            "zoom_in", "zoom_out", "zoom_100", "zoom_fit", "zoom_selection", LINE, "several_sizes",
+            LINE, "grid", "snap", "guides", LINE,
             "quick_bar", "hidden")),
         Sub("preview", "Preview", "palette", ("preview_theme", "preview_language", "preview_frame")),
         Sub("panels", "Panels", "panels-top-left", build=_panels, width=320),

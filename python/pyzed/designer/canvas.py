@@ -42,6 +42,8 @@ class CanvasView:
         self.fit = 0
         #: What to bring into view, in form coordinates; ``None`` is the whole form.
         self.area: Optional[Rect] = None
+        #: The largest zoom it is brought into view with.
+        self.most = 1.0
 
     @property
     def unit(self) -> float:
@@ -53,9 +55,10 @@ class CanvasView:
         """The zoom as shown in the status bar (``"83%"``)."""
         return f"{self.zoom * 100:.0f}%"
 
-    def show(self, area: Optional[Rect] = None) -> None:
-        """Brings ``area`` (the whole form when ``None``) into view."""
+    def show(self, area: Optional[Rect] = None, most: Optional[float] = None) -> None:
+        """Brings ``area`` (the whole form when ``None``) into view, no larger than ``most``."""
         self.area = area
+        self.most = most or (1.0 if area is None else SELECTION_ZOOM)
         self.fit += 1
 
     def step(self, direction: int) -> None:
@@ -69,7 +72,10 @@ class CanvasView:
 
 
 def view(doc: Any) -> CanvasView:
-    """The canvas view of document ``doc`` (made the first time it is shown)."""
+    """The canvas view of document ``doc`` (made the first time it is shown). Its several sizes have their own."""
+    sizes = doc.__dict__.get("_sizes")
+    if sizes is not None and sizes.shown:
+        return sizes.view
     found = doc.__dict__.get("_canvas_view")
     if found is None:
         found = doc._canvas_view = CanvasView()
@@ -145,5 +151,5 @@ def measures(d: "Designer") -> List[Tuple[Rect, float]]:
     for name in doc.selection:
         skip.update(c.name for c in doc.form.descendants(name))
     target = control_at(d, *d.pointer, rects, skip)
-    box = rects[target] if target is not None else (0.0, 0.0, doc.form.width, doc.form.height)
+    box = rects[target] if target is not None else (0.0, 0.0, *d.form_size)
     return geometry.distances((x1, y1, x2 - x1, y2 - y1), box)

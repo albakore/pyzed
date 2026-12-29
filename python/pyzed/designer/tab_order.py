@@ -94,17 +94,18 @@ class TabOrderEditor:
         return order.index(name) + 1 if name in order else None
 
 
-def badge(number: int, picked: bool, t: Theme) -> Any:
-    """The round number shown over a field in tab order mode (filled once clicked in this session)."""
+def badge(number: int, picked: bool, t: Theme, u: float = 1.0) -> Any:
+    """The round number shown over a field in tab order mode (filled once clicked in this session). ``u`` is a pixel
+    of the screen on the canvas."""
     return _core.container(
-        _core.text(str(number), size=11, color=t.background if picked else t.accent, weight="bold"),
-        width=BADGE, height=BADGE, center=True, radius=BADGE / 2,
-        bg=t.accent if picked else t.background, border_color=t.accent, border_width=1.5,
+        _core.text(str(number), size=11 * u, color=t.background if picked else t.accent, weight="bold"),
+        width=BADGE * u, height=BADGE * u, center=True, radius=BADGE * u / 2,
+        bg=t.accent if picked else t.background, border_color=t.accent, border_width=1.5 * u,
     )
 
 
 def banner(d: "Designer", t: Theme) -> Any:
-    """The chip at the top of the form while numbering: what to do, Reset and Done."""
+    """The chip at the top of the canvas while numbering: what to do, Reset and Done."""
     editor = d.tab_editor
     return _core.container(
         _core.row([_icon("list-ordered", size=13, color=t.accent),

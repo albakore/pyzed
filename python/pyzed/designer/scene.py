@@ -38,7 +38,7 @@ from . import components as _components
 from . import scene_code
 from . import type_editor as _type_editor
 from .document import Document
-from .model import Control, Form, check_format
+from .model import Control, Form, check_format, clean_sizes
 
 FORMAT = "pyzed.component/1"
 SUFFIX = ".pzcomp"
@@ -98,8 +98,9 @@ class Scene(Form):
         data = {k: v for k, v in asdict(self).items() if k not in ("controls", "bindings", "title", "events")}
         if not data["extends"]:
             del data["extends"]
-        if not data["tab_order"]:
-            del data["tab_order"]
+        for key in ("tab_order", "sizes"):
+            if not data[key]:
+                del data[key]
         return {
             "format": FORMAT,
             "component": data,
@@ -120,6 +121,7 @@ class Scene(Form):
         scene.title = scene.name
         scene.events = dict(data.get("events") or {})
         scene.controls = [Control.from_dict(c) for c in data.get("controls", [])]
+        scene.sizes = clean_sizes(scene.sizes)
         scene.bindings = {str(k): {str(p): str(e) for p, e in (v or {}).items()}
                           for k, v in (data.get("bindings") or {}).items()}
         return scene

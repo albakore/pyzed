@@ -34,6 +34,7 @@ from . import components as _components
 from . import keymap as _keymap
 from . import docks, motion, spacing, surface
 from . import roles as _roles
+from . import sizes as _sizes
 from .event_log import LOAD_PATIENCE, PATIENCE, QUIET, STUCK, Entry, EventLog, State, Stuck, form_state
 from .locale import tr
 from .model import Control, Form
@@ -48,6 +49,8 @@ STRIP = 30.0 + 5 * ROW
 STRIP_MIN = 30.0 + 2 * ROW
 #: The canvas narrower than this gets shorter lines in the strip.
 NARROW = 600.0
+#: And than this, a switch without words.
+NARROW_SWITCH = 860.0
 #: The least size the running form can be given with its corner.
 MIN_SIZE = (120.0, 80.0)
 
@@ -436,7 +439,11 @@ def trial(d: "Designer", doc: Any = None) -> Trial:
 
 def active(d: "Designer", doc: Any = None) -> bool:
     """Whether ``doc`` (the document in front) is running on the canvas."""
-    doc = d.doc if doc is None else doc
+    return trying(d.doc if doc is None else doc)
+
+
+def trying(doc: Any) -> bool:
+    """Whether ``doc`` is running on the canvas."""
     if getattr(doc, "is_scene", False):
         return _component_view.state(doc).live
     found = getattr(doc, "_trial", None)
@@ -620,10 +627,18 @@ def services_tray(d: "Designer", runtime: FormRuntime, width: float, t: Theme) -
 
 
 def mode_switch(d: "Designer", t: Theme) -> Any:
-    """The Design | Try switch at the start of the toolbar."""
-    return ui.segmented([("design", tr("Design"), "pencil-ruler"), ("try", tr("Try"), "play")],
-                        "try" if active(d) else "design",
-                        lambda mode: start(d) if mode == "try" else stop(d), size="sm", theme=t)
+    """The One size | Several sizes | Try switch at the start of the toolbar."""
+    def pick(mode: str) -> Any:
+        return start(d) if mode == "try" else _sizes.set_on(d, mode == "several")
+
+    short = d.canvas_width() < NARROW_SWITCH
+    options = [("one", tr("One size"), "app-window"), ("several", tr("Several sizes"), "columns-3"),
+               ("try", tr("Try"), "play")]
+    mode = "try" if active(d) else "several" if _sizes.shown(d.doc) else "one"
+    if short:  # no room for the words
+        return _core.row([ui.icon_button(icon, lambda v=value: pick(v), selected=value == mode, tooltip=label, theme=t)
+                          for value, label, icon in options], spacing=2, align="center")
+    return ui.segmented(options, mode, pick, size="sm", theme=t)
 
 
 def toolbar_tools(d: "Designer", t: Theme) -> List[Any]:

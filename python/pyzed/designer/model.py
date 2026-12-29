@@ -183,6 +183,9 @@ class Form:
     autoplay: str = ""
     #: The order Tab moves the keyboard focus in, by control name (``[]``: the order controls are drawn in).
     tab_order: List[str] = field(default_factory=list)
+    #: The other sizes (``[width, height]``) the designer shows the form in with "Several sizes" (``[]``: the ones
+    #: it picks from the form's own). The running form does not use them.
+    sizes: List[List[float]] = field(default_factory=list)
 
     # -- lookup -------------------------------------------------------------
     def get(self, name: str) -> Optional[Control]:
@@ -348,7 +351,7 @@ class Form:
     def to_dict(self) -> Dict[str, Any]:
         """Returns the form as JSON-ready data: ``{"format", "form": settings, "controls": [...]}``."""
         data = {k: v for k, v in asdict(self).items() if k not in ("controls",)}
-        for key in ("style", "animations", "autoplay", "tab_order"):
+        for key in ("style", "animations", "autoplay", "tab_order", "sizes"):
             if not data[key]:
                 del data[key]
         if data.get("direction") == "auto":
@@ -373,6 +376,7 @@ class Form:
         form.controls = [Control.from_dict(c) for c in data.get("controls", [])]
         form._repair_parents()
         form.set_tab_order(n for n in form.tab_order or () if isinstance(n, str))
+        form.sizes = clean_sizes(form.sizes)
         return form
 
     def to_json(self) -> str:
@@ -391,6 +395,16 @@ class Form:
 
 def _overlap(a: Tuple[float, float, float, float], b: Tuple[float, float, float, float]) -> bool:
     return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+def clean_sizes(value: Any) -> List[List[float]]:
+    """The ``sizes`` of a file, without what is not a size."""
+    out: List[List[float]] = []
+    for size in value if isinstance(value, (list, tuple)) else ():
+        if isinstance(size, (list, tuple)) and len(size) == 2 and all(
+                isinstance(n, (int, float)) and not isinstance(n, bool) and 1 <= n <= 20000 for n in size):
+            out.append([size[0], size[1]])
+    return out
 
 
 def identifier(text: str) -> str:
