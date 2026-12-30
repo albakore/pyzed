@@ -629,7 +629,7 @@ def test_uv_project_with_routes(tmp_path):
     toml = (created.root / "pyproject.toml").read_text()
     assert "enable-fallback-search-path = true" in toml  # Pyrefly finds `import helpers` next to a page
     assert project.route_imports(toml) == toml  # added once
-    __import__("tomllib").loads(toml)
+    assert project._loads_toml(toml)["project"]["name"] == "shop"
 
 
 def test_form_from_the_designer_as_a_page(tmp_path):

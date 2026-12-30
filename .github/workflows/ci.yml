@@ -113,6 +113,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45  # a test that hangs would keep the next runs of main waiting for six hours
     strategy:
       fail-fast: false
       matrix:
