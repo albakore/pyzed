@@ -5,6 +5,7 @@ import copy
 import dataclasses
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,8 @@ from pyzed.designer.text_edit import LISTS, TEXTS, Spot, spots
 from pyzed.theme import PYZED_DARK
 
 SIZE = (1360, 850)
+#: The modifier of the shortcuts.
+CMD = "cmd" if sys.platform == "darwin" else "ctrl"
 #: Each control shows at least one text of these, whatever its properties are at first.
 WORDS = "Words"
 #: The components as they come: other tests load examples whose components take the name of some of them.
@@ -221,11 +224,11 @@ def test_keys(app):
         editor = app.text_editor
         yield from click(at(app, "hint"), 2)
         yield from write("Hello")
-        yield from key("b", "ctrl")
-        yield from key("i", "ctrl")
+        yield from key("b", CMD)
+        yield from key("i", CMD)
         style = app.doc.form["hint"].style
         assert (style["weight"], style["italic"]) == ("bold", True) and editor.bold and editor.italic
-        yield from key("z", "ctrl")  # in the text, not in the form
+        yield from key("z", CMD)  # in the text, not in the form
         assert props(app, "hint")["text"] == "It takes a minute" and app.doc.form["hint"].style
         yield from key("Escape")
         assert not editor.active and not app.doc.form["hint"].style and not app.doc.dirty
@@ -242,7 +245,7 @@ def test_keys(app):
         yield from write("Two")
         yield from key("Enter")
         assert not editor.active and props(app, "hint")["text"] == "One\nTwo"
-        yield from key("Enter", "ctrl")
+        yield from key("Enter", CMD)
         assert editor.active and editor.edit.control == "hint"
         yield from key("End")
         yield from key("Enter", "shift")
@@ -366,7 +369,7 @@ def test_a_label_grows_with_its_text(app):
         yield from write(" and it goes on and on until it meets the edge of the form, where it has to wrap")
         assert c.x + c.width == app.doc.form.width and c.height > 30
         yield from write("")
-        yield from key("a", "ctrl")
+        yield from key("a", CMD)
         yield from write("Short")
         assert c.rect == (20, 60, 120, 22)  # never smaller than it was
         yield from key("Enter")
