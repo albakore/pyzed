@@ -22,7 +22,7 @@ import threading
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Any, Callable, Collection, Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
 
 from .. import _core, _platform, ui, updater
 from ..app import App, renderer_info
@@ -37,7 +37,8 @@ from . import canvas as _canvas
 from . import spacing
 from . import code as _code
 from . import components as _components
-from . import agent_panel, code_panel, dialogs, docks, file_scan, geometry, insert_panel, layers_panel, panels
+from . import agent_panel, anchor_panel, code_panel, dialogs, docks, file_scan, geometry, insert_panel, layers_panel
+from . import panels, side_bar
 from . import preferences, project_panel, surface
 from . import agent_thread
 from . import component_view
@@ -84,6 +85,7 @@ from . import indentation as _indentation
 from . import help as _help
 from . import tab_order as _tab_order
 from . import text_edit as _text_edit
+from . import sizes as _sizes
 from . import try_mode
 from .project_search import ProjectSearch
 from . import trust as _trust
@@ -115,11 +117,18 @@ NEW_DOCUMENT_KINDS: List[Tuple[str, str, str, Callable[[], Document]]] = [
 ]
 
 
+def _bounds(rects: Iterable[Rect]) -> Rect:
+    """The left, top, right and bottom of ``rects``."""
+    rects = list(rects)
+    return (min(r[0] for r in rects), min(r[1] for r in rects), max(r[0] + r[2] for r in rects),
+            max(r[1] + r[3] for r in rects))
+
+
 @dataclass
 class Drag:
     """A pointer gesture in progress on the design surface."""
 
-    mode: str  # "move" | "resize" | "create" | "band" | "form"
+    mode: str  # "move" | "resize" | "create" | "band" | "form" | "size"
     origin: Tuple[float, float]  # pointer in view coordinates when it started
     start: Tuple[float, float] = (0.0, 0.0)  # pointer in form coordinates when it started
     rects: Dict[str, Rect] = field(default_factory=dict)
@@ -127,6 +136,8 @@ class Drag:
     moved: bool = False
     #: absolute rectangles of ``rects`` when the gesture started (they differ inside containers)
     absolute: Dict[str, Rect] = field(default_factory=dict)
+    #: the same in the design, when they are moved in another of several sizes
+    design: Dict[str, Rect] = field(default_factory=dict)
     #: rectangles of what is inside the form or container being resized, to follow their anchors
     inside: Dict[str, Rect] = field(default_factory=dict)
     #: a selected control pressed with Shift or Ctrl: it leaves the selection unless it is dragged
@@ -135,6 +146,8 @@ class Drag:
     before: List[str] = field(default_factory=list)
     #: the copies an Alt drag moves instead of the originals
     copies: List[str] = field(default_factory=list)
+    #: the sizes of the form before one of them was dragged
+    sizes: List[List[float]] = field(default_factory=list)
 
 
 @dataclass
@@ -527,17 +540,20 @@ class Designer(App):
         """The zoom and position of the document in front."""
         return _canvas.view(self.doc)
 
-    def canvas_zoomed(self, doc: Document, zoom: float) -> None:
-        """The board of ``doc`` changed its zoom (the wheel with Ctrl, a pinch, fitting it to the space)."""
-        _canvas.view(doc).zoom = zoom
+    def canvas_zoomed(self, view: "_canvas.CanvasView", zoom: float) -> None:
+        """The board of ``view`` changed its zoom (the wheel with Ctrl, a pinch, fitting it to the space)."""
+        view.zoom = zoom
 
     def zoom_canvas(self, step: int) -> None:
         """Zooms the canvas in (``1``) or out (``-1``) by one step, or back to 100% (``0``)."""
         self.canvas.step(step)
 
     def zoom_to_fit(self) -> None:
-        """Shows the whole form, zooming out when it is larger than the space there is."""
-        self.canvas.show()
+        """Shows the whole form (or all its sizes), zooming out when it is larger than the space there is."""
+        if _sizes.shown(self.doc):
+            _sizes.fit(self)
+        else:
+            self.canvas.show()
 
     def zoom_to_selection(self) -> None:
         """Brings the selected controls to the middle of the canvas, as large as they fit."""
@@ -921,7 +937,12 @@ class Designer(App):
         if parent is not None and not all(doc.can_contain(parent, n) for n in names):
             return
         index = self._flow_index(parent, *at, exclude=names)
-        if doc.reparent(names, parent, index=index, at=at):
+        rects, frame = self.rects, _sizes.hand(self)
+        moved = doc.reparent(names, parent, index=index, at=at, rects=rects, commit=False)
+        if moved:
+            for name in moved if frame is not None else ():
+                _sizes.to_design(doc.form, doc.form[name], frame.size, rects)
+            doc.commit()
             self._selection_changed()
 
     def drop_in_outline(self, names: List[str], target: str, zone: str) -> None:
@@ -966,9 +987,20 @@ class Designer(App):
     @property
     def rects(self) -> Dict[str, Rect]:
         """Where every control is drawn; controls being dragged follow the pointer, even out of a flex row."""
+        frame = _sizes.hand(self)
+        return _layout.resolve(self.doc.form, frame.size if frame is not None else None, free=self.dragged)
+
+    @property
+    def dragged(self) -> Collection[str]:
+        """The controls that follow the pointer now."""
         drag = self.drag
-        free = drag.rects.keys() if drag is not None and drag.mode == "move" and drag.moved else ()
-        return _layout.resolve(self.doc.form, free=free)
+        return drag.rects.keys() if drag is not None and drag.mode == "move" and drag.moved else ()
+
+    @property
+    def form_size(self) -> Tuple[float, float]:
+        """The size of the form ``rects`` and ``pointer`` are about: the design's, or the one of several in hand."""
+        frame = _sizes.hand(self)
+        return frame.size if frame is not None else (self.doc.form.width, self.doc.form.height)
 
     @property
     def revealed(self) -> Tuple[Optional[str], Set[str]]:
@@ -1068,7 +1100,15 @@ class Designer(App):
         rects = {c.name: c.rect for c in moving}
         if rects:
             starts = {n: (*absolute[n][:2], r[2], r[3]) if n in absolute else r for n, r in rects.items()}
-            self._start("move", rects=rects, absolute=starts, deselect=deselect)
+            design = {}
+            if _sizes.hand(self) is not None:
+                placed = _layout.resolve(form)
+                for c in moving:
+                    ox, oy = _layout.origin(form, placed, c.parent)
+                    design[c.name] = (ox + c.x, oy + c.y, c.width, c.height)
+                    if c.name in absolute and not _layout.managed(form, c):  # its anchors may stretch it there
+                        starts[c.name] = absolute[c.name]
+            self._start("move", rects=rects, absolute=starts, design=design, deselect=deselect)
         elif deselect is not None:  # locked: nothing to drag
             doc.select(deselect, add=True)
             self._selection_changed()
@@ -1082,11 +1122,13 @@ class Designer(App):
             inside = {c.name: c.rect for c in self.doc.form.descendants(primary.name)}
             self._start("resize", rects={primary.name: primary.rect}, handle=handle, inside=inside)
 
-    def press_form_grip(self) -> None:
-        """Mouse press on the form's corner grip: starts resizing the form."""
+    def press_form_grip(self, edge: str = "se") -> None:
+        """Mouse press on the form's corner grip (or on its right side, ``"e"``, or its bottom, ``"s"``): starts
+        resizing the form."""
         form = self.doc.form
-        self._start("form", rects={"": (0.0, 0.0, form.width, form.height)},
+        self._start("form", rects={"": (0.0, 0.0, form.width, form.height)}, handle=edge,
                     inside={c.name: c.rect for c in form.controls})
+        _sizes.state(self.doc).held = (form.width, form.height)
 
     def press_title(self) -> None:
         """Mouse press on the title bar over the form: selects the form."""
@@ -1124,12 +1166,14 @@ class Designer(App):
     def press_canvas(self, x: float, y: float) -> None:
         """Mouse press on the canvas outside the form: like on an empty spot of the form, so a rubber band can
         start out there."""
+        if _sizes.shown(self.doc):
+            _sizes.nearest(self, x, y)
         ox, oy = surface.form_origin(self)
         self.view_pointer = (x, y)
         self.pointer = (x - ox, y - oy)
         if self.tool:  # a control goes inside the form
-            self.pointer = (min(max(self.pointer[0], 0.0), self.doc.form.width),
-                            min(max(self.pointer[1], 0.0), self.doc.form.height))
+            width, height = self.form_size
+            self.pointer = (min(max(self.pointer[0], 0.0), width), min(max(self.pointer[1], 0.0), height))
         self.press_empty()
 
     def _drag_to(self) -> None:
@@ -1168,10 +1212,14 @@ class Designer(App):
             sx, sy = drag.start
             self.drop_name = self._container_under(sx, sy)
         elif drag.mode == "form":
-            start = drag.rects[""]
-            form.width = max(geometry.snap(start[2] + dx, grid, self.snap), 120)
-            form.height = max(geometry.snap(start[3] + dy, grid, self.snap), 80)
+            start, edge = drag.rects[""], drag.handle or "se"
+            if "e" in edge:
+                form.width = max(geometry.snap(start[2] + dx, grid, self.snap), 120)
+            if "s" in edge:
+                form.height = max(geometry.snap(start[3] + dy, grid, self.snap), 80)
             self._follow_anchors(None, start)
+        elif drag.mode == "size":
+            _sizes.drag_edge(self, dx, dy)
 
     def _drag_copies(self, drag: Drag) -> None:
         """Alt held as a move starts: the originals stay where they are and copies of them move."""
@@ -1186,6 +1234,7 @@ class Designer(App):
         drag.copies = names
         drag.rects = {new: drag.rects[old] for old, new in zip(moving, names)}
         drag.absolute = {new: drag.absolute.get(old, drag.rects[new]) for old, new in zip(moving, names)}
+        drag.design = {new: drag.design[old] for old, new in zip(moving, names) if old in drag.design}
         self._selection_changed()
 
     def _follow_anchors(self, parent: Optional[str], start: Rect) -> None:
@@ -1203,10 +1252,12 @@ class Designer(App):
         form = doc.form
         primary = doc.primary
         absolute = drag.absolute or drag.rects
-        if primary is None or primary.name not in absolute:
-            primary_rect = next(iter(absolute.values()))
+        # in another of several sizes they move as they do there, within what the design holds and on its grid
+        design = drag.design or absolute
+        if primary is None or primary.name not in design:
+            primary_rect = next(iter(design.values()))
         else:
-            primary_rect = absolute[primary.name]
+            primary_rect = design[primary.name]
         px, py = primary_rect[0], primary_rect[1]
         straight = _canvas.held("shift")
         if straight:
@@ -1215,21 +1266,19 @@ class Designer(App):
         nx = geometry.snap(px + dx, form.grid, self.snap and not free) if dx or not straight else px
         ny = geometry.snap(py + dy, form.grid, self.snap and not free) if dy or not straight else py
         # keep the whole group inside the form (in absolute coordinates: some may be in containers)
-        x1 = min(r[0] for r in absolute.values())
-        y1 = min(r[1] for r in absolute.values())
-        x2 = max(r[0] + r[2] for r in absolute.values())
-        y2 = max(r[1] + r[3] for r in absolute.values())
+        x1, y1, x2, y2 = _bounds(design.values())
         ddx = max(-x1, min(nx - px, form.width - x2))
         ddy = max(-y1, min(ny - py, form.height - y2))
         self.guides = []
         if self.smart_guides and not free:
+            x1, y1, x2, y2 = _bounds(absolute.values())
             moving = (x1 + ddx, y1 + ddy, x2 - x1, y2 - y1)
             inside = {c.name for n in drag.rects for c in form.descendants(n)}
-            rects = _layout.resolve(form, free=drag.rects.keys())
+            rects = self.rects
             others = [rects[c.name] for c in form.controls
                       if c.name not in drag.rects and c.name not in inside and c.visible and c.name in rects
                       and _components.spec(c.type).visual]
-            gx, gy, self.guides = geometry.smart_guides(moving, others, (form.width, form.height))
+            gx, gy, self.guides = geometry.smart_guides(moving, others, self.form_size)
             if straight:  # it stays on its line: no pull to the sides
                 gx, gy = (gx if dx else 0.0), (gy if dy else 0.0)
             ddx += gx
@@ -1276,9 +1325,11 @@ class Designer(App):
         moving_rects = self.rects  # still following the pointer
         self.drag = None
         self.guides = []
+        if drag.mode == "form":
+            _sizes.state(doc).held = None
         target, self.drop_name = self.drop_name, None
         if drag.mode == "create" and self.tool:
-            rects = _layout.resolve(form)
+            rects = self.rects
             parent = self._container_under(*drag.start)
             ox, oy = _layout.origin(form, rects, parent)
             if band is not None and band[2] >= 6 and band[3] >= 6:
@@ -1291,7 +1342,7 @@ class Designer(App):
             self._selection_changed()
         elif drag.mode == "band":
             if band is not None:
-                rects = _layout.resolve(form)
+                rects = self.rects
                 hidden = set() if self.show_all_hidden else self.canvas_hidden()
                 hit = [c.name for c in form.controls if c.name in rects and _components.spec(c.type).visual
                        and c.name not in hidden and geometry.intersects(rects[c.name], band)]
@@ -1319,7 +1370,10 @@ class Designer(App):
                 first = rects[names[0]]
                 cx, cy = first[0] + first[2] / 2, first[1] + first[3] / 2
                 index = _layout.drop_index(form, rects, container, cx, cy, exclude=names)
-            doc.reparent(names, target, index=index, rects=rects, commit=False)
+            moved = doc.reparent(names, target, index=index, rects=rects, commit=False)
+            frame = _sizes.hand(self)
+            for name in moved if frame is not None else ():
+                _sizes.to_design(form, form[name], frame.size, rects)
         doc.commit()
 
     # -- context menu ---------------------------------------------------------
@@ -1570,8 +1624,13 @@ class Designer(App):
         self.anchor_presets = None if self.anchor_presets == name else name
 
     def set_anchor(self, name: str, preset: str) -> None:
-        """Anchors control ``name`` with ``preset``; with "Also move" on it is also moved to where it points."""
-        self.doc.set_anchor(name, preset, move=self.anchor_move)
+        """Anchors control ``name`` with ``preset``; with "Also move" on it is also moved to where it points. With
+        several selected, all of them are anchored, where they are."""
+        names = [n for n in self.edited(name) if n is not None and anchor_panel.anchored(self.doc.form, n)]
+        if len(names) > 1:
+            self.doc.set_anchors(names, preset)
+        else:
+            self.doc.set_anchor(name, preset, move=self.anchor_move)
         self.anchor_presets = None
 
     def set_offset(self, name: str, side: str, value: float) -> None:
@@ -3136,6 +3195,15 @@ class Designer(App):
             except RuntimeError:  # no app running (tests, scripts)
                 pass
 
+    @property
+    def several_sizes(self) -> bool:
+        """Whether the canvas shows the document in front in several sizes."""
+        return _sizes.shown(self.doc)
+
+    def toggle_sizes(self) -> Any:
+        """Shows the document in front in several sizes at once, or only its design."""
+        return _sizes.toggle(self)
+
     def toggle_try(self) -> Any:
         """Runs the form or component in front in its place on the canvas, or goes back to its design (F6)."""
         self.app_menu = None
@@ -3260,6 +3328,8 @@ class Designer(App):
                 return None
             if self.menu:
                 return self.close_menu()
+            if _sizes.menu_open(self):
+                return _sizes.close_menu(self)
             if self.logs.menu:
                 return self.logs.close_menu()
             if self.agent.thread_menu:
@@ -3345,6 +3415,10 @@ class Designer(App):
             self.doc.select(drag.before)
             self._selection_changed()
             return
+        if drag.mode == "size":
+            form.sizes = drag.sizes
+            return
+        _sizes.state(self.doc).held = None
         for name, (x, y, w, h) in drag.rects.items():
             if name == "":
                 form.width, form.height = w, h
@@ -3503,6 +3577,11 @@ class Designer(App):
         if here and self.menu is not None:
             menu, mx, my = self.context_menu_at(t)
             body = ui.popover(body, menu, x=mx, y=my, on_dismiss=self.close_menu)
+        if here and _sizes.menu_open(self):
+            placed = _sizes.menu_at(self, t)
+            if placed is not None:
+                menu, mx, my = placed
+                body = ui.popover(body, menu, x=mx, y=my, on_dismiss=lambda: _sizes.close_menu(self))
         if here and self.agent.thread_menu is not None:  # the right-click menu of the Agent panel's thread
             menu, mx, my = agent_thread.thread_menu_at(self.agent, t)
             body = ui.popover(body, menu, x=mx, y=my, on_dismiss=self.agent.close_thread_menu)
@@ -3659,7 +3738,8 @@ class Designer(App):
         if place in self.layout.sizes:
             return self.layout.sizes[place]
         if place == docks.MAIN:
-            return self.dock_windows.zone_rects()[place][2]
+            sides = sum(self.layout.sizes[dock] for dock in ("left", "right") if self.dock_visible(dock))
+            return (self.window_size or self.size)[0] - side_bar.width(self) - sides
         return self.panes.window_size(self.panes.active)[0]
 
     def toolbar(self, t) -> Any:
@@ -3716,6 +3796,10 @@ class Designer(App):
                       tool("send-to-back", lambda: self.reorder("back"), "Send to back", command="send_to_back"),
                       tool("trash-2", self.delete, "Delete", command="delete")),
             ]
+        several = _sizes.shown(doc)
+        if several:
+            groups.append(_core.row(_sizes.toolbar_tools(self, t, hint=not count and self.canvas_width() >= _sizes.ROOMY),
+                                    align="center"))
         start: List[Any] = []
         for g in groups:
             if g is not None:

@@ -62,8 +62,8 @@ for sub in ("", "games", "showcase", "tutorial"):
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # The pointer drawn on clips, its ease-in-out glide and the animated WebP encoder are shared with anim_webp.py.
-from anim_webp import (Step, call, draw_pointer, fit_webp, glide, images, key, move, press, record_frames, save_poster,
-                       type_text, wait)
+from anim_webp import (Step, call, drag, draw_pointer, fit_webp, glide, images, key, move, press, record_frames,
+                       save_poster, type_text, wait)
 
 
 # -- clips -----------------------------------------------------------------------------------------
@@ -1100,8 +1100,8 @@ def _trying_point(app, x: float, y: float) -> tuple[float, float]:
 
 #: The part of the designer's window with the toolbar, the canvas and the strip of events under it.
 CANVAS_AND_EVENTS = (296.0, 64.0, 704.0, 758.0)
-#: Where the "Try" half of the toolbar's switch is.
-TRY_SWITCH = (411.0, 82.0)
+#: Where "Several sizes" and "Try" are in the toolbar's switch.
+SIZES_SWITCH, TRY_SWITCH = (348.0, 82.0), (378.0, 82.0)
 
 
 def _events_clock() -> None:
@@ -1185,6 +1185,71 @@ def designer_try_component_clip(c: Clip):
     steps = [wait(500), move(TRY_SWITCH, 500), press(after=700), press(star(2), after=900), press(star(5), after=900),
              press(star(4), after=1500)]
     return Script(app, size, steps, crop=CANVAS_AND_EVENTS)
+
+
+def contact_form():
+    """A form whose fields follow no side: it does not fit in a narrow window, and stays small in a large one."""
+    from pyzed.designer import components
+    from pyzed.designer.model import Form
+
+    form = Form(name="contact", title="Contact", width=520, height=340)
+    left, right = ("left", "top"), ("right", "top")
+    for type_, name, rect, anchor, props in (
+        ("heading", "title", (24, 20, 300, 32), left, {"text": "Write to us", "level": "2"}),
+        ("input", "your_name", (24, 72, 472, 34), left, {"placeholder": "Your name"}),
+        ("input", "email", (24, 118, 472, 34), left, {"placeholder": "Email"}),
+        ("text_area", "message", (24, 164, 472, 110), left, {"placeholder": "Your message"}),
+        ("button", "send", (396, 288, 100, 34), right, {"text": "Send", "variant": "solid"}),
+    ):
+        control = components.get(type_).create(name, *rect)
+        control.anchor = anchor
+        control.props.update(props)
+        form.add(control)
+    return form
+
+
+def _size_point(app, index: int | None, x: float, y: float) -> tuple[float, float]:
+    """Where the point (x, y) of one of the several sizes of a form is in the window: they are in the middle of the
+    canvas, at the zoom they fit in."""
+    from pyzed.designer import side_bar, sizes
+
+    found = sizes.state(app.doc)
+    frames, zoom = found.frames(), found.view.zoom
+    edge = sizes.GAP * 0.8
+    wide, tall = max(f.x + f.width for f in frames) + edge, max(f.y + f.height for f in frames) + edge
+    docks = {dock: app.layout.sizes[dock] if app.layout.panels_in(dock, app) else 0.0 for dock in ("left", "right")}
+    docks["left"] += side_bar.width(app)
+    top, bottom = 100.0, DESIGNER_SIZE[1] - 28.0
+    frame = found.frame(index)
+    return (docks["left"] + (DESIGNER_SIZE[0] - docks["left"] - docks["right"] - wide * zoom) / 2
+            + (frame.x + x) * zoom, (top + bottom - tall * zoom) / 2 + (frame.y + y) * zoom)
+
+
+@clip("designer-several-sizes", "A form in several sizes",
+      "Pyzed Design: a contact form is shown narrow and large next to its design; the warning over the narrow one "
+      "selects what does not fit, an anchor preset makes the fields follow both sides in the three, and its side is "
+      "dragged to check it.",
+      fps=20, poster=0.6, tags=["designer"], anim=True, width=960)
+def designer_several_sizes_clip(c: Clip):
+    from pyzed import designer
+
+    app = _designer(designer.save(contact_form(), Path(tempfile.mkdtemp(prefix="pyzed-record-")) / "contact"))
+    app.doc.select(None)
+    app._selection_changed()
+    size = app.window_size = DESIGNER_SIZE
+    narrow = 0
+
+    def at(x: float, y: float, index: int | None = narrow):
+        return lambda _ctx: _size_point(app, index, x, y)
+
+    steps = [
+        wait(500), move(SIZES_SWITCH, 500), press(after=1300),
+        move(at(334.0, -16.0), 600), press(after=900),  # the warning over the narrow one
+        move((1142.0, 330.0), 700), press(after=500), move((1252.0, 368.0), 400), press(after=1200),
+        drag(at(393.0, 200.0), at(290.0, 200.0), ms=1100, after=300),
+        drag(at(293.0, 200.0), at(360.0, 200.0), ms=800, after=300), move(at(200.0, 470.0), 400), wait(1400),
+    ]
+    return Script(app, size, steps, crop=(296.0, 64.0, 1064.0, 758.0))
 
 
 @clip("shader-graph", "Building a shader graph",

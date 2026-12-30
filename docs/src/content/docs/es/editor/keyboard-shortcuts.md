@@ -80,6 +80,7 @@ en el lienzo para recuperar sus atajos.
 | <kbd>F2</kbd> | Renombrar el control seleccionado en el panel Capas |
 | <kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd> | Acercar el lienzo, alejarlo, volver al 100 % |
 | <kbd>Shift</kbd>+<kbd>1</kbd>, <kbd>Shift</kbd>+<kbd>2</kbd> | Ajustar el formulario a la ventana, zoom a la selección |
+| <kbd>Shift</kbd>+<kbd>F6</kbd> | El formulario en [varios tamaños a la vez](/pyzed/es/editor/several-sizes/), y volver a uno |
 | <kbd>G</kbd> | Mostrar u ocultar la cuadrícula |
 | <kbd>Esc</kbd> | Cancelar un arrastre, cerrar un menú, salir del modo [orden de tabulación](/pyzed/es/editor/toolbox-and-canvas/#orden-de-tabulación), soltar la herramienta de colocar o seleccionar el contenedor de la selección (el formulario, si no hay) |
 

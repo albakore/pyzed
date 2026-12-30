@@ -170,6 +170,8 @@ ACTIONS: Tuple[Action, ...] = (
            "languages", checked=lambda d: bool(d.preview_language)),
     Action("preview_frame", "Preview window frame…", "View", lambda d: d.open_preview_picker("frame"),
            "app-window", checked=lambda d: bool(d.preview_frame)),
+    Action("several_sizes", "Several sizes", "View", lambda d: d.toggle_sizes(), "columns-3", "shift-f6", _has_form,
+           checked=lambda d: _has_form(d) and d.several_sizes),
     Action("zoom_in", "Zoom in", "View", lambda d: d.zoom_canvas(1), "zoom-in", "ctrl-=", _has_form),
     Action("zoom_out", "Zoom out", "View", lambda d: d.zoom_canvas(-1), "zoom-out", "ctrl--", _has_form),
     Action("zoom_100", "Zoom to 100%", "View", lambda d: d.zoom_canvas(0), "scan-search", "ctrl-0", _has_form),

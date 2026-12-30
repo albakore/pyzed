@@ -137,7 +137,8 @@ Los anclajes también funcionan mientras diseñas: al cambiar el tamaño del for
 esquina o con **Ancho** y **Alto**, o al redimensionar un contenedor libre, lo que hay dentro se mueve y se estira
 igual que en la ventana en ejecución, con límites de tamaño y pivote incluidos. Desactívalo con el botón del ancla
 de la barra de herramientas (**Redimensionar el contenido con sus anclajes**) para cambiar el tamaño sin tocar los
-controles.
+controles. Para ver varios tamaños de ventana juntos, y qué controles no caben en cada uno, usa
+[Varios tamaños](/pyzed/es/editor/several-sizes/) (<kbd>Shift</kbd>+<kbd>F6</kbd>).
 
 Una receta habitual para una ventana redimensionable:
 

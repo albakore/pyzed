@@ -266,6 +266,27 @@ def try_error():
 
 
 @shot
+def sizes_menu():
+    """A contact form in several sizes, with the menu of the narrow one open."""
+    import record
+    from pyzed.designer import sizes
+
+    form = record.contact_form()
+    for name in ("your_name", "email", "message"):
+        form[name].anchor = ("left", "top", "right")
+    app = designer.Designer(designer.save(form, Path(tempfile.mkdtemp(prefix="pyzed-shots-sizes-")) / "contact"),
+                            language_servers=False)
+    app.dialog = None
+    app.layout.toggle("right")
+    app.doc.select(None)
+    app.toggle_sizes()
+    sizes.take(app, 0)
+    app.window_size = (1180, 790)
+    sizes.state(app.doc).menu = (0, 640.0, 456.0)
+    save(app, "sizes-menu", size=(1180, 790))
+
+
+@shot
 def new_project():
     app = login()
     app.projects.new_folder = "/home/ada/projects"

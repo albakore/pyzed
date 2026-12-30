@@ -21,6 +21,9 @@ sidebar:
 - **Cambia diez controles de una vez**: selecciónalos y edita Propiedades; lo que tienen en común cambia en todos.
 - **Acércate y vuelve**: <kbd>Shift</kbd>+<kbd>2</kbd> acerca a la selección y <kbd>Shift</kbd>+<kbd>1</kbd> muestra otra
   vez el formulario entero.
+- **Mira antes la ventana estrecha**: <kbd>Shift</kbd>+<kbd>F6</kbd> muestra el formulario en
+  [varios tamaños](/pyzed/es/editor/several-sizes/). Pulsa el ⚠ de uno para seleccionar lo que no cabe y dale otro
+  **Anclaje**.
 - **Empuja en pasos de cuadrícula**: <kbd>Shift</kbd>+flechas mueve un paso de cuadrícula, las flechas solas un
   píxel. Varios empujones seguidos son un solo paso de deshacer.
 - **Cancela un arrastre fallido**: pulsa <kbd>Esc</kbd> antes de soltar el ratón y todo vuelve a su sitio.

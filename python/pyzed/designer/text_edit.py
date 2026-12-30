@@ -421,8 +421,7 @@ class TextEditor:
         if edit is None or c is None or not edit.rect or c.type not in GROWING:
             return _core.UNCHANGED
         x0, _y0, w0, h0 = edit.rect
-        rects = self.d.rects
-        shown = rects.get(c.name)
+        shown = edit.doc.rects().get(c.name)
         if shown is None or abs(shown[2] - c.width) > 0.5:  # the container decides its width
             wide = 0.0
         align = c.props.get("align", "left")

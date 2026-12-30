@@ -3160,6 +3160,7 @@ MEMBERS = {
     "pyzed.designer.Document.move_out": "Saca un control de su contenedor y lo pasa al padre de ese contenedor.",
     "pyzed.designer.Document.parent_size": "El tamaño del padre del control `name` (su contenedor o el formulario).",
     "pyzed.designer.Document.set_anchor": "Ancla el control `name` con un preset, palabras o bordes; con `move=True` también lo lleva a ese sitio, a `margin` píxeles del borde.",
+    "pyzed.designer.Document.set_anchors": "Ancla varios controles igual, cada uno donde está, en un solo paso de deshacer.",
     "pyzed.designer.Document.set_offset": "Fija la distancia de un lado (`left`, `top`, `right`, `bottom`) del control `name` al de su padre.",
     "pyzed.designer.Document.set_pivot": "Fija el pivote del control `name` (de 0 a 1 en cada eje).",
     "pyzed.designer.Document.reflow": "Tras cambiar el tamaño del formulario (`parent` `None`) o del contenedor `parent` desde `size`, mueve y dimensiona lo que hay dentro según sus anclajes (salvo con `follow_anchors` desactivado).",

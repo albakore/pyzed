@@ -222,7 +222,7 @@ Con dos o más controles seleccionados, un cambio en el panel llega a **todos** 
 
 - **Posición** los alinea y distribuye, como los
   [botones de la barra de herramientas](/pyzed/es/editor/toolbox-and-canvas/#alinear-distribuir-e-igualar-tamaños), y
-  fija su X, Y, ancho y alto.
+  fija su X, Y, ancho y alto. **Anclaje** les da a todos el mismo preset, cada uno donde está.
 - Después vienen las propiedades que **todos tienen**: dos botones comparten el texto, la variante y el icono; un botón y
   una casilla, solo el texto.
 - **Comportamiento** (visible, habilitado, bloqueado), las secciones de **estilo** y **Efectos** funcionan como con un

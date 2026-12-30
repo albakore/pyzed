@@ -3075,6 +3075,23 @@
   "{name}() is not in the code": "{name}() no está en el código",
   "{error}. Pyzed Design runs apart from the packages of this project: open the form in its own window.": "{error}. Pyzed Design no tiene los paquetes de este proyecto: abre el formulario en su propia ventana.",
   "The agent changed the code": "El agente cambió el código",
-  "Look at it and press Try again to run it": "Revísalo y pulsa Probar otra vez para ejecutarlo"
+  "Look at it and press Try again to run it": "Revísalo y pulsa Probar otra vez para ejecutarlo",
+  "One size": "Un tamaño",
+  "Several sizes": "Varios tamaños",
+  "Add another size": "Añadir otro tamaño",
+  "What you change in one shows in all": "Lo que cambias en uno se ve en todos",
+  "Phone": "Teléfono",
+  "Tablet": "Tableta",
+  "Laptop": "Portátil",
+  "Narrow": "Estrecha",
+  "Large": "Grande",
+  "Short": "Baja",
+  "Tall": "Alta",
+  "Same size": "Igual",
+  "Rotate": "Girar",
+  "Like the design": "Como el diseño",
+  "Zoom in on it": "Verla de cerca",
+  "Use it for the design": "Usarla para el diseño",
+  "They do not fit in this size: {names}. Press to select them; their anchors say what they follow.": "No caben en este tamaño: {names}. Pulsa para seleccionarlos; su anclaje dice qué siguen."
  }
 }

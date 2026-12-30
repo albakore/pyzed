@@ -717,6 +717,14 @@ class Document:
             self.reflow(name, size)
         self.commit()
 
+    def set_anchors(self, names: Sequence[str], anchor: Any) -> None:
+        """Anchors several controls the same way, each where it is, in one undo step."""
+        from .. import anchors
+
+        for name in names:
+            self.form[name].anchor = anchors.edges(anchor)
+        self.commit()
+
     def set_offset(self, name: str, side: str, value: float) -> None:
         """Sets the distance from the ``side`` (``left``, ``top``, ``right``, ``bottom``) of the container to
         control ``name``; the opposite side stays where it is, so the control grows or shrinks."""

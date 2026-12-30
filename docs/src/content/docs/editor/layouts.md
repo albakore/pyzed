@@ -131,7 +131,8 @@ of them; in code without the designer, [`pz.anchor_layout`](/pyzed/guides/layout
 Anchors work while you design too: resizing the form (or a component) with its corner grip or its **Width** and
 **Height**, or resizing a free container, moves and stretches what is inside exactly as the running window would,
 size limits and pivot included. Turn it off with the anchor button of the toolbar (**Resize contents with their
-anchors**) to change the size without touching the controls.
+anchors**) to change the size without touching the controls. To see several window sizes together, and which controls do
+not fit in each, use [Several sizes](/pyzed/editor/several-sizes/) (<kbd>Shift</kbd>+<kbd>F6</kbd>).
 
 A common recipe for a resizable window:
 

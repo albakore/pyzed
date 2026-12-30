@@ -61,7 +61,7 @@ def test_zoom_steps_and_fit(app):
     app.zoom_canvas(0)
     app.zoom_canvas(-1)
     assert view.zoom == 0.9
-    app.canvas_zoomed(app.doc, 0.52)  # the wheel stops anywhere; the commands go on from there
+    app.canvas_zoomed(app.canvas, 0.52)  # the wheel stops anywhere; the commands go on from there
     app.zoom_canvas(1)
     assert view.zoom == 0.67
     for _ in canvas.ZOOMS:

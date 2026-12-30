@@ -85,6 +85,7 @@ palette; the most used ones are also on the toolbar.
 | Command palette… | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | Runs any command by name. |
 | **Canvas ›** Zoom in / Zoom out | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> | The canvas's zoom; see [Zooming and moving around](/pyzed/editor/toolbox-and-canvas/#zooming-and-moving-around). |
 | Zoom to 100% / to fit / to selection | <kbd>Ctrl</kbd>+<kbd>0</kbd> / <kbd>Shift</kbd>+<kbd>1</kbd> / <kbd>Shift</kbd>+<kbd>2</kbd> | The form at its size, the whole form, or what is selected. |
+| Several sizes | <kbd>Shift</kbd>+<kbd>F6</kbd> | The form in [more than one size at once](/pyzed/editor/several-sizes/); again, only in its own. |
 | Grid | <kbd>G</kbd> | Shows or hides the dot grid. |
 | Snap to grid, Smart guides | | Toggle snapping and the alignment guides. |
 | Quick bar | | The bar with the most used actions next to the selected control; see [The quick bar](/pyzed/editor/toolbox-and-canvas/#the-quick-bar). |

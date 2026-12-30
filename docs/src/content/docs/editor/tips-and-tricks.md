@@ -21,6 +21,8 @@ sidebar:
 - **Change ten controls at once**: select them and edit Properties; what they have in common changes in all of them.
 - **Get close and come back**: <kbd>Shift</kbd>+<kbd>2</kbd> zooms to the selection, <kbd>Shift</kbd>+<kbd>1</kbd> shows
   the whole form again.
+- **Check the narrow window first**: <kbd>Shift</kbd>+<kbd>F6</kbd> shows the form in [several sizes](/pyzed/editor/several-sizes/).
+  Press the ⚠ over one to select what does not fit, and give it another **Anchor**.
 - **Nudge in grid steps**: <kbd>Shift</kbd>+arrows moves by one grid step, plain arrows by one pixel. A run of
   nudges is a single undo step.
 - **Cancel a bad drag**: press <kbd>Esc</kbd> before letting go of the mouse and everything goes back.
