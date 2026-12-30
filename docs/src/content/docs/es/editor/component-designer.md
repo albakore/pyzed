@@ -223,8 +223,8 @@ Un componente se hace para reutilizarlo con valores distintos, así que su vista
   Los valores probados no se guardan ni cambian el código: los **valores por defecto** siguen en la sección
   **Properties**, que escribe la clase. El botón ↺ devuelve una propiedad a su valor por defecto, y **Volver a los
   valores por defecto** todas.
-- **Diseño | Probar** (<kbd>F6</kbd>), al principio de la barra de herramientas, cambia lo que muestra el lienzo.
-  **Diseño** es donde colocas y ordenas controles (los enlaces dibujados con los valores probados, sin ejecutar
+- **Probar** (<kbd>F6</kbd>), al principio de la barra de herramientas, cambia lo que muestra el lienzo.
+  Mientras diseñas, colocas y ordenas controles (los enlaces dibujados con los valores probados, sin ejecutar
   código). **Probar** ejecuta la clase: el componente se dibuja como dice su código, con `setup()` y los manejadores,
   recibiendo los valores probados como props, así que puedes hacer clic y ver cómo su propio código cambia su
   comportamiento. La franja de debajo lista cada evento con lo que hizo el código, y los eventos personalizados que

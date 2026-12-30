@@ -460,9 +460,9 @@
       "recorded": "off-screen",
       "quality": 82,
       "webp": "media/designer-try.webp",
-      "webp_bytes": 160716,
+      "webp_bytes": 161302,
       "poster": "media/designer-try.poster.webp",
-      "poster_bytes": 29622
+      "poster_bytes": 29376
     },
     {
       "name": "designer-try-component",
@@ -478,9 +478,27 @@
       "recorded": "off-screen",
       "quality": 82,
       "webp": "media/designer-try-component.webp",
-      "webp_bytes": 65198,
+      "webp_bytes": 63742,
       "poster": "media/designer-try-component.poster.webp",
-      "poster_bytes": 26064
+      "poster_bytes": 25712
+    },
+    {
+      "name": "designer-several-sizes",
+      "title": "A form in several sizes",
+      "description": "Pyzed Design: a contact form is shown narrow and large next to its design; the warning over the narrow one selects what does not fit, an anchor preset makes the fields follow both sides in the three, and its side is dragged to check it.",
+      "tags": [
+        "designer"
+      ],
+      "width": 960,
+      "height": 684,
+      "fps": 20,
+      "duration": 12.4,
+      "recorded": "off-screen",
+      "quality": 52,
+      "webp": "media/designer-several-sizes.webp",
+      "webp_bytes": 220222,
+      "poster": "media/designer-several-sizes.poster.webp",
+      "poster_bytes": 25556
     },
     {
       "name": "shader-graph",

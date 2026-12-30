@@ -1,0 +1,79 @@
+---
+title: Several sizes at once
+description: "Design a form in more than one size at the same time in Pyzed Design: see it narrow and large next to your design, edit it in any of them, and find what does not fit."
+sidebar:
+  order: 4.5
+---
+
+import Media from '../../../components/Media.astro';
+
+A window can be made smaller or larger by whoever uses it. **Several sizes** (<kbd>Shift</kbd>+<kbd>F6</kbd>, or the
+middle of the switch at the start of the toolbar) shows your form in more than one size at once, side by side on the
+canvas, so you see how it answers while you draw it. **One size**, or the same keys, goes back.
+
+<Media clip="designer-several-sizes" alt="A contact form is shown narrow, in its design size and large; the warning over the narrow one selects the three fields that do not fit, an anchor preset makes them stretch in the three sizes, and the side of the narrow one is dragged to check it" caption="The fields did not fit when it was narrow; anchored to both sides, they do in every size." />
+
+It is the same form every time, not a copy for each size: **what you change in one shows in all**.
+
+## What you see
+
+- **Design** is the size you design the form in, the one its window opens with. It has a colored border and the grid.
+- The others are the form in a window of that size. The [anchors, rows and grids](/pyzed/editor/layouts/) place the
+  controls as they will when it runs. You start with a **Narrow** and a **Large** one.
+- Over each, its name and its size in pixels. The name says what it is next to your design: *Phone* or *Tablet* when it
+  is one of those, or *Narrow*, *Large*, *Tall* or *Short*.
+
+## Editing in any of them
+
+Select, move, resize, drop a new control or [write a text](/pyzed/editor/toolbox-and-canvas/#writing-on-the-canvas) in
+the size where you see it best. The last one you touched has the handles, the guides and the quick bar; the rest
+outline what is selected.
+
+Moving a control changes its place in the design, and each size follows by its anchors. Drag a button 20 pixels to the
+left in the narrow one and it moves 20 pixels in the design and in the large one too.
+
+## What does not fit
+
+A **⚠** with a number over a size counts the controls that leave the window (or their container) there, or cover another
+one, when in the design they do not. **Press it to select them.** What to do then is almost always one of these:
+
+| What happens | What to do |
+| --- | --- |
+| A field is cut at the right | [Anchor](/pyzed/editor/layouts/#anchors-responsive-free-layouts) it to the left **and** the right: it stretches with the window. |
+| A button at the right ends over another control | Anchor it to the right only, or put both in a [flex row](/pyzed/editor/layouts/#flex-row-and-flex-column). |
+| Everything is right but too wide in the large one | Give the control a **maximum size** in its Position section. |
+| There is no way it fits | Turn **Resizable** off in the properties of the form: its window keeps the size of the design. |
+
+With several controls selected, **Anchor** in the Position section sets all of them at once.
+
+## Choosing the sizes
+
+![The menu of a size: its width and height, the usual ones, and what to do with it](../../../../screenshots/editor-sizes-menu.png)
+
+- **Drag its right or bottom side**, or the corner between them, and watch the controls move. <kbd>Esc</kbd> before you
+  let go gives it back. The design has its sides too: that changes the size of the form, as
+  [its corner](/pyzed/editor/layouts/#anchors-responsive-free-layouts) does.
+- **+ Size**, in the toolbar, adds another: a phone (390 × 844), a tablet (820 × 1180), a laptop (1280 × 720), a desktop
+  (1920 × 1080) or one like the design. There can be up to seven.
+- **The ⋯ button** of a size (or a right click on its name) has its width and height to type them, the same usual
+  sizes, **Rotate**, and:
+    - **Zoom in on it** (or a double click on its name) brings it close. <kbd>Shift</kbd>+<kbd>1</kbd> shows all again.
+    - **Use it for the design** makes it the size of the form, with its controls where they are there. The design's size
+      takes its place.
+    - **Remove** takes it away.
+
+The sizes you choose are saved with the form, and each change can be undone. While you do not touch them, they
+follow the size of the design and nothing is added to the file.
+
+## Components
+
+A [component](/pyzed/editor/component-designer/) has them too: see it in the narrow column and in the wide card where
+it will be used before you place it anywhere.
+
+## One size, several or Try
+
+| | Shows | Good for |
+| --- | --- | --- |
+| **One size** | The form in its window | Placing and styling with all the room |
+| **Several sizes** (<kbd>Shift</kbd>+<kbd>F6</kbd>) | The same form in more than one size | Anchors, rows, and finding what does not fit |
+| **[Try](/pyzed/editor/try-on-the-canvas/)** (<kbd>F6</kbd>) | The form working, with your code | Events, and what your code does |

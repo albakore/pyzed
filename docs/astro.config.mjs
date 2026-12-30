@@ -121,6 +121,7 @@ const topics = [
 					{ slug: 'editor/toolbox-and-canvas' },
 					{ slug: 'editor/properties' },
 					{ slug: 'editor/layouts' },
+					{ slug: 'editor/several-sizes' },
 					{ slug: 'editor/styles-and-themes' },
 					{ slug: 'editor/animations-and-effects' },
 					{ slug: 'editor/events' },

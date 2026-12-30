@@ -1,0 +1,82 @@
+---
+title: Varios tamaños a la vez
+description: "Diseña un formulario en más de un tamaño al mismo tiempo en Pyzed Design: míralo estrecho y grande junto a tu diseño, edítalo en cualquiera de ellos y encuentra lo que no cabe."
+sidebar:
+  order: 4.5
+---
+
+import Media from '../../../../components/Media.astro';
+
+Quien usa una ventana puede hacerla más pequeña o más grande. **Varios tamaños** (<kbd>Shift</kbd>+<kbd>F6</kbd>, o el
+centro del selector al principio de la barra de herramientas) muestra tu formulario en más de un tamaño a la vez, uno
+junto a otro en el lienzo, y así ves cómo responde mientras lo dibujas. **Un tamaño**, o las mismas teclas, vuelve.
+
+<Media clip="designer-several-sizes" alt="Un formulario de contacto se muestra estrecho, en el tamaño del diseño y grande; el aviso sobre el estrecho selecciona los tres campos que no caben, un preset de anclaje los estira en los tres tamaños y se arrastra el lado del estrecho para comprobarlo" caption="Los campos no cabían en la ventana estrecha; anclados a los dos lados, caben en todos los tamaños." />
+
+Es siempre el mismo formulario, no una copia por tamaño: **lo que cambias en uno se ve en todos**.
+
+## Lo que ves
+
+- **Diseño** es el tamaño en el que diseñas el formulario, con el que se abre su ventana. Tiene el borde de color y la
+  cuadrícula.
+- Los demás son el formulario en una ventana de ese tamaño. Los
+  [anclajes, las filas y las cuadrículas](/pyzed/es/editor/layouts/) colocan los controles como lo harán al
+  ejecutarse. Empiezas con uno **Estrecha** y otro **Grande**.
+- Encima de cada uno, su nombre y su tamaño en píxeles. El nombre dice cómo es la ventana comparada con tu diseño:
+  *Teléfono* o *Tableta* si es uno de esos, o *Estrecha*, *Grande*, *Alta* o *Baja*.
+
+## Editar en cualquiera de ellos
+
+Selecciona, mueve, cambia de tamaño, suelta un control nuevo o
+[escribe un texto](/pyzed/es/editor/toolbox-and-canvas/#escribir-en-el-lienzo) en el tamaño donde mejor lo veas. El
+último que tocaste tiene las asas, las guías y la barra rápida; los demás marcan con un borde lo seleccionado.
+
+Mover un control cambia su sitio en el diseño, y cada tamaño lo sigue según sus anclajes. Arrastra un botón 20 píxeles
+a la izquierda en la ventana estrecha y se mueve 20 píxeles también en el diseño y en la grande.
+
+## Lo que no cabe
+
+Un **⚠** con un número encima de un tamaño cuenta los controles que ahí se salen de la ventana (o de su contenedor) o
+tapan a otro, cuando en el diseño no lo hacen. **Púlsalo para seleccionarlos.** Lo que toca hacer entonces es casi
+siempre una de estas cosas:
+
+| Qué pasa | Qué hacer |
+| --- | --- |
+| Un campo se corta por la derecha | [Ánclalo](/pyzed/es/editor/layouts/#anclajes-disposiciones-libres-que-se-adaptan) a la izquierda **y** a la derecha: se estira con la ventana. |
+| Un botón de la derecha acaba encima de otro control | Ánclalo solo a la derecha, o pon los dos en una [fila flex](/pyzed/es/editor/layouts/#fila-flex-y-columna-flex). |
+| Todo está bien, pero demasiado ancho en la grande | Da al control un **tamaño máximo** en su sección Posición. |
+| No hay forma de que quepa | Apaga **Redimensionable** en las propiedades del formulario: su ventana conserva el tamaño del diseño. |
+
+Con varios controles seleccionados, **Anclaje** en la sección Posición los cambia todos a la vez.
+
+## Elegir los tamaños
+
+![El menú de un tamaño: su ancho y su alto, los habituales y lo que puedes hacer con él](../../../../../screenshots/editor-sizes-menu.png)
+
+- **Arrastra su lado derecho o el de abajo**, o la esquina entre los dos, y mira cómo se mueven los controles.
+  <kbd>Esc</kbd> antes de soltar lo devuelve a su sitio. El diseño también tiene sus lados: eso cambia el tamaño del
+  formulario, igual que [su esquina](/pyzed/es/editor/layouts/#anclajes-disposiciones-libres-que-se-adaptan).
+- **+ Tamaño**, en la barra de herramientas, añade otro: un teléfono (390 × 844), una tableta (820 × 1180), un portátil
+  (1280 × 720), un escritorio (1920 × 1080) o uno como el diseño. Puede haber hasta siete.
+- **El botón ⋯** de un tamaño (o el clic derecho en su nombre) tiene su ancho y su alto para escribirlos, los mismos
+  tamaños habituales, **Girar** y:
+    - **Verla de cerca** (o doble clic en su nombre) la acerca. <kbd>Shift</kbd>+<kbd>1</kbd> vuelve a mostrar todas.
+    - **Usarla para el diseño** la convierte en el tamaño del formulario, con los controles donde están ahí. El tamaño
+      del diseño ocupa su lugar.
+    - **Quitar** la elimina.
+
+Los tamaños que eliges se guardan con el formulario, y cada cambio se puede deshacer. Mientras no los toques, siguen al
+tamaño del diseño y no se añade nada al archivo.
+
+## Componentes
+
+Un [componente](/pyzed/es/editor/component-designer/) también los tiene: míralo en la columna estrecha y en la tarjeta
+ancha donde se va a usar antes de colocarlo en ningún sitio.
+
+## Un tamaño, varios o Probar
+
+| | Muestra | Sirve para |
+| --- | --- | --- |
+| **Un tamaño** | El formulario en su ventana | Colocar y dar estilo con todo el espacio |
+| **Varios tamaños** (<kbd>Shift</kbd>+<kbd>F6</kbd>) | El mismo formulario en más de un tamaño | Anclajes, filas y encontrar lo que no cabe |
+| **[Probar](/pyzed/es/editor/try-on-the-canvas/)** (<kbd>F6</kbd>) | El formulario funcionando, con tu código | Eventos, y lo que hace tu código |

@@ -113,6 +113,9 @@ The zoom is also at the end of the status bar (**−**, the percentage, **+** an
 Each document keeps its own. Handles, frames and labels keep their size at any zoom, so a small control is easy to
 grab when you get close.
 
+To see the form in more than one size at the same time, press <kbd>Shift</kbd>+<kbd>F6</kbd>:
+[Several sizes at once](/pyzed/editor/several-sizes/).
+
 ## Selecting
 
 | Gesture | Selects |
@@ -286,7 +289,7 @@ boxes, checks, selects, sliders, your own components). By default it follows the
 as in Qt Designer and Visual Basic:
 
 1. Click **Edit tab order** at the end of the toolbar (or run it from the command palette). Every field shows its
-   number in a badge, and a bar at the bottom of the form says what to do.
+   number in a badge, and a bar at the top of the canvas says what to do.
 2. **Click the fields in the order Tab should visit them.** Each click gives the next number (1, 2, 3...); the
    fields you do not click keep their order after the ones you did. Clicking a field again moves it to the end of
    the ones clicked.
@@ -381,7 +384,7 @@ shown from code with `form.status_dialog.show()` (and `.hide()` to close it). Th
 out, so a form with many of them does not turn into a pile of overlapping panels:
 
 1. **Select it in the Layers panel** (or anything inside it). It comes up in front of the form, which is dimmed
-   behind it, as it will look when the form runs. A chip at the top names it.
+   behind it, as it will look when the form runs. A chip at the top of the canvas names it.
 2. **Edit it as usual**: move, resize, drop new controls into it from the Insert panel, change its properties.
 3. **Go back** with <kbd>Esc</kbd>, the chip's **×**, or a click on the dimmed form.
 

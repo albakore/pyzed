@@ -217,7 +217,7 @@ With two or more controls selected, a change in the panel reaches **all of them*
 
 - **Position** aligns and distributes them, as the
   [toolbar buttons](/pyzed/editor/toolbox-and-canvas/#align-distribute-and-size) do, and sets their X, Y, width and
-  height.
+  height. **Anchor** gives them all the same preset, each one where it is.
 - Then come the properties **every one of them has**: two buttons share their text, variant and icon; a button and a
   check box, only the text.
 - **Behavior** (visible, enabled, locked), the **style** sections and **Effects** work as with one control.

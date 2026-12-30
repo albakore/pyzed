@@ -685,6 +685,12 @@
    "path": "docs/src/content/docs/editor/settings.md"
   },
   {
+   "slug": "editor/several-sizes",
+   "title": "Several sizes at once",
+   "description": "Design a form in more than one size at the same time in Pyzed Design: see it narrow and large next to your design, edit it in any of them, and find what does not fit.",
+   "path": "docs/src/content/docs/editor/several-sizes.mdx"
+  },
+  {
    "slug": "editor/shader-view",
    "title": "The Shader view",
    "description": "How the Shader view of Pyzed Design fits in the editor: the Shading sidebar, the Graph, Preview and WGSL tabs, its toolbar and status bar, and where to learn each node.",

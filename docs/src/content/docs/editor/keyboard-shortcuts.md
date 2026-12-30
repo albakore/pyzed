@@ -79,6 +79,7 @@ the code editor keeps it while you type; click the canvas again to get the canva
 | <kbd>F2</kbd> | Rename the selected control in the Layers panel |
 | <kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd> | Zoom the canvas in, out, back to 100% |
 | <kbd>Shift</kbd>+<kbd>1</kbd>, <kbd>Shift</kbd>+<kbd>2</kbd> | Zoom to fit the form, zoom to the selection |
+| <kbd>Shift</kbd>+<kbd>F6</kbd> | The form in [several sizes at once](/pyzed/editor/several-sizes/), and back to one |
 | <kbd>G</kbd> | Show or hide the grid |
 | <kbd>Esc</kbd> | Cancel a drag, close a menu, leave the [tab order](/pyzed/editor/toolbox-and-canvas/#tab-order) mode, drop the placing tool, or select the container of the selection (the form, when there is none) |
 

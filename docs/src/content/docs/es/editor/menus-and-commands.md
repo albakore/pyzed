@@ -85,6 +85,7 @@ comandos; los más usados están también en la barra de herramientas.
 | Paleta de comandos… | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | Ejecuta cualquier comando por su nombre. |
 | **Lienzo ›** Acercar / Alejar | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> | El zoom del lienzo; ver [Acercar y moverse por el lienzo](/pyzed/es/editor/toolbox-and-canvas/#acercar-y-moverse-por-el-lienzo). |
 | Zoom al 100 % / Ajustar a la ventana / Zoom a la selección | <kbd>Ctrl</kbd>+<kbd>0</kbd> / <kbd>Shift</kbd>+<kbd>1</kbd> / <kbd>Shift</kbd>+<kbd>2</kbd> | El formulario a su tamaño, entero, o lo que está seleccionado. |
+| Varios tamaños | <kbd>Shift</kbd>+<kbd>F6</kbd> | El formulario en [más de un tamaño a la vez](/pyzed/es/editor/several-sizes/); otra vez, solo en el suyo. |
 | Cuadrícula | <kbd>G</kbd> | Muestra u oculta la cuadrícula de puntos. |
 | Ajustar a la cuadrícula, Guías inteligentes | | Activan o desactivan el snap y las guías de alineación. |
 | Barra rápida | | La barra con lo que más se usa junto al control seleccionado; ver [La barra rápida](/pyzed/es/editor/toolbox-and-canvas/#la-barra-rápida). |

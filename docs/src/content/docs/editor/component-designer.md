@@ -218,8 +218,8 @@ A component is made to be reused with different values, so its view lets you try
   property has an editor; change one and the canvas redraws through the bindings right away. Tried values are not
   saved and never change the code: the **defaults** stay in the **Properties** section, which writes the class. A
   ↺ button puts one property back to its default, and **Reset to defaults** all of them.
-- **Design | Try** (<kbd>F6</kbd>), at the start of the toolbar, switches what the canvas shows. **Design** is where
-  you place and arrange controls (the bindings drawn with the tried values, no code running). **Try** runs the class:
+- **Try** (<kbd>F6</kbd>), at the start of the toolbar, switches what the canvas shows. While you design, you place and
+  arrange controls (the bindings drawn with the tried values, no code running). **Try** runs the class:
   the component renders as its code says, `setup()` and handlers included, with the tried values passed as props, so
   you can click it and see how its own code changes its behavior. The strip under it lists each event with what the
   code did, and the custom events the component raises; ↺ runs it again from `setup()`, and <kbd>Esc</kbd> goes back
