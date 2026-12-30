@@ -55,6 +55,18 @@ class History:
         del self._past[mark + 1:]
         self._group = None
 
+    def rewind(self, snapshot: str) -> Optional[Form]:
+        """Goes back to ``snapshot`` (what ``snapshot`` was before some edits) and forgets the edits, as if they
+        had not been made; ``None`` when there were none."""
+        if snapshot == self._current or snapshot not in self._past:
+            return None
+        while self._past.pop() != snapshot:
+            pass
+        self._group = None
+        self._future.clear()
+        self._current = snapshot
+        return self._kind.from_json(snapshot)
+
     def reset(self, form: Form) -> None:
         """Forgets all undo and redo steps and starts again from ``form``'s current state."""
         self._group = None

@@ -1910,16 +1910,16 @@ pub fn render_pick_list<'a>(props: &PickListProps, rtl: bool) -> Element<'a, Mes
 }
 
 pub struct RadioProps {
-    label: String,
+    pub label: String,
     selected: bool,
     on_select: Option<PyMsg>,
     size: Option<f32>,
-    text_size: Option<f32>,
-    spacing: Option<f32>,
+    pub text_size: Option<f32>,
+    pub spacing: Option<f32>,
     accent: Option<Color>,
     bg: Option<Color>,
     border: Option<Color>,
-    text: Option<Color>,
+    pub text: Option<Color>,
 }
 
 /// A radio button. Group several of them yourself; `on_select` is sent when it is clicked.
@@ -1960,13 +1960,15 @@ pub fn radio(
     )
 }
 
-pub fn render_radio<'a>(props: &RadioProps) -> Element<'a, Message> {
+pub fn render_radio<'a>(props: &RadioProps, label: Option<String>) -> Element<'a, Message> {
     let msg = match &props.on_select {
         Some(m) => Message::Py(m.clone()),
         None => Message::Noop,
     };
-    let mut r =
-        widget::Radio::new(0u8, props.selected.then_some(0u8), |_| msg).label(props.label.clone());
+    let mut r = widget::Radio::new(0u8, props.selected.then_some(0u8), |_| msg);
+    if let Some(label) = label {
+        r = r.label(label);
+    }
     if let Some(s) = props.size {
         r = r.size(s);
     }

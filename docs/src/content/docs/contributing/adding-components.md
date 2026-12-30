@@ -201,7 +201,7 @@ for the search.
 | `render` | `render(control, ctx) -> Widget`, as above. |
 | `size` | Default `(width, height)` when dropped on the form. |
 | `props` | The properties shown in the property grid, in order (see below). |
-| `events` | The control's own events. The first one is the **default event**, opened by double-clicking the control. |
+| `events` | The control's own events. The first one is the **default event**, the one <kbd>Enter</kbd> opens on the control. |
 | `description` | One sentence, shown as the tooltip in the Insert panel and under the label in the property grid. |
 | `visual` | `False` for controls that draw nothing at run time (like `timer`): they get no mouse events. |
 | `container` | `"free"`, `"flex"` or `"grid"` when other controls can be dropped inside it (see `designer/layout.py`). |
@@ -250,7 +250,7 @@ for the search.
 
 ## 3. What the editor saves and generates
 
-Placing a Rating, naming it and double-clicking it gives this in the `.pzform` file (only `type`, the
+Placing a Rating, naming it and pressing <kbd>Enter</kbd> on it gives this in the `.pzform` file (only `type`, the
 geometry, `props` and `events` depend on your component):
 
 ```json

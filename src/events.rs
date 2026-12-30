@@ -399,7 +399,7 @@ where
                         button: name,
                         ..base(EventKind::Click, Some(at), modifiers)
                     });
-                    let now = Instant::now();
+                    let now = crate::recorder::now();
                     match state.last_click {
                         Some((time, point))
                             if now.duration_since(time) <= DOUBLE_CLICK

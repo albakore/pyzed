@@ -20,6 +20,7 @@ use crate::editor::{self, EditorState, Outcome};
 use crate::extra::{self, CanvasCache};
 use crate::sticky::{Split, SplitStyle};
 use crate::style::ICONS;
+use crate::text_edit::Marked;
 use crate::widget::{Kind, SvgSource, Widget};
 
 /// Decoded image bytes kept between frames before the image cache is emptied.
@@ -696,6 +697,12 @@ fn build_text_input<'a>(
     else {
         return iced::widget::Space::new().into();
     };
+    let marked = crate::text_edit::marked(placeholder);
+    let placeholder = match &marked {
+        Marked::No => placeholder.as_str(),
+        Marked::Again(placeholder) | Marked::Spot(_, placeholder) => placeholder,
+        Marked::Here(..) => "",
+    };
     let mut t = text_input(placeholder, value).secure(*secure);
     if rtl {
         t = t.align_x(flip_x(true, align_x.unwrap_or(Horizontal::Left)));
@@ -735,7 +742,7 @@ fn build_text_input<'a>(
             font: Font::with_name(ICONS),
             code_point: *code_point,
             size: Some(Pixels(*size)),
-            spacing: 8.0,
+            spacing: ICON_SPACING,
             side: text_input::Side::Left,
         });
     }
@@ -781,10 +788,109 @@ fn build_text_input<'a>(
         }
         crate::animation::fade_text_input(out)
     });
-    t.into()
+    let (edit, before, after) = match marked {
+        Marked::Here(edit, before, after) => (edit, before, after),
+        Marked::Spot(key, _) => {
+            let content = t.into();
+            return crate::text_edit::Spot { content, key }.into();
+        }
+        Marked::No | Marked::Again(_) => return t.into(),
+    };
+    // Written on the canvas of the designer: the text goes over the field, where it shows it.
+    let mut padding = layout.padding.unwrap_or(text_input::DEFAULT_PADDING);
+    if let Some((_, size)) = icon {
+        padding.left += size + ICON_SPACING;
+    }
+    let align = align_x.unwrap_or(Horizontal::Left);
+    let format = iced::advanced::widget::text::Format {
+        width: Length::Fill,
+        height: Length::Fill,
+        size: text.size(*size, *font, &defaults).map(Pixels),
+        font: text.font(*font, &defaults),
+        align_x: flip_x(rtl, align).into(),
+        align_y: iced::alignment::Vertical::Center,
+        wrapping: Wrapping::None,
+        ..Default::default()
+    };
+    let field =
+        crate::text_edit::Field::new(edit, (before, after), format, style.placeholder_color);
+    iced::widget::stack![t, container(field).padding(padding)].into()
 }
 
+/// A checkbox or a switch with its label, which may be written on the canvas of the designer: it
+/// is then a field next to the control.
+fn labeled<'a>(
+    label: Option<&str>,
+    size: Option<f32>,
+    color: Option<Color>,
+    spacing: Option<f32>,
+    control: impl Fn(Option<String>) -> Element<'a, Message>,
+) -> Element<'a, Message> {
+    let Some(text) = label else {
+        return control(None);
+    };
+    match crate::text_edit::marked(text) {
+        Marked::No => control(Some(text.to_owned())),
+        Marked::Again(text) => control(Some(text)),
+        Marked::Spot(key, text) => crate::text_edit::Spot {
+            content: control(Some(text)),
+            key,
+        }
+        .into(),
+        Marked::Here(edit, before, after) => {
+            let format = iced::advanced::widget::text::Format {
+                size: size.map(Pixels),
+                ..Default::default()
+            };
+            let field = crate::text_edit::Field::new(edit, (before, after), format, color);
+            row![control(None), field]
+                .spacing(spacing.unwrap_or(crate::controls::LABEL_GAP))
+                .align_y(iced::alignment::Vertical::Center)
+                .into()
+        }
+    }
+}
+
+/// Between the icon of a text input and its text.
+const ICON_SPACING: f32 = 8.0;
+
 fn build_text<'a>(t: &crate::widget::TextProps, ctx: Ctx<'a>) -> Element<'a, Message> {
+    match crate::text_edit::marked(&t.content) {
+        Marked::No => {}
+        Marked::Again(content) => return build_text(&t.with(content), ctx),
+        Marked::Spot(key, content) => {
+            let content = build_text(&t.with(content), ctx);
+            return crate::text_edit::Spot { content, key }.into();
+        }
+        Marked::Here(props, before, after) => {
+            let text = (&ctx.text, &ctx.text_defaults);
+            let line_height = (text.0.line_height)
+                .or(t.line_height)
+                .or(text.1.line_height);
+            let align_x = if ctx.rtl {
+                Some(flip_x(true, t.align_x.unwrap_or(Horizontal::Left)))
+            } else {
+                t.align_x
+            };
+            let format = iced::advanced::widget::text::Format {
+                width: t.width.unwrap_or(Length::Shrink),
+                height: t.height.unwrap_or(Length::Shrink),
+                size: text.0.size(t.size, t.font, text.1).map(iced::Pixels),
+                font: text.0.font(t.font, text.1),
+                line_height: line_height.map_or_else(LineHeight::default, LineHeight::Relative),
+                align_x: align_x.map_or(iced::advanced::text::Alignment::Default, Into::into),
+                align_y: t.align_y.unwrap_or(iced::alignment::Vertical::Top),
+                wrapping: if t.wrap && !t.ellipsis {
+                    Wrapping::default()
+                } else {
+                    Wrapping::None
+                },
+                ..Default::default()
+            };
+            let color = text.0.color.or(t.color).or(text.1.color);
+            return crate::text_edit::Field::new(props, (before, after), format, color).into();
+        }
+    }
     let font = ctx.text.font(t.font, &ctx.text_defaults);
     let size = ctx.text.size(t.size, t.font, &ctx.text_defaults);
     let color = ctx.text.color.or(t.color).or(ctx.text_defaults.color);
@@ -1196,6 +1302,15 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
                 crate::direction::Mirror::new(content).into()
             }
         }
+        Kind::TextEdit { child, props } => {
+            crate::text_edit::build(props, || build_layers(py, child, ctx))
+        }
+        Kind::TextPick {
+            child,
+            id,
+            at,
+            on_pick,
+        } => crate::text_edit::pick(id, *at, on_pick.clone(), || build_layers(py, child, ctx)),
         Kind::Scrub {
             child,
             on_scrub,
@@ -1374,49 +1489,52 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             text_size,
             style,
         } => {
-            let mut c = checkbox(*checked);
-            if let Some(label) = label {
-                c = c.label(label.clone());
-            }
-            if let Some(cb) = on_toggle.clone() {
-                c = c.on_toggle(move |b| Message::Toggle(cb.clone(), b));
-            }
-            if let Some(s) = size {
-                c = c.size(*s);
-            }
-            if let Some(s) = text_size {
-                c = c.text_size(*s);
-            }
-            let st = style.clone();
-            c.style(move |theme: &Theme, status| {
-                let mut out = checkbox::primary(theme, status);
-                let is_checked = match status {
-                    checkbox::Status::Active { is_checked }
-                    | checkbox::Status::Hovered { is_checked }
-                    | checkbox::Status::Disabled { is_checked } => is_checked,
-                };
-                if is_checked {
-                    if let Some(a) = st.accent {
-                        out.background = Background::Color(a);
-                        out.border.color = a;
-                    }
-                } else {
-                    if let Some(bg) = st.background {
-                        out.background = Background::Color(bg);
-                    }
-                    if let Some(b) = st.border_color {
-                        out.border.color = b;
-                    }
+            let check = |label: Option<String>| -> Element<'a, Message> {
+                let mut c = checkbox(*checked);
+                if let Some(label) = label {
+                    c = c.label(label);
                 }
-                if let Some(fg) = st.foreground {
-                    out.icon_color = fg;
+                if let Some(cb) = on_toggle.clone() {
+                    c = c.on_toggle(move |b| Message::Toggle(cb.clone(), b));
                 }
-                if st.text_color.is_some() {
-                    out.text_color = st.text_color;
+                if let Some(s) = size {
+                    c = c.size(*s);
                 }
-                crate::animation::fade_checkbox(out)
-            })
-            .into()
+                if let Some(s) = text_size {
+                    c = c.text_size(*s);
+                }
+                let st = style.clone();
+                c.style(move |theme: &Theme, status| {
+                    let mut out = checkbox::primary(theme, status);
+                    let is_checked = match status {
+                        checkbox::Status::Active { is_checked }
+                        | checkbox::Status::Hovered { is_checked }
+                        | checkbox::Status::Disabled { is_checked } => is_checked,
+                    };
+                    if is_checked {
+                        if let Some(a) = st.accent {
+                            out.background = Background::Color(a);
+                            out.border.color = a;
+                        }
+                    } else {
+                        if let Some(bg) = st.background {
+                            out.background = Background::Color(bg);
+                        }
+                        if let Some(b) = st.border_color {
+                            out.border.color = b;
+                        }
+                    }
+                    if let Some(fg) = st.foreground {
+                        out.icon_color = fg;
+                    }
+                    if st.text_color.is_some() {
+                        out.text_color = st.text_color;
+                    }
+                    crate::animation::fade_checkbox(out)
+                })
+                .into()
+            };
+            labeled(label.as_deref(), *text_size, style.text_color, None, check)
         }
         Kind::Toggler {
             checked,
@@ -1425,21 +1543,26 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
             size,
             text_size,
             style,
-        } => crate::controls::Switch::new(
-            *checked,
-            label.clone(),
-            on_toggle.clone(),
-            size.unwrap_or(16.0),
-            *text_size,
-            crate::controls::SwitchStyle {
-                on: style.accent,
-                off: style.background,
-                border: style.border_color,
-                knob: style.foreground,
-                text: style.text_color,
-            },
-        )
-        .into(),
+        } => {
+            let switch = |label: Option<String>| -> Element<'a, Message> {
+                crate::controls::Switch::new(
+                    *checked,
+                    label,
+                    on_toggle.clone(),
+                    size.unwrap_or(16.0),
+                    *text_size,
+                    crate::controls::SwitchStyle {
+                        on: style.accent,
+                        off: style.background,
+                        border: style.border_color,
+                        knob: style.foreground,
+                        text: style.text_color,
+                    },
+                )
+                .into()
+            };
+            labeled(label.as_deref(), *text_size, style.text_color, None, switch)
+        }
         Kind::Slider {
             min,
             max,
@@ -1643,7 +1766,13 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
         }
         Kind::Shader(props) => crate::shader::render(props),
         Kind::PickList(props) => extra::render_pick_list(props, ctx.rtl),
-        Kind::Radio(props) => extra::render_radio(props),
+        Kind::Radio(props) => labeled(
+            Some(&props.label),
+            props.text_size,
+            props.text,
+            props.spacing,
+            |label| extra::render_radio(props, label),
+        ),
         Kind::Split(props) => {
             let on_resize = props.on_resize.clone().map(|cb| {
                 Box::new(move |ratio: f32| Message::Slide(cb.clone(), ratio))
@@ -1849,6 +1978,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
         }
         Kind::Responsive(callback) => {
             let callback = callback.clone();
+            let marks = crate::text_edit::Later::new();
             widget::responsive(move |size| {
                 Python::attach(|py| {
                     let result = callback
@@ -1857,7 +1987,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
                         .call1((size.width, size.height))
                         .and_then(|w| crate::widget::child(&w));
                     match result {
-                        Ok(node) => build(py, &node, ctx),
+                        Ok(node) => marks.build(|| build(py, &node, ctx)),
                         Err(err) => {
                             err.print(py);
                             text(crate::app::format_error(py, &err))
@@ -1880,6 +2010,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
         } => {
             let item = item.clone();
             let rtl = ctx.rtl;
+            let marks = crate::text_edit::Later::new();
             crate::virtualize::VirtualColumn::new(
                 *count,
                 *item_height,
@@ -1894,7 +2025,7 @@ pub fn build<'a>(py: Python<'_>, node_ref: &Py<Widget>, ctx: Ctx<'a>) -> Element
                             .call1((index,))
                             .and_then(|w| crate::widget::child(&w));
                         match result {
-                            Ok(node) => build(py, &node, ctx),
+                            Ok(node) => marks.build(|| build(py, &node, ctx)),
                             Err(err) => {
                                 err.print(py);
                                 text(crate::app::format_error(py, &err))

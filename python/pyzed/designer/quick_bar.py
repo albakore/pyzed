@@ -23,6 +23,7 @@ from . import layout as _layout
 from . import roles as _roles
 from .locale import tr
 from .model import Control
+from .text_edit import spots
 
 if TYPE_CHECKING:  # pragma: no cover
     from .app import Designer
@@ -79,7 +80,11 @@ def shown_for(d: "Designer") -> List[Control]:
 
 def quick_bar(d: "Designer", rects: dict, t: Theme, *, tag_under: bool = True) -> Optional[QuickBar]:
     """The bar of the selection, or ``None`` when it does not show. ``tag_under`` says where the size tag of the
-    selected control is, to leave it in sight."""
+    selected control is, to leave it in sight. While a text is written it is the one of the text."""
+    if d.text_editor.active and d.prefs.quick_bar:
+        from .text_bar import text_bar
+
+        return text_bar(d, rects, t)
     picked = [c for c in shown_for(d) if c.name in rects]
     if not picked:
         return None
@@ -107,9 +112,9 @@ def _bar(groups: List[List[Any]], t: Theme) -> Any:
 
 
 def _tool(d: "Designer", icon: str, action: Any, tip: str, t: Theme, *, command: Optional[str] = None,
-          **options: Any) -> Any:
-    return ui.icon_button(icon, action, size="sm", tooltip=tr(tip), keys=_keymap.shown_keys(command) if command else None,
-                          theme=t, **options)
+          shortcut: Optional[str] = None, **options: Any) -> Any:
+    return ui.icon_button(icon, action, size="sm", tooltip=tr(tip), theme=t,
+                          keys=_keymap.shown_keys(command) if command else shortcut, **options)
 
 
 def _menu(d: "Designer", id_: str, button: Any, items: List[Any], t: Theme, width: float = 190) -> Any:
@@ -145,7 +150,8 @@ def _single(d: "Designer", c: Control, t: Theme) -> List[List[Any]]:
                      [tr("Turn into"), *(ui.MenuItem(
                          tr(_components.get(other).label), lambda other=other: d.change_type(name, other),
                          icon=_components.get(other).icon, checked=other == c.type) for other in kinds)], t)
-    looks: List[Any] = []
+    looks: List[Any] = [_tool(d, "text-cursor", lambda: d.edit_text(name), "Edit the text", t,
+                              command="canvas::edit_text") if spots(c) else None]
     for prop in [p for p in (spec.prop(key) for key in CHOICES) if p is not None and p.kind == "choice"][:MAX_CHOICES]:
         value = str(c.props.get(prop.name, prop.default))
         looks.append(_menu(d, f"prop:{prop.name}", _drop(d, f"prop:{prop.name}", value, t, prop.title), [

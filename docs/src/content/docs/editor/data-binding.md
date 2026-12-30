@@ -114,6 +114,10 @@ The catalogs live in a `locales/` folder next to the form, or in any folder abov
 The designer and the running form load them on their own. See [Translations](/pyzed/guides/i18n/) for plurals,
 fallbacks and switching the language at run time.
 
+You do not have to write the keys or the files by hand: [write the text on the canvas](/pyzed/editor/toolbox-and-canvas/#the-bar-of-the-text)
+and press **Translate** in its bar. The text goes to the files of every language under a key of its own, and the same
+menu takes you through the languages to write it in each one.
+
 ## Preview in another theme or language
 
 **View → Preview → Preview theme…** and **View → Preview → Preview language…** pick a theme and a language for the canvas, without

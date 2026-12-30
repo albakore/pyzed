@@ -17,8 +17,8 @@ import designer from '../../../assets/editor/form-view.png';
 import designerLight from '../../../assets/editor/form-view-light.png';
 
 **Pyzed Design** is the visual editor of Pyzed, built with Pyzed itself. You draw a window with the mouse, set its
-properties in a grid, double-click a control to write the Python code of its event, and press <kbd>F5</kbd> to run it
-with all its logic. The same editor builds reusable **components**, GPU **shaders** made of nodes, and edits the
+properties in a grid, press <kbd>Enter</kbd> on a control to write the Python code of its event, and <kbd>F5</kbd> to run
+it with all its logic. The same editor builds reusable **components**, GPU **shaders** made of nodes, and edits the
 Python of your whole project.
 
 It stands on the shoulders of tools many people already know: the form designer of **Visual Basic** and **Qt
@@ -87,8 +87,9 @@ flowchart LR
    on the form.
 2. **Arrange** them with the mouse, the keyboard, the smart guides, the alignment tools or a
    [layout container](/pyzed/editor/layouts/).
-3. **Configure** them in [Properties](/pyzed/editor/properties/): text, data, style, anchors.
-4. **Write the logic**: double-click a control to open the handler of its main event in the
+3. **Configure** them: double-click a text to [write it in place](/pyzed/editor/toolbox-and-canvas/#writing-on-the-canvas),
+   and set the data, the style and the anchors in [Properties](/pyzed/editor/properties/).
+4. **Write the logic**: press <kbd>Enter</kbd> on a control to open the handler of its main event in the
    [code editor](/pyzed/editor/code-editor/).
 5. **Run** with <kbd>F5</kbd>. The [console](/pyzed/editor/console-and-running/) shows prints, events and errors;
    saving updates the running window.

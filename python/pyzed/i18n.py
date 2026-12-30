@@ -39,6 +39,7 @@ _catalogs: Dict[str, Dict[str, Any]] = {}
 _language = "en"
 _fallback = "en"
 _listeners: List[Callable[[str], Any]] = []
+_version = 0  # goes up with every text added, so what was drawn with the old ones is drawn again
 
 
 def normalize(language: str) -> str:
@@ -63,7 +64,9 @@ def _is_plural(value: Mapping[str, Any]) -> bool:
 
 def add(language: str, catalog: Mapping[str, Any]) -> None:
     """Adds (or overrides) texts for ``language``. Nested tables become dotted keys."""
+    global _version
     _catalogs.setdefault(normalize(language), {}).update(_flatten(catalog))
+    _version += 1
 
 
 def load(folder: PathLike) -> List[str]:

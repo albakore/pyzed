@@ -28,10 +28,12 @@ los eventos pertenecen a un solo control.
 
 ### Atajos para llegar
 
-- **Doble clic en un control** del lienzo: abre el manejador de su **evento principal** (el primero: `click` en
-  un botón, `change` en un cuadro de texto, `tick` en un temporizador).
-- <kbd>Enter</kbd> con un control seleccionado hace lo mismo.
+- <kbd>Enter</kbd> con un control seleccionado abre el manejador de su **evento principal** (el primero: `click` en
+  un botón, `change` en un cuadro de texto, `tick` en un temporizador). Lo mismo hace el rayo de la
+  [barra rápida](/pyzed/es/editor/toolbox-and-canvas/#la-barra-rápida).
 - **View code** en el menú contextual del control.
+- **Doble clic** en un componente de la bandeja, o en un control que no enseña ningún texto (un deslizador, una
+  imagen). En los demás el doble clic [escribe su texto](/pyzed/es/editor/toolbox-and-canvas/#escribir-en-el-lienzo).
 - <kbd>F7</kbd> (**Editar el código**) abre el archivo entero.
 
 Los manejadores se llaman `<control>_<evento>` (`sign_in_click`), o `form_<evento>` para el formulario, y el

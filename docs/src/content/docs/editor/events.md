@@ -27,10 +27,12 @@ belong to a single control.
 
 ### Faster ways in
 
-- **Double-click a control** on the canvas: opens the handler of its **main event** (the first one: `click` for a
-  button, `change` for a text box, `tick` for a timer).
-- <kbd>Enter</kbd> with a control selected does the same.
+- <kbd>Enter</kbd> with a control selected opens the handler of its **main event** (the first one: `click` for a
+  button, `change` for a text box, `tick` for a timer). So does the lightning of the
+  [quick bar](/pyzed/editor/toolbox-and-canvas/#the-quick-bar).
 - **View code** in the control's context menu.
+- **Double-click** a component of the tray, or a control that shows no text (a slider, an image). On the others the
+  double click [writes their text](/pyzed/editor/toolbox-and-canvas/#writing-on-the-canvas).
 - <kbd>F7</kbd> (**Edit code file**) opens the whole file.
 
 Handlers are named `<control>_<event>` (`sign_in_click`), or `form_<event>` for the form, and the stub carries a

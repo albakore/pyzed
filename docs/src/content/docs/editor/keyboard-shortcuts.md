@@ -72,6 +72,7 @@ the code editor keeps it while you type; click the canvas again to get the canva
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Redo |
 | <kbd>Enter</kbd> | Open the code of the selected control's main event |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | [Write its text](/pyzed/editor/toolbox-and-canvas/#writing-on-the-canvas) on the canvas |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Select the container that holds the selection |
 | <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>←</kbd> | Select the next or previous control beside it |
 | <kbd>F2</kbd> | Rename the selected control in the Layers panel |
@@ -79,6 +80,18 @@ the code editor keeps it while you type; click the canvas again to get the canva
 | <kbd>Shift</kbd>+<kbd>1</kbd>, <kbd>Shift</kbd>+<kbd>2</kbd> | Zoom to fit the form, zoom to the selection |
 | <kbd>G</kbd> | Show or hide the grid |
 | <kbd>Esc</kbd> | Cancel a drag, close a menu, leave the [tab order](/pyzed/editor/toolbox-and-canvas/#tab-order) mode, drop the placing tool, or select the container of the selection (the form, when there is none) |
+
+### Writing a text
+
+While a text is [written on the canvas](/pyzed/editor/toolbox-and-canvas/#writing-on-the-canvas):
+
+| Keys | Action |
+| --- | --- |
+| <kbd>Enter</kbd> | End and keep it (a new line in a text area and in Markdown, where <kbd>Ctrl</kbd>+<kbd>Enter</kbd> ends) |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | A new line in a label, a heading, a callout or an empty state |
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Go on to the next text, or to the one before |
+| <kbd>Ctrl</kbd>+<kbd>B</kbd>, <kbd>Ctrl</kbd>+<kbd>I</kbd> | Bold, italic |
+| <kbd>Esc</kbd> | Leave it as it was |
 
 ## Mouse
 
@@ -96,7 +109,8 @@ the code editor keeps it while you type; click the canvas again to get the canva
 | Wheel on the canvas | Move the canvas (<kbd>Shift</kbd>: sideways) |
 | <kbd>Ctrl</kbd>+wheel on the canvas | Zoom around the pointer |
 | <kbd>Space</kbd>+drag, or drag with the middle button | Move the canvas |
-| Double-click a control | Open its main event's code, or a designed component in its tab |
+| Double-click a text of a control | Write it on the canvas |
+| Double-click a control with no text | Open its main event's code, or a designed component in its tab |
 | Right-click | Context menu |
 | Drag a number sideways (Properties) | Lower or raise it; double-click it to type |
 | Drag from the Insert panel | Place a control where you drop it |

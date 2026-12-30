@@ -487,6 +487,14 @@ Document.redo()
 
 Rehace un paso deshecho; devuelve `False` si no había nada que rehacer.
 
+#### `Document.rewind`
+
+```python
+Document.rewind(snapshot)
+```
+
+Vuelve a `snapshot` (un `history.snapshot` de antes de unos cambios) sin dejar un paso para rehacerlos; devuelve `False` si nada había cambiado.
+
 #### `Document.selected`
 
 ```python
@@ -815,6 +823,14 @@ Document.clear_style(name)
 ```
 
 Quita todas las propiedades de estilo de un control (o del estilo global del formulario).
+
+#### `Document.set_text`
+
+```python
+Document.set_text(name, values, rect=None, group=None)
+```
+
+Pone las propiedades `values` del control `name` y el sitio `(x, y, ancho, alto)` que ocupa con ellas (o, sin nombre, los atributos del formulario), en un solo paso de deshacer con los demás cambios de `group`: un texto escrito en el lienzo.
 
 #### `Document.set_field`
 
@@ -1759,6 +1775,14 @@ History.merge(mark)
 ```
 
 Convierte en un solo paso de deshacer todo lo guardado desde `mark` (`steps` antes de una tanda de cambios).
+
+#### `History.rewind`
+
+```python
+History.rewind(snapshot)
+```
+
+Vuelve a `snapshot` (lo que era `snapshot` antes de unos cambios) y olvida esos cambios, como si no se hubieran hecho; `None` cuando no había ninguno.
 
 #### `History.reset`
 

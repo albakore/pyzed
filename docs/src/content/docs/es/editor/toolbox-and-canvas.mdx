@@ -141,7 +141,7 @@ cuando se mueve el lienzo y desaparece mientras arrastras.
 
 | Selección | La barra tiene |
 | --- | --- |
-| **Un control** | Su tipo (púlsalo para **convertirlo en** otro), sus opciones principales (la variante de un botón, el nivel de un título), su color y su icono; el código de su evento principal, duplicar, pedirle al agente que lo cambie, eliminar y **⋯** (el [menú contextual](#el-menú-contextual)). En un contenedor también está **+** para añadir algo dentro. |
+| **Un control** | Su tipo (púlsalo para **convertirlo en** otro), sus opciones principales (la variante de un botón, el nivel de un título), su color y su icono; **escribir su texto**, el código de su evento principal (el rayo), duplicar, pedirle al agente que lo cambie, eliminar y **⋯** (el [menú contextual](#el-menú-contextual)). En un contenedor también está **+** para añadir algo dentro. |
 | **Varios controles** | Alinear, distribuir (tres o más), agrupar en una fila, en una columna o en un panel, duplicar, pedírselo al agente y eliminar. |
 
 **Convertir en** conserva el nombre del control, su sitio, su tamaño, su estilo, sus eventos y las propiedades que
@@ -149,6 +149,48 @@ tienen los dos tipos: un desplegable pasa a ser un grupo de opciones con las mis
 área de texto con la misma sugerencia.
 
 Para trabajar sin ella, apaga **Ver → Lienzo → Barra rápida**.
+
+## Escribir en el lienzo
+
+Haz doble clic en un texto para escribirlo en su sitio: lo que dice una etiqueta, un botón o una casilla, el título de
+una tarjeta, la sugerencia de un cuadro de texto vacío o la barra de título que hay sobre el formulario. Conserva su
+fuente, su tamaño y su color mientras escribes, y una etiqueta o un botón crecen con él hasta llegar al borde de lo que
+los contiene.
+
+<Media clip="designer-write-text" alt="En el formulario de inicio de sesión, un doble clic en el título escribe otro, Tab pasa al texto siguiente, y el botón crece con su texto nuevo, se pone en cursiva y se traduce" caption="Doble clic en un texto para escribirlo; Tab pasa al siguiente." />
+
+En un control con varios textos, el doble clic escribe el que está bajo el puntero: una pestaña, una opción de un grupo,
+un paso, una celda de una tabla, un elemento de un árbol o de una línea de tiempo, el título o el mensaje de un aviso.
+Markdown enseña su código mientras lo escribes.
+
+| Teclas | Mientras escribes |
+| --- | --- |
+| <kbd>Enter</kbd>, o un clic fuera | Termina y conserva el texto. En un área de texto y en Markdown <kbd>Enter</kbd> empieza una línea, y termina <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Empieza una línea en una etiqueta, un título, un aviso o un estado vacío. |
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Pasa al texto siguiente, o al anterior: en el mismo control o en el que viene después. |
+| <kbd>Ctrl</kbd>+<kbd>B</kbd>, <kbd>Ctrl</kbd>+<kbd>I</kbd> | Negrita, cursiva. |
+| <kbd>Esc</kbd> | Deja el texto como estaba. |
+
+<kbd>Ctrl</kbd>+<kbd>Enter</kbd> con un control seleccionado empieza a escribir sin el ratón, igual que **Editar texto** en
+el [menú contextual](#el-menú-contextual) y el botón del cursor de la barra rápida. Lo que escribes se deshace en un solo
+paso, y es la misma propiedad que ves en el [panel Propiedades](/pyzed/es/editor/properties/).
+
+Un control que no enseña ningún texto (un deslizador, una imagen) abre con el doble clic el
+[código de su evento principal](/pyzed/es/editor/events/#atajos-para-llegar), y un componente tuyo se abre en su pestaña.
+
+### La barra del texto
+
+Mientras escribes, la barra rápida es la del texto:
+
+![La barra sobre un texto que se está escribiendo: fuente, tamaño, negrita, cursiva, color, alineación, traducción y datos](../../../../../screenshots/editor-text-bar.png)
+
+- **Fuente, tamaño, negrita, cursiva y color** del control, y la **alineación** de una etiqueta o un título. En un
+  control con varios textos, el primer menú va de uno a otro.
+- **Traducir** (las dos letras) lleva el texto a los [archivos de traducción](/pyzed/es/editor/data-binding/#textos-traducibles)
+  del formulario y guarda su clave en su lugar, así que nunca escribes `@claves` a mano. Después, el mismo menú tiene los
+  idiomas: elige uno y escribe el texto en él, con el formulario en ese idioma, o **Añadir un idioma…**.
+- **Mostrar datos en lugar de este texto** (el cilindro) [enlaza](/pyzed/es/editor/data-binding/) el texto con un campo
+  de `form.data`.
 
 ## Mover y redimensionar
 
@@ -284,6 +326,7 @@ Clic derecho en un control del lienzo, en su fila del panel Capas o en la pesta�
 
 | Entrada | Hace |
 | --- | --- |
+| **Editar texto** | [Escribe el texto](#escribir-en-el-lienzo) del control en el lienzo (los controles que enseñan alguno). |
 | **View code** | Abre el manejador del evento principal del control (o abre un componente diseñado en su pestaña). |
 | **Help** | Abre la página del control en la [referencia](/pyzed/es/editor/reference/) (<kbd>Shift</kbd>+<kbd>F1</kbd>). |
 | **Add inside…** | Solo contenedores: la lista Añadir control, añadiendo dentro de este contenedor. |

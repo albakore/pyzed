@@ -4,7 +4,8 @@
 
 Pick a component in the toolbox and click (or drag a rectangle) on the form to place
 it; drag to move, use the handles to resize, and set its properties on the right.
-Double-click a control to write the code of its main event. F5 runs the form in a
+Double-click a text to write it, and press Enter on a control to write the code of its main
+event. F5 runs the form in a
 new window with all its logic.
 """
 
@@ -82,6 +83,7 @@ from .. import animation_player as _animation_player
 from . import indentation as _indentation
 from . import help as _help
 from . import tab_order as _tab_order
+from . import text_edit as _text_edit
 from .project_search import ProjectSearch
 from . import trust as _trust
 
@@ -203,6 +205,8 @@ class Designer(App):
         self.drag: Optional[Drag] = None
         #: Edit → Edit tab order: numbering the fields on the canvas.
         self.tab_editor = _tab_order.TabOrderEditor(self)
+        #: Writes the texts of the controls on the canvas.
+        self.text_editor = _text_edit.TextEditor(self)
         #: The Shader view's gestures, search and menus (when a .pzshad is open).
         self.shading = shader_editor.ShaderEditor(self)
         self.pointer: Tuple[float, float] = (0.0, 0.0)
@@ -451,6 +455,7 @@ class Designer(App):
 
     # -- selection ------------------------------------------------------------
     def _selection_changed(self) -> None:
+        self.text_editor.finish()
         primary = self.doc.primary
         self.name_buffer = primary.name if primary else ""
         self.menu = None
@@ -1060,6 +1065,19 @@ class Designer(App):
         self._start("form", rects={"": (0.0, 0.0, form.width, form.height)},
                     inside={c.name: c.rect for c in form.controls})
 
+    def press_title(self) -> None:
+        """Mouse press on the title bar over the form: selects the form."""
+        self.finish_rename()
+        self.focus = "canvas"
+        self.select_form()
+
+    def edit_text(self, name: Optional[str] = None) -> Any:
+        """Starts writing the text of the control ``name`` (the primary one by default, or the form's title when
+        nothing is selected) on the canvas."""
+        if name is None and self.doc.primary is not None:
+            name = self.doc.primary.name
+        return _core.Command.focus("canvas") if self.text_editor.open(name) else None
+
     def press_empty(self) -> None:
         """Mouse press on an empty spot of the form.
 
@@ -1347,6 +1365,9 @@ class Designer(App):
                 ui.MenuItem(tr("Delete"), self._menu_action(self.delete), icon="trash-2", keys="delete", danger=True),
             ]
         items = [
+            ui.MenuItem(tr("Edit text"), self._menu_action(lambda: self.edit_text(name)), icon="text-cursor",
+                        keys=_keymap.shown_keys("canvas::edit_text")) if control is not None and not locked
+            and _text_edit.spots(control) else None,
             ui.MenuItem(tr("View code"), self._menu_action(lambda: self.open_default_event(name)), icon="code"),
             ui.MenuItem(tr("Help"), self._menu_action(lambda: self.open_reference(self.help_page_of(name))),
                         icon="book-marked", keys="shift-f1"),
@@ -2126,8 +2147,20 @@ class Designer(App):
         return _core.UNCHANGED
 
     # -- events and code ----------------------------------------------------
+    def open_control(self, name: str) -> Any:
+        """Double click on the control ``name``: writes the text of it that is under the pointer, or opens the code
+        of its main event when it shows none (a designed component opens in its own tab)."""
+        self.drag = None
+        rect = self.rects.get(name)
+        ox, oy = surface.form_origin(self)
+        x, y = self.view_pointer  # in what the board shows
+        at = (x - ox - rect[0], y - oy - rect[1]) if rect is not None else None
+        if self.component_file(name) is not None or not self.text_editor.open(name, at):
+            return self.open_default_event(name)
+        return _core.Command.focus("canvas")  # no field of a panel keeps the keyboard
+
     def open_default_event(self, name: str) -> None:
-        """Double-click on the control ``name``: opens the code of its main event.
+        """Opens the code of the main event of the control ``name``.
 
         A placed designed component opens its own file in a Component tab instead.
         """
@@ -2438,12 +2471,17 @@ class Designer(App):
             return None
         return close()
 
-    def open_component_of(self, name: str) -> bool:
-        """Opens the designed component placed as ``name`` in its own Component tab (double-click)."""
+    def component_file(self, name: str) -> Optional[str]:
+        """The ``.pzcomp`` of the designed component placed as ``name``, or ``None``."""
         control = self.doc.form.get(name)
         cls = _component_registry().get(control.type) if control is not None else None
         path = getattr(cls, "scene_file", None) if cls is not None else None
-        if path is None or not Path(path).exists():
+        return path if path is not None and Path(path).exists() else None
+
+    def open_component_of(self, name: str) -> bool:
+        """Opens the designed component placed as ``name`` in its own Component tab (double-click)."""
+        path = self.component_file(name)
+        if path is None:
             return False
         if not self._leave_doc():
             return True
@@ -3080,6 +3118,8 @@ class Designer(App):
         km.refresh()
         keys = _keymap.normalize(combo) or combo
         contexts = self.key_contexts()
+        if self.text_editor.active and not self.dialog and self.text_editor.on_key(keys):
+            return None
         if self.key_prefix is not None:  # the second key of a chord; if none matches, both keys act alone
             prefix, self.key_prefix = self.key_prefix, None
             action = km.resolve(f"{prefix} {keys}", contexts)
@@ -3114,8 +3154,8 @@ class Designer(App):
         if self.app_menu == "projects" and not self.dialog and combo in ("up", "down"):
             self.picker_projects.move(1 if combo == "down" else -1)
             return None
-        if self.dialog in ("palette", "add_control", "preview_theme", "preview_language", "preview_frame") \
-                and combo in ("up", "down"):
+        if self.dialog in ("palette", "add_control", "preview_theme", "preview_language", "preview_frame",
+                           "add_language") and combo in ("up", "down"):
             self.picker_index = max(self.picker_index + (1 if combo == "down" else -1), 0)
             return None
         if shader_editor.is_shader(self) and self.focus == "canvas" and not self.dialog and not self.app_menu \
@@ -3155,6 +3195,7 @@ class Designer(App):
 
     def run_key_action(self, action: str) -> Any:
         """Runs keymap action ``action`` (``"workspace::save"``, ``"canvas::nudge_left"``...)."""
+        self.text_editor.finish()  # what is written is saved, undone... with the rest
         namespace, _, name = action.partition("::")
         if namespace == "workspace":
             self.app_menu = None
@@ -3184,6 +3225,8 @@ class Designer(App):
             return self.select_step(1 if name == "select_next" else -1)
         if name == "select_parent":
             return self.select_parent()
+        if name == "edit_text":
+            return self.edit_text()
         if name == "open_main_event" and self.doc.primary:
             return self.open_default_event(self.doc.primary.name)
         return None
@@ -3786,7 +3829,7 @@ class Designer(App):
         named = {"settings": dialogs.settings, "shortcuts": dialogs.shortcuts, "about": dialogs.about,
                  "new": dialogs.new_form, "add_control": dialogs.add_control, "palette": dialogs.palette,
                  "preview_theme": dialogs.preview_theme, "preview_language": dialogs.preview_language,
-                 "preview_frame": dialogs.preview_frame}
+                 "preview_frame": dialogs.preview_frame, "add_language": dialogs.add_language}
         if self.dialog in named:
             return named[self.dialog](self, t)
         return None
