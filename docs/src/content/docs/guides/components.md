@@ -22,7 +22,7 @@ class Rating(pz.Component):
     value: int = 0                 # props
     max: int = 5
     events = {"change": "A star was picked (event.value is the rating)."}
-    icon = "star"                  # how it appears in the designer's toolbox
+    icon = "star"                  # how it appears in the designer's Insert panel
 
     def setup(self):               # once, before the first render
         self.hover = None          # state
@@ -173,7 +173,7 @@ Hooks run after the view is drawn, never in the middle of it.
 
 ## In the designer
 
-Every `pz.Component` subclass appears in the [designer](/pyzed/editor/)'s toolbox:
+Every `pz.Component` subclass appears in the [designer](/pyzed/editor/)'s Insert panel:
 
 - **Props** become properties. `bool` gets a switch, `int` and `float` a number box, `Literal[...]`
   a drop-down, `list` one item per line, and a prop named `color` or `icon` gets its own picker.
@@ -199,7 +199,7 @@ Class attributes control how it appears:
 | `icon` | `"component"` (any Lucide icon). |
 | `category` | `"Custom"`. |
 | `size` | `(160, 40)`, the size when placed on a form. |
-| `designer` | `True`; `False` keeps it out of the toolbox. |
+| `designer` | `True`; `False` keeps it out of the Insert panel. |
 | `type_name` | The class name in snake case; the id saved in forms. |
 
 The docstring's first paragraph is shown as the description.

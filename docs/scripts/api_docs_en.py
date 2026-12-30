@@ -1904,7 +1904,7 @@ _section("app", "Events and components", {
         },
     },
     "pyzed.Component": {
-        "desc": "Base class for custom components, like React components: annotated class attributes are props, other attributes are state kept between renders, `render()` returns widgets and `events` declares custom events raised with `self.emit(name, value)`. Calling the class returns a widget. Components appear in the designer's toolbox. See [Custom components](/pyzed/guides/components/).",
+        "desc": "Base class for custom components, like React components: annotated class attributes are props, other attributes are state kept between renders, `render()` returns widgets and `events` declares custom events raised with `self.emit(name, value)`. Calling the class returns a widget. Components appear in the designer's Insert panel. See [Custom components](/pyzed/guides/components/).",
         "example": """
             class Rating(pz.Component):
                 value: int = 0
@@ -2480,11 +2480,11 @@ _section("widgets", "Styles", _doc(
 PAGES.append({
     "slug": "designer",
     "title": "Visual designer (pyzed.designer)",
-    "description": "API reference for pyzed.designer: run, open and build forms from Python code, and register toolbox components and templates.",
+    "description": "API reference for pyzed.designer: run, open and build forms from Python code, and register components and templates.",
     "order": 10,
     "intro": """
         `pyzed.designer` is the code side of the [visual designer](/pyzed/editor/): run `.pzform` files,
-        open forms as windows, build forms in code, and extend the toolbox with your own components and
+        open forms as windows, build forms in code, and extend the Insert panel with your own components and
         templates. [Designed components](/pyzed/editor/component-designer/) (`.pzcomp`) are loaded from here too.
 
         ```python
@@ -2507,7 +2507,7 @@ PAGES.append({
             **_doc("pyzed.designer.binding.check", "pyzed.designer.binding.translate", "pyzed.designer.binding.read", "pyzed.designer.binding.write", "pyzed.designer.binding.has", "pyzed.designer.binding.evaluate", "pyzed.designer.binding.bound_prop", "pyzed.designer.binding.two_way", "pyzed.designer.binding.rules_for", "pyzed.designer.binding.load_texts"),
             "pyzed.designer.binding.BIND_PROPS": {"desc": "The property each control type binds, and whether the user edits it (two-way): `{type: (property, two_way)}`.", "no_signature": True},
         }),
-        ("Toolbox", _doc(
+        ("Components", _doc(
             "pyzed.designer.Component", "pyzed.designer.Prop", "pyzed.designer.RenderContext",
             "pyzed.designer.register", "pyzed.designer.component", "pyzed.designer.all_components",
             "pyzed.designer.categories", "pyzed.designer.Template", "pyzed.designer.register_template",

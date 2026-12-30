@@ -25,8 +25,8 @@ sys.path.insert(0, str(HERE))
 os.environ.setdefault("PYZED_CONFIG_DIR", tempfile.mkdtemp(prefix="pyzed-record-config-"))
 
 import record  # noqa: E402
-from record import DESIGNER_SIZE, Clip, Frame, _designer, glide  # noqa: E402
-from record_services import TOOL_ROW, _tray_chip  # noqa: E402
+from record import DESIGNER_SIZE, INSERT_SEARCH, Clip, Frame, _designer, glide, insert_tile  # noqa: E402
+from record_services import _tray_chip  # noqa: E402
 
 ROOT = HERE.parents[1]
 OUT = ROOT / "docs" / "public" / "media" / "iot"
@@ -54,8 +54,7 @@ def tray_clip(c: Clip):
     pointer = (640.0, 500.0)
     yield Frame(app, size, pointer, hold=8)
     for query, type_ in (("mqtt", "mqtt_client"), ("serial", "serial_port")):
-        target = (110.0, 117.0)
-        for p in glide(pointer, target, 10):
+        for p in glide(pointer, INSERT_SEARCH, 10):
             pointer = p
             yield Frame(app, size, pointer)
         typed = ""
@@ -63,7 +62,7 @@ def tray_clip(c: Clip):
             typed += ch
             app.set_toolbox_query(typed)
             yield Frame(app, size, pointer, hold=2)
-        for p in glide(pointer, (70.0, TOOL_ROW), 8):
+        for p in glide(pointer, insert_tile(app, type_), 8):
             pointer = p
             yield Frame(app, size, pointer)
         yield Frame(app, size, pointer, pressed=True, hold=3)

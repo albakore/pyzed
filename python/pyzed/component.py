@@ -79,7 +79,7 @@ those things only; a component that shows something else (the clock, a global, d
 that changes in another object) calls ``self.refresh()`` when it changes, or turns the
 cache off with ``cache = False`` on the class.
 
-Components show up in the designer's toolbox automatically (see ``label``, ``icon``,
+Components show up in the designer's Insert panel automatically (see ``label``, ``icon``,
 ``category``, ``size`` and ``designer``).
 """
 
@@ -342,11 +342,11 @@ class Component:
 
     Class attributes:
         ``events``     custom events, as a tuple of names or a ``{name: description}`` dict.
-        ``label``      name shown in the designer's toolbox (defaults to the class name).
-        ``icon``       Lucide icon for the toolbox (``"component"``).
-        ``category``   toolbox section (``"Custom"``).
+        ``label``      name shown in the designer's Insert panel (defaults to the class name).
+        ``icon``       Lucide icon for the Insert panel (``"component"``).
+        ``category``   section of the Insert panel (``"Custom"``).
         ``size``       default size when placed on a form, ``(width, height)``.
-        ``designer``   ``False`` keeps the component out of the toolbox.
+        ``designer``   ``False`` keeps the component out of the Insert panel.
         ``type_name``  id used in saved forms (defaults to the class name in snake case).
         ``stylesheet`` rules added to ``pz.stylesheet`` when the class is defined; ``&`` in a
                        selector stands for the component (``"&"``, ``"&:hover"``, ``"&.big"``).
@@ -675,7 +675,7 @@ class Component:
 
     @classmethod
     def designer_spec(cls) -> Any:
-        """This component as an entry of the designer's toolbox (``pyzed.designer.Component``)."""
+        """This component as an entry of the designer's Insert panel (``pyzed.designer.Component``)."""
         from .designer import components as designer
 
         props = tuple(_designer_prop(info, designer.Prop) for info in cls.__props__.values())

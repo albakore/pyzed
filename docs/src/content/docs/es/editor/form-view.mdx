@@ -25,17 +25,18 @@ conoces la idea; si no, el recorrido de abajo lleva diez minutos.
 
 | Zona | En la vista de formulario |
 | --- | --- |
-| **Herramientas** (izquierda, arriba) | Todos los controles que puedes colocar, agrupados (Comunes, Presentación, Contenedores, Disposición, Navegación...), con un buscador. |
-| **Estructura** (izquierda, abajo) | Los controles del formulario en árbol: selecciónalos, renómbralos, anídalos, ocúltalos y bloquéalos. |
+| **Barra lateral** (borde izquierdo) | Qué panel muestra el dock izquierdo: Insertar, Capas, Proyecto, Buscar... |
+| **Insertar** (izquierda) | Todos los controles que puedes colocar, dibujados como se verán, con un buscador. |
+| **Capas** (izquierda) | Los controles del formulario en árbol: selecciónalos, renómbralos, anídalos, ocúltalos y bloquéalos. |
 | **Barra de herramientas** (centro, arriba) | Guardar, deshacer, alinear, distribuir, mismo tamaño, centrar, orden, cuadrícula, ajuste y guías. |
-| **Lienzo** (centro) | El formulario dentro de un marco de ventana, tal como se ejecutará. |
+| **Lienzo** (centro) | El formulario dentro de un marco de ventana, tal como se ejecutará. Una barra rápida junto al control seleccionado tiene lo que más se hace con él. |
 | **Propiedades** (derecha) | El control seleccionado, o el formulario si no hay nada seleccionado. |
 | **Eventos** (derecha) | A qué puede reaccionar el control seleccionado y la función Python conectada a cada evento. |
 | **Código** (abajo) | El Python del formulario, que se abre al conectar un evento. |
 
-<Media src={formView} light={formViewLight} alt="La vista de formulario con un formulario de inicio de sesión: herramientas y estructura a la izquierda, el formulario en el lienzo, las propiedades del botón seleccionado a la derecha" caption="La vista de formulario con el ejemplo de inicio de sesión abierto y su botón seleccionado." size="wide" eager />
+<Media src={formView} light={formViewLight} alt="La vista de formulario con un formulario de inicio de sesión: el panel Insertar a la izquierda, el formulario en el lienzo, las propiedades del botón seleccionado a la derecha" caption="La vista de formulario con el ejemplo de inicio de sesión abierto y su botón seleccionado." size="wide" eager />
 
-Cada zona se describe en detalle en su propia página: [Herramientas y lienzo](/pyzed/es/editor/toolbox-and-canvas/),
+Cada zona se describe en detalle en su propia página: [Controles y lienzo](/pyzed/es/editor/toolbox-and-canvas/),
 [Propiedades](/pyzed/es/editor/properties/), [Eventos](/pyzed/es/editor/events/) y
 [Editor de código](/pyzed/es/editor/code-editor/).
 
@@ -44,7 +45,7 @@ Cada zona se describe en detalle en su propia página: [Herramientas y lienzo](/
 Vas a crear una ventana con un cuadro de texto, un botón y una etiqueta. Al escribir un nombre y pulsar el botón,
 muestra "¡Hola, *nombre*!".
 
-<Media clip="designer-place-controls" alt="Un botón, un cuadro de texto y una casilla arrastrados uno a uno desde las herramientas a un formulario vacío" caption="Colocar controles: arrástralos desde las herramientas y suéltalos en el formulario." />
+<Media clip="designer-place-controls" alt="Un botón, un cuadro de texto y una casilla arrastrados uno a uno desde el panel Insertar a un formulario vacío" caption="Colocar controles: arrástralos desde el panel Insertar y suéltalos en el formulario." />
 
 <Steps>
 
@@ -54,10 +55,10 @@ muestra "¡Hola, *nombre*!".
 
 	<Media src={newForm} alt="El diálogo Nuevo con nombre, título, carpeta y plantillas" caption="El diálogo Nuevo: nombre, título, carpeta y una plantilla de partida." size="narrow" />
 
-2. **Coloca un cuadro de texto.** En las herramientas, arrastra **Cuadro de texto** al formulario. Queda seleccionado
+2. **Coloca un cuadro de texto.** En el panel Insertar, arrastra **Cuadro de texto** al formulario. Queda seleccionado
    y el panel Propiedades lo muestra. Cambia su **Nombre** a `your_name` y su **Texto de ayuda** a `Tu nombre`.
 
-3. **Coloca un botón.** Haz clic en **Botón** en las herramientas y arrastra un rectángulo en el formulario bajo el
+3. **Coloca un botón.** Haz clic en **Botón** en el panel Insertar y arrastra un rectángulo en el formulario bajo el
    cuadro de texto: el botón toma ese tamaño. Llámalo `greet` y pon su **Texto** en `Saludar`.
 
 	<Media src={placing} alt="Colocando un botón al arrastrar un rectángulo con la herramienta elegida" caption="Con un control elegido, arrastra un rectángulo para darle tamaño." />
@@ -137,7 +138,7 @@ designer.run("hello.pzform")
 
 | Tarea | Cómo | Más |
 | --- | --- | --- |
-| Ordenar controles en filas, columnas y cuadrículas que se adaptan a la ventana | Selecciónalos, clic derecho → **Agrupar en una fila / columna / cuadrícula**, o usa un contenedor de las herramientas | [Disposiciones](/pyzed/es/editor/layouts/) |
+| Ordenar controles en filas, columnas y cuadrículas que se adaptan a la ventana | Selecciónalos, clic derecho → **Agrupar en una fila / columna / cuadrícula**, o usa un contenedor del panel Insertar | [Disposiciones](/pyzed/es/editor/layouts/) |
 | Mantener un control pegado a un borde cuando la ventana crece | **Posición → Anclajes** en Propiedades | [Propiedades](/pyzed/es/editor/properties/#posición) |
 | Cambiar colores, fuentes, bordes y sombras | **Estilo** en Propiedades; la ventana entera en el **Estilo** del formulario | [Estilos y temas](/pyzed/es/editor/styles-and-themes/) |
 | Animar al pasar el ratón o al hacer clic, añadir brillo, desenfoque o cristal | **Efectos** y **Movimiento** en Propiedades | [Animaciones y efectos](/pyzed/es/editor/animations-and-effects/) |
@@ -167,12 +168,12 @@ mano.
 
 <Aside type="note" title="Para profundizar">
 Esta página cubre lo esencial de la vista de formulario. Las demás páginas de esta sección describen a fondo cada
-control de la vista, empezando por [Herramientas y lienzo](/pyzed/es/editor/toolbox-and-canvas/).
+control de la vista, empezando por [Controles y lienzo](/pyzed/es/editor/toolbox-and-canvas/).
 </Aside>
 
 <NavCards
 	items={[
-		{ title: 'Herramientas y lienzo', text: 'Colocar, seleccionar, ajustar, guías y la estructura.', href: '/pyzed/es/editor/toolbox-and-canvas/', icon: 'pencil' },
+		{ title: 'Controles y lienzo', text: 'Colocar, seleccionar, ajustar, guías y las capas.', href: '/pyzed/es/editor/toolbox-and-canvas/', icon: 'pencil' },
 		{ title: 'Propiedades', text: 'Cada sección de la grilla de propiedades.', href: '/pyzed/es/editor/properties/', icon: 'setting' },
 		{ title: 'Eventos y manejadores', text: 'Cada evento y cómo escribir su código.', href: '/pyzed/es/editor/events/', icon: 'rocket' },
 	]}

@@ -37,6 +37,7 @@ from . import canvas as _canvas
 from . import component_view as _component_view
 from . import components as _components
 from . import layout as _layout
+from . import quick_bar as _quick_bar
 from . import roles as _roles
 from . import styling
 from . import tab_order as _tab_order
@@ -53,7 +54,7 @@ CHROME_HEIGHT = 30.0
 #: The soft outline around the form's window.
 FRAME = 3.0
 #: Space left around the form when it is fitted to the canvas.
-MARGIN = 40.0
+MARGIN = 24.0
 HANDLE = 8.0
 #: The width of a character of the tags' monospaced font, for a font size of 1.
 MONO_WIDTH = 0.6
@@ -172,8 +173,9 @@ def tag_spot(rect: Tuple[float, float, float, float], width: float, others: List
 
 
 def size_tag(d: "Designer", c: Any, rects: Dict[str, Tuple[float, float, float, float]], t: Theme,
-             u: float = 1.0) -> Any:
-    """The tag next to the selected control with its size (``344 × 32``), clear of the controls around it."""
+             u: float = 1.0) -> Tuple[Any, bool]:
+    """The tag next to the selected control with its size (``344 × 32``), clear of the controls around it, and
+    whether it is under the control."""
     rect = rects.get(c.name, c.rect)
     form = d.doc.form
     around = {a.name for a in form.ancestors(c.name)} | {x.name for x in form.descendants(c.name)} | {c.name}
@@ -183,7 +185,7 @@ def size_tag(d: "Designer", c: Any, rects: Dict[str, Tuple[float, float, float, 
               if o.name in rects and o.name not in around and _components.spec(o.type).visual]
     tag, width = _tag(f"{rect[2]:g} × {rect[3]:g}", t, u)
     x, y = tag_spot(rect, width, others, (form.width, form.height), u)
-    return _core.pin(tag, x=x, y=y)
+    return _core.pin(tag, x=x, y=y), y > rect[1]
 
 
 def measure_layers(d: "Designer", t: Theme, u: float = 1.0) -> List[Any]:
@@ -363,8 +365,10 @@ def form_surface(d: "Designer", t: Theme) -> Any:
     if len(selected) == 1 and selected[0] is doc.primary and not doc.primary.locked \
             and not d.tab_order_mode:  # type: ignore[union-attr]
         layers.extend(_handles(d, rects.get(doc.primary.name, doc.primary.rect), t, u))  # type: ignore[union-attr]
+    tag_under = True
     if len(selected) == 1 and not d.tab_order_mode and not d.measures:
-        layers.append(size_tag(d, selected[0], rects, t, u))
+        tag, tag_under = size_tag(d, selected[0], rects, t, u)
+        layers.append(tag)
     # 5. grip tabs on containers, above everything they hold
     shown_grips = d.shown_grips[id(doc)] = grips(d, rects)
     for name, gx, gy in shown_grips:
@@ -422,7 +426,13 @@ def form_surface(d: "Designer", t: Theme) -> Any:
         on_press=d.press_form_grip, cursor="resize-diagonal-down",
     )
     sized = _core.column([frame, _core.row([_core.space(width=w + 2), grip]), tray(d, w, t)], spacing=0)
-    return board(d, sized, t, marquee=marquee, marquee_color=t.accent, on_press=d.press_canvas, on_right_press=lambda _x, _y: d.close_menu(),
+    floating: Dict[str, Any] = {}
+    bar = _quick_bar.quick_bar(d, rects, t, tag_under=tag_under)
+    if bar is not None:  # placed by the board, which keeps it next to the selection while the canvas moves
+        ox, oy = form_origin(d)
+        bx, by, bw, bh = bar.area
+        floating = {"floating": bar.widget, "floating_at": (bx + ox, by + oy, bw, bh), "floating_gap": bar.gap}
+    return board(d, sized, t, **floating, marquee=marquee, marquee_color=t.accent, on_press=d.press_canvas, on_right_press=lambda _x, _y: d.close_menu(),
                  on_move=d.pointer_moved_view, on_release=d.release)
 
 

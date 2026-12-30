@@ -25,7 +25,7 @@ barra de pestañas dice en qué vista estás: **Vista de formulario** o **Vista 
   Pyzed Design para apilarla entre sus pestañas. **Mover la pestaña a una ventana nueva** y **Mover la pestaña a
   la ventana principal** (menú Ver, paleta de comandos) hacen lo mismo sin ratón, también en Wayland, donde las
   apps no saben dónde están sus ventanas.
-- Los paneles (Propiedades, Esquema, Código, Eventos...) se quedan en la ventana principal y siguen al documento
+- Los paneles (Propiedades, Capas, Código, Eventos...) se quedan en la ventana principal y siguen al documento
   que usaste por última vez. Una ventana que no es la activa muestra su formulario tal cual; su primer clic solo la
   activa, así que un clic nunca cambia un formulario que no estabas mirando. Cerrar una ventana de documento
   devuelve sus pestañas a la ventana principal.
@@ -109,7 +109,7 @@ Un componente diseñado también son dos archivos, `rating.pzcomp` (disposición
 
 ## Añadir tus propios componentes
 
-Registra un componente y aparece en la caja de herramientas, con sus propiedades en la grilla y sus eventos en el
+Registra un componente y aparece en el panel Insertar, con sus propiedades en la grilla y sus eventos en el
 panel Eventos:
 
 ```python
@@ -126,7 +126,7 @@ register(Component(
 
 `render` se usa tanto en el editor (inerte) como al ejecutar; usa `ctx.on(control, "change", "value")` para los
 callbacks y el mismo código funciona en los dos. Todas las subclases de `pz.Component` de tu proyecto aparecen
-también en la caja de herramientas (ver [Componentes](/pyzed/es/guides/components/)), igual que los componentes que
+también en el panel Insertar (ver [Componentes](/pyzed/es/guides/components/)), igual que los componentes que
 dibujas en el [diseñador de componentes](/pyzed/es/editor/component-designer/).
 
 Se cargan cada vez que se abre un proyecto (al arrancar, desde el selector de proyectos o desde una carpeta

@@ -97,6 +97,7 @@ def _base_keymaps() -> List[Tuple[str, str]]:
 
     return list(BASE_TITLES.items())
 _EYES = (("visible", "Hidden when running"), ("editor", "Hidden in the editor only"))
+_SIDE_BARS = (("labels", "Icons and names"), ("icons", "Icons"), ("tabs", "Tabs over the dock"))
 _CHANNELS = (("stable", "Stable"), ("preview", "Preview"))
 _RENDERERS = (("auto", "Auto"), ("gpu", "GPU"), ("cpu", "CPU"))
 _GPU_APIS = (("auto", "Auto"), ("vulkan", "Vulkan"), ("metal", "Metal"), ("dx12", "DirectX 12"), ("gl", "OpenGL"))
@@ -112,6 +113,8 @@ SETTINGS: Tuple[Setting, ...] = (
             kind="select", options=_languages),
     Setting("designer", "show_toolbar", "general", "Toolbar"),
     Setting("designer", "show_status_bar", "general", "Status bar"),
+    Setting("designer", "side_bar", "general", "Side bar", "How the panels of the left dock are chosen",
+            kind="select", options=_SIDE_BARS),
     Setting("designer", "show_welcome", "general", "Welcome window",
             "Opens at startup with the example projects (also in Help → Welcome)", project=False),
     Setting("designer", "window_frame", "general", "Custom window frame",
@@ -137,9 +140,11 @@ SETTINGS: Tuple[Setting, ...] = (
     Setting("designer", "show_grid", "canvas", "Show grid"),
     Setting("designer", "snap", "canvas", "Snap to grid"),
     Setting("designer", "smart_guides", "canvas", "Smart guides", "Align to other controls while dragging"),
+    Setting("designer", "quick_bar", "canvas", "Quick bar",
+            "Floats next to the selected control with what is done most to it"),
     Setting("designer", "show_all_hidden", "canvas", "Show all hidden controls",
             "Off: a hidden dialog or drawer shows only while it is selected"),
-    Setting("designer", "outline_eye", "canvas", "Outline eye",
+    Setting("designer", "outline_eye", "canvas", "Layers eye",
             "Hidden when running: also off the canvas, shown while selected. "
             "Editor only: hides it on the canvas, the running form still shows it", kind="select", options=_EYES),
     Setting("designer", "grid", "canvas", "Grid size for new forms", kind="number", low=2, high=64),

@@ -87,7 +87,7 @@ If Pyzed is already installed in an environment, `"command": "pyzed", "args": ["
 | `plan_app` | Where to start for an app or screen: the closest blocks and examples, the components and guide topics it needs, the docs to read and the steps. Agents call it first. |
 | `get_guide` | How Pyzed works (`"overview"`), its rules (`"best-practices"`), the [design rules](/pyzed/ai/design/) (`"design"`) and [architecture rules](/pyzed/ai/app-architecture/) (`"app-architecture"`) for professional apps, runnable recipes (`"cookbook"`: app structure, background work, forms, virtual lists, animation, shaders, games, custom window frames, anchored layouts) or any topic of `list_guides` (`"games"`, `"shaders"`, `"performance"`, `"integrations"`...), in English or Spanish. |
 | `list_guides` | Every topic `get_guide` takes. |
-| `list_components` | Every widget (`pz.*`), ready-made component (`pz.ui.*`), designer toolbox type and `pz.Component` class, with a one-line summary. Filter by `kind`, `query`, `category` or `role` (the color role of designer types: `layout`, `input`, `action`, `navigation`, `display`, `media`, `system`, `custom`). |
+| `list_components` | Every widget (`pz.*`), ready-made component (`pz.ui.*`), designer type and `pz.Component` class, with a one-line summary. Filter by `kind`, `query`, `category` or `role` (the color role of designer types: `layout`, `input`, `action`, `navigation`, `display`, `media`, `system`, `custom`). |
 | `describe_component` | The signature, documentation and parameters of one widget or component (`"pz.column"`, `"ui.button"`), or the props and events of a designer type (`"designer:button"`). |
 | `search_reference`, `read_reference` | Search and read the [reference](/pyzed/reference/) of every module, class and function (`pyzed.game`, `pyzed.updater`, `ui.virtual_list`...). |
 | `editor_keymap` | The default key bindings of the code editor and how to change them. |
@@ -150,7 +150,7 @@ A typical agent run with the server connected:
 
 The server lives in the package (`pyzed.mcp`), so what it knows always matches the installed version:
 signatures and docstrings come from the code itself, the descriptions from this reference and the
-designer's toolbox from its registry, including your own `pz.Component` classes. Documentation pages and
+designer's Insert panel from its registry, including your own `pz.Component` classes. Documentation pages and
 examples are read from a source checkout when there is one, and otherwise downloaded from GitHub at the
 installed version's tag.
 

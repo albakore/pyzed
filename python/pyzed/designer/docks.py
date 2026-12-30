@@ -1,9 +1,10 @@
 """The designer's dockable, resizable panels and the tab areas they share with the documents.
 
-Panels (toolbox and outline, project, properties, events, agent, code, console, logs) live in four
+Panels (insert, layers, project, properties, events, agent, code, console, logs) live in four
 docks around the form (left, right, bottom and top), in the main window's center next to the form
 tabs, or in windows of their own. Every place is one tab area: its documents (forms, components)
-and its panels share one row of tabs and show one of them at a time. Dragging a tab reorders it,
+and its panels share one row of tabs and show one of them at a time (in the left dock the panels are
+the icons of the ``side_bar`` instead). Dragging a tab reorders it,
 drops it on another place or takes it out of the window (``dock_windows``); the dock menu does the
 same, as in Zed, and the splitters between docks and the form resize them. Where each panel is,
 which dock is open, how big it is and where the panel windows are are saved with the designer's
@@ -50,28 +51,68 @@ class Panel:
     view: Callable[["Designer", Theme], Any]
     #: ``False`` while the panel has nothing to show (the code panel with no handler open).
     available: Callable[["Designer"], bool] = lambda d: True
+    #: A shorter English title for the side bar, when the whole one does not fit under its icon.
+    short: str = ""
+    #: ``tools(designer, theme)``: the panel's own buttons, next to its title.
+    tools: Callable[["Designer", Theme], List[Any]] = lambda d, t: []
 
     @property
     def title(self) -> str:
         """The panel's title in the designer's language."""
         return tr(self.name)
 
+    @property
+    def short_title(self) -> str:
+        """The title under the panel's icon in the side bar."""
+        return tr(self.short or self.name)
+
 
 def _design(d: "Designer", t: Theme) -> Any:
-    from . import component_view, panels, shader_editor
+    from . import insert_panel, shader_editor
 
     if shader_editor.is_shader(d):  # the Shading sidebar and the shader's variables
         return shader_editor.design_panel(d, t)
-    top = panels.toolbox(d, t)  # the tab already says "Toolbox"
-    outline = _nothing_open(t, "layers") if d.nothing_open else panels.outline(d, t)
-    bottom = _core.column([ui.panel_header(tr("Outline"), icon="layers", theme=t), outline],
-                          width="fill", height="fill")
-    if not d.nothing_open and component_view.is_component(d):  # what the class brings, under its controls
-        members = _core.column([ui.panel_header(tr("Members"), icon="braces", theme=t),
-                                component_view.members_view(d, t)], width="fill", height="fill")
-        bottom = ui.split(bottom, members, vertical=True, ratio=d.members_ratio, on_resize=d.resize_members,
-                          min_size=80, theme=t)
-    return ui.split(top, bottom, vertical=True, ratio=d.left_ratio, on_resize=d.resize_left, min_size=120, theme=t)
+    components = insert_panel.view(d, t)
+    if not d.prefs.layers_below:
+        return components
+    head = ui.panel_header(tr("Layers"), _layers_tools(d, t), icon="layers", theme=t)
+    bottom = _core.column([head, _layers(d, t)], width="fill", height="fill")
+    return ui.split(components, bottom, vertical=True, ratio=d.left_ratio, on_resize=d.resize_left, min_size=120,
+                    theme=t)
+
+
+def _layers(d: "Designer", t: Theme) -> Any:
+    from . import component_view, layers_panel
+
+    if d.nothing_open:
+        return _nothing_open(t, "layers")
+    tree = layers_panel.view(d, t)
+    if not component_view.is_component(d):
+        return tree
+    members = _core.column([ui.panel_header(tr("Members"), icon="braces", theme=t),
+                            component_view.members_view(d, t)], width="fill", height="fill")
+    return ui.split(tree, members, vertical=True, ratio=d.members_ratio, on_resize=d.resize_members,
+                    min_size=80, theme=t)
+
+
+def _design_tools(d: "Designer", t: Theme) -> List[Any]:
+    from . import insert_panel, shader_editor
+
+    return [] if shader_editor.is_shader(d) else insert_panel.tools(d, t)
+
+
+def _layers_tools(d: "Designer", t: Theme) -> List[Any]:
+    from . import layers_panel
+
+    return [] if d.nothing_open else layers_panel.tools(d, t)
+
+
+def _layers_apart(d: "Designer") -> bool:
+    """Whether the layers have a panel of their own: not in a shader (its nodes are in the Insert panel's place)
+    nor while they are shown under the components."""
+    from . import shader_editor
+
+    return not d.prefs.layers_below and not shader_editor.is_shader(d)
 
 
 def _nothing_open(t: Theme, icon: str) -> Any:
@@ -149,11 +190,13 @@ def _logs(d: "Designer", t: Theme) -> Any:
 
 
 PANELS: Dict[str, Panel] = {p.id: p for p in (
-    # the id stays "design" so saved layouts keep their place; the tab is named after what it holds
-    Panel("design", "Toolbox", "component", "left", _design),
+    # the id stays "design" so saved layouts keep their place; the tab is named after what it does
+    Panel("design", "Insert", "plus", "left", _design, tools=_design_tools),
+    Panel("layers", "Layers", "layers", "left", _layers, _layers_apart, tools=_layers_tools),
     Panel("project", "Project", "folder-tree", "left", _project),
-    Panel("search", "Search", "text-search", "left", _search, lambda d: d.search.visible),
-    Panel("dependencies", "Dependencies", "package", "left", _dependencies, lambda d: d.projects.project is not None),
+    Panel("search", "Search", "text-search", "left", _search, lambda d: d.search.visible or d.prefs.side_bar != "tabs"),
+    Panel("dependencies", "Dependencies", "package", "left", _dependencies, lambda d: d.projects.project is not None,
+          short="Packages"),
     Panel("properties", "Properties", "settings-2", "right", _properties),
     Panel("events", "Events", "zap", "right", _events),
     Panel("agent", "Agent", "sparkles", "right", _agent),
@@ -207,11 +250,15 @@ class DockLayout:
                  active: Optional[Dict[str, str]] = None) -> None:
         self.docks: Dict[str, str] = {pid: p.dock for pid, p in PANELS.items()}
         self.docks.update({k: v for k, v in (docks or {}).items() if k in PANELS and valid_place(v)})
+        if docks and "layers" not in docks:  # saved when the layers were part of the Insert panel: next to it
+            self.docks["layers"] = self.docks["design"]
         #: The dock a panel goes back to when its window closes (the last dock it was in).
         self.home: Dict[str, str] = {pid: place if place in DOCKS else PANELS[pid].dock
                                      for pid, place in self.docks.items()}
         #: The order of the tabs (panel ids); a place shows its panels in this order.
         self.order: List[str] = [pid for pid in (order or []) if pid in PANELS]
+        if "design" in self.order and "layers" not in self.order:
+            self.order.insert(self.order.index("design") + 1, "layers")
         self.order += [pid for pid in PANELS if pid not in self.order]
         self.sizes: Dict[str, float] = {**SIZES, **(sizes or {})}
         #: docks the user closed (hidden even if they have panels)
@@ -426,6 +473,7 @@ def place_end(d: "Designer", place: str, shown: tuple, t: Theme) -> List[Any]:
     items: List[Any] = []
     window = is_window(place)
     if shown[0] == "panel":
+        items += shown[1].tools(d, t)
         items.append(ui.icon_button("square-arrow-out-up-right" if window or place == MAIN else DOCK_ICONS[place],
                                     lambda: d.open_dock_menu(place), size="sm", selected=layout.menu == place,
                                     tooltip=tr("Move this panel"), theme=t))
@@ -447,11 +495,17 @@ def with_menu(d: "Designer", place: str, shown: tuple, body: Any, t: Theme) -> A
 
 def dock_view(d: "Designer", place: str, t: Theme) -> Optional[Any]:
     """Builds the dock ``place`` with its tabs (documents and panels), its menu and what is in front; ``None``
-    if it shows nothing. The tabs can be dragged to reorder them, to another place or out of the window."""
+    if it shows nothing. The tabs can be dragged to reorder them, to another place or out of the window. The
+    left dock has the title of its panel there, and the ``side_bar`` for tabs."""
+    from . import side_bar
+
     shown = front(d, place)
     if shown is None:
         return None
-    bar = d.dock_windows.tab_bar(place, shown, place_end(d, place, shown, t), t)
+    if shown[0] == "panel" and side_bar.replaces_tabs(d, place):
+        bar = side_bar.header(d, shown[1], t)
+    else:
+        bar = d.dock_windows.tab_bar(place, shown, place_end(d, place, shown, t), t)
     if shown[0] == "panel":
         content = panel_body(d, shown[1], t)
     else:
@@ -465,7 +519,10 @@ INNER_EDGE = {"left": "right", "right": "left", "bottom": "top", "top": "bottom"
 
 
 def workspace(d: "Designer", center: Any, t: Theme) -> Any:
-    """``center`` (toolbar and form) surrounded by the open docks, each resizable from its inner edge."""
+    """``center`` (toolbar and form) surrounded by the open docks, each resizable from its inner edge, after the
+    side bar."""
+    from . import side_bar
+
     layout = d.layout
     if layout.zoomed is not None:
         place = layout.docks[layout.zoomed]
@@ -484,4 +541,4 @@ def workspace(d: "Designer", center: Any, t: Theme) -> Any:
 
     middle = _core.column([sized("top"), _core.container(center, width="fill", height="fill", clip=True),
                            sized("bottom")], width="fill", height="fill")
-    return _core.row([sized("left"), middle, sized("right")], width="fill", height="fill")
+    return _core.row([side_bar.view(d, t), sized("left"), middle, sized("right")], width="fill", height="fill")

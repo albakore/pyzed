@@ -3,7 +3,7 @@
 A designed component lives in two files next to each other:
 
 * ``rating.pzcomp``: its layout, the controls placed on it (JSON, like a ``.pzform``),
-  how it shows in the toolbox and which control properties follow which component
+  how it shows in the Insert panel and which control properties follow which component
   property (``bindings``).
 * ``rating.py``: a ``SceneComponent`` subclass with its properties (public props and
   private state), custom events and methods. It is ordinary code: what you write by
@@ -11,7 +11,7 @@ A designed component lives in two files next to each other:
 
 Components can be placed inside forms and inside other components, like scenes
 inside scenes. ``discover`` imports every designed component of a folder so they
-join the toolbox and can be used by forms.
+join the Insert panel and can be used by forms.
 
     from pyzed import designer
 
@@ -257,7 +257,7 @@ class SceneDocument(Document):
         return self.path.name if self.path else f"{self.scene.name.lower()}{SUFFIX}"
 
     def save(self, path: Optional[Union[str, Path]] = None) -> Path:
-        """Writes the scene and its class, then reloads the class so the toolbox shows the changes."""
+        """Writes the scene and its class, then reloads the class so the Insert panel shows the changes."""
         base = self.base_file
         if path is not None:
             self.path = Path(path) if Path(path).suffix else Path(path).with_suffix(SUFFIX)
@@ -580,7 +580,7 @@ class SceneDocument(Document):
         self.commit(group="scene:description")
 
     def set_scene(self, key: str, value: Any) -> None:
-        """Sets how the component shows in the toolbox (``label``, ``icon``, ``category``) or its size."""
+        """Sets how the component shows in the Insert panel (``label``, ``icon``, ``category``) or its size."""
         setattr(self.scene, key, value)
         self.commit(group=f"scene:{key}")
 
@@ -798,7 +798,7 @@ _importing: List[Path] = []
 def load_component(path: Union[str, Path]) -> Optional[type]:
     """Imports the class of the component saved at ``path`` (fresh, so edits are picked up).
 
-    Defining the class registers it in the toolbox, replacing an older version. Returns
+    Defining the class registers it in the Insert panel, replacing an older version. Returns
     the class, or ``None`` (with the reason in ``errors``) if its code fails to import.
     """
     from .scene_runtime import SceneComponent
@@ -921,7 +921,7 @@ def discover(root: Union[str, Path, None] = None, *, fresh: bool = True) -> List
 
 
 def _unchanged(path: Path) -> Optional[type]:
-    """The class imported for ``path`` if its code did not change since, and it is still in the toolbox."""
+    """The class imported for ``path`` if its code did not change since, and it is still in the Insert panel."""
     path = path.resolve()
     cached = _classes.get(path)
     if cached is None or not _components.is_known(getattr(cached[1], "type_name", "")):
@@ -1002,7 +1002,7 @@ def _module_name(path: Path, roots: Iterable[Path]) -> Optional[str]:
 
 
 def discover_classes(root: Union[str, Path], roots: Optional[Iterable[Path]] = None, limit: int = 500) -> List[str]:
-    """Imports the modules under ``root`` that define ``pz.Component`` classes, so they join the toolbox.
+    """Imports the modules under ``root`` that define ``pz.Component`` classes, so they join the Insert panel.
 
     Modules are imported by their dotted name from ``roots`` (the project's import folders, by default
     ``root``), the same way the app imports them, and only when their top level just defines things.
@@ -1093,7 +1093,7 @@ def _forget_other(module: str, path: Path) -> None:
 
 
 def discover_project(path: Union[str, Path, None] = None, *, fresh: bool = False) -> List[type]:
-    """Brings the components of the project at ``path`` (a folder or a file in it) to the toolbox.
+    """Brings the components of the project at ``path`` (a folder or a file in it) to the Insert panel.
 
     Imports its designed components (``.pzcomp``, see ``discover``) and the ``pz.Component`` classes its
     modules define (see ``discover_classes``), from the project root or, outside a project, the folder.

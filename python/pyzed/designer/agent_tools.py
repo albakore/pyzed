@@ -92,8 +92,8 @@ describe_component, read_docs, list_examples and read_example (the Pyzed MCP ser
 """
 
 #: What the designer is, for the agent (how to use it, so it can explain and drive it).
-EDITOR_KNOWLEDGE = """Pyzed Design, the editor you are in: a canvas with the open form or component, the toolbox (types to \
-drop), Outline (the tree of controls), Properties (props, style, layout, events of the selection), the \
+EDITOR_KNOWLEDGE = """Pyzed Design, the editor you are in: a canvas with the open form or component, the Insert panel (types to \
+drop), Layers (the tree of controls), Properties (props, style, layout, events of the selection), the \
 code editor (the handlers module, with completion and diagnostics), the Project panel (files, \
 dependencies with uv, ruff and ty checks, git), the Motion panel (animations), the Component designer \
 (.pzcomp with typed properties), Preview/Run (F5 runs the form), the command palette (Ctrl+Shift+P) and \

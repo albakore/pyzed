@@ -50,7 +50,7 @@ closed.
 
 ## Canvas
 
-These act when the canvas has the keyboard: after you click the form, a control, a toolbox row or an outline row.
+These act when the canvas has the keyboard: after you click the form, a control, a component of the Insert panel or a row of the Layers panel.
 Moving the pointer into a dock gives the keyboard to that panel (so typing in a field never moves a control), and
 the code editor keeps it while you type; click the canvas again to get the canvas shortcuts back.
 
@@ -74,7 +74,7 @@ the code editor keeps it while you type; click the canvas again to get the canva
 | <kbd>Enter</kbd> | Open the code of the selected control's main event |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Select the container that holds the selection |
 | <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>←</kbd> | Select the next or previous control beside it |
-| <kbd>F2</kbd> | Rename the selected control in the outline |
+| <kbd>F2</kbd> | Rename the selected control in the Layers panel |
 | <kbd>Ctrl</kbd>+<kbd>=</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd> | Zoom the canvas in, out, back to 100% |
 | <kbd>Shift</kbd>+<kbd>1</kbd>, <kbd>Shift</kbd>+<kbd>2</kbd> | Zoom to fit the form, zoom to the selection |
 | <kbd>G</kbd> | Show or hide the grid |
@@ -99,9 +99,9 @@ the code editor keeps it while you type; click the canvas again to get the canva
 | Double-click a control | Open its main event's code, or a designed component in its tab |
 | Right-click | Context menu |
 | Drag a number sideways (Properties) | Lower or raise it; double-click it to type |
-| Drag from the toolbox | Place a control where you drop it |
-| Double-click an outline name | Rename the control |
-| Drag an outline row | Reorder, or move into another container |
+| Drag from the Insert panel | Place a control where you drop it |
+| Double-click a name in the Layers panel | Rename the control |
+| Drag a row of the Layers panel | Reorder, or move into another container |
 | Drag the grip under the form | Resize the form |
 | <kbd>Ctrl</kbd>+wheel in the code editor | Font size |
 | <kbd>Ctrl</kbd>+click in the code editor | Go to the definition |

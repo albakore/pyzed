@@ -152,6 +152,8 @@ ACTIONS: Tuple[Action, ...] = (
            checked=lambda d: d.smart_guides),
     Action("hidden", "Show all hidden controls", "View", lambda d: d.toggle_pref("show_all_hidden"), "eye",
            checked=lambda d: d.show_all_hidden),
+    Action("quick_bar", "Quick bar", "View", lambda d: d.set_pref("quick_bar", not d.prefs.quick_bar),
+           "rectangle-ellipsis", checked=lambda d: d.prefs.quick_bar),
     Action("agent_panel", "Agent panel", "View", lambda d: d.toggle_agent(), "sparkles", "ctrl-alt-a",
            checked=lambda d: d.layout.is_showing("agent", d), global_keys=True),
     Action("generate_form", "Generate a form with AI…", "View",

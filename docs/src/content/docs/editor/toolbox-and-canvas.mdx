@@ -1,23 +1,33 @@
 ---
-title: Toolbox and canvas
-description: "Place, select, move, resize and arrange controls in Pyzed Design: snapping, smart guides, alignment, z-order and the outline of your form."
+title: Controls and canvas
+description: "Place, select, move, resize and arrange controls in Pyzed Design: the Insert panel, the quick bar, snapping, smart guides, alignment, z-order and the layers of your form."
 sidebar:
   order: 2
 ---
 
 import Media from '../../../components/Media.astro';
 
-The **Toolbox** panel (left dock) holds the components on top and the **Outline** below; drag the bar between them
-to give one more room. The **canvas** in the center shows the document exactly as it will run, but inert: buttons
-do not click and text boxes do not type, so the mouse is free to edit.
+The **Insert** panel (left dock) has everything you can place, the **canvas** in the center shows the document
+exactly as it will run, and the **Layers** panel lists what is on it. The canvas is inert: buttons do not click and
+text boxes do not type, so the mouse is free to edit.
 
-## The toolbox
+## The Insert panel
 
-Every component you can place, by category: **Common**, **Forms** (everything the user types or picks in),
-**Date & time**, **Display**, **Containers**, **Layout**, **Navigation**, **System** (what talks to the operating
-system), **Components** (the other [non-visual ones](/pyzed/editor/non-visual-components/), which go to the tray
-under the form) and one category per group of [designed components](/pyzed/editor/component-designer/) of your
-project. Hover a row for the component's role and description.
+Every component is drawn as it will look on the form, so you pick with your eyes. Hover one for its role and what
+it is for.
+
+![The Insert panel: each component with its picture, the chips and the search](../../../../screenshots/editor-insert.png)
+
+- **Search** takes the name of a component (in English or in the editor's language), the name other tools give it
+  (`combobox`, `textbox`, `trackbar`) or what you need it for (`pick a date`). <kbd>Enter</kbd> picks the first
+  one, ready to place. **Ask the agent for…**, under the results, hands the same words to the
+  [agent](/pyzed/editor/ai-agents/).
+- **The chips** keep one kind: Common, Forms, Display, Layout, Navigation, Media, System, or **Yours** (the
+  [designed components](/pyzed/editor/component-designer/) of your project and the ones you register).
+- **Recent** has the last four components you placed.
+- **Each category** folds with a click on its title.
+- **The list button**, next to the panel's title, goes from pictures to a list of names, which shows more at once.
+- **The button beside it** keeps the layers under the components, to have both in view.
 
 | Category | Components |
 | --- | --- |
@@ -34,16 +44,13 @@ project. Hover a row for the component's role and description.
 The [Project explorer](/pyzed/editor/examples/) example puts most of them on one form, with a handler for each of
 their events.
 
-- **Search components…** filters the list by name (in English or in the editor's language) or by type.
-- **Pointer** (first row) is the normal selection tool. It is highlighted when no component is picked.
-
 ### Icon colors
 
-Every component has a **role**, and its icon takes the role's color wherever it appears: the toolbox, the
-outline, the tray of non-visual components, the header of the **Properties** and **Events** panels and the chip
-that follows the pointer while you drag. A form's structure reads at a glance: blue boxes hold the rest, green
-fields take what the user types, yellow buttons run your code. The palette icon next to the search box shows the
-same legend.
+Every component has a **role**, and its icon takes the role's color wherever it appears: the Insert panel, the
+layers, the quick bar, the tray of non-visual components, the header of the **Properties** and **Events** panels and
+the chip that follows the pointer while you drag. A form's structure reads at a glance: blue boxes hold the rest,
+green fields take what the user types, yellow buttons run your code. In the list of names, the palette icon next to
+the search shows the same legend.
 
 | Color | Role | What it is |
 | --- | --- | --- |
@@ -62,26 +69,27 @@ a component registered from Python can name its own with `Component(..., role="i
 
 ### Placing a control
 
-There are four ways, pick the one that fits:
+There are five ways, pick the one that fits:
 
 | Gesture | Result |
 | --- | --- |
-| **Drag** a toolbox row onto the form | The control lands where you drop it, at its default size, inside the container under the pointer (it lights up while you drag). |
-| **Click** a row, then **click** on the form | Same, at the point you clicked. |
-| **Click** a row, then **drag a rectangle** on the form | The control takes the rectangle's size (at least 6×6 px); its corners snap to the grid. |
+| **Drag** a component onto the form | The control lands where you drop it, at its default size, inside the container under the pointer (it lights up while you drag). |
+| **Click** a component, then **click** on the form | Same, at the point you clicked. |
+| **Click** a component, then **drag a rectangle** on the form | The control takes the rectangle's size (at least 6×6 px); its corners snap to the grid. |
+| **Double-click** a component | It goes to the middle of the selected container, or of the form, without covering another one just placed. |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> (**Add control…**) | A searchable list; <kbd>Enter</kbd> adds the highlighted component centered on the form. |
 
 ![Placing a button: drag a rectangle with the tool picked](../../../../screenshots/editor-placing.png)
 
 While a component is picked, the pointer is a crosshair and the status bar says
-`Placing Button: click or drag on the form`. <kbd>Esc</kbd> (or clicking **Pointer**, or the same row again) drops
+`Placing Button: click or drag on the form`. <kbd>Esc</kbd> (or a click on the same component) drops
 the tool. New controls get a free name from their type (`button1`, `button2`...) and are selected, with the
 Properties panel in front.
 
 ![Add control: a fuzzy-searchable list of components](../../../../screenshots/editor-add-control.png)
 
 :::tip
-The **+** on a container's row in the outline, and **Add inside…** in its context menu, open the same list but add
+The **+** on a container's row in the Layers panel, and **Add inside…** in its context menu, open the same list but add
 the new control *inside* that container.
 :::
 
@@ -116,10 +124,27 @@ grab when you get close.
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> or <kbd>Esc</kbd> | The container that holds it, then the form. |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Every control. |
 | Click an empty spot | Nothing: the Properties panel then shows the form itself. |
-| A row in the outline | That control, even if it is hidden behind others. |
+| A row in the Layers panel | That control, even if it is hidden behind others. |
 
 With several controls selected, the Properties panel edits all of them at once (see
 [Several controls](/pyzed/editor/properties/#several-controls)), and the Events panel asks you to pick one control.
+
+## The quick bar
+
+What you do most to a control floats next to it, so you do not have to cross the window for it. The bar follows the
+control when the canvas moves and goes away while you drag.
+
+![The quick bar over a selected button](../../../../screenshots/editor-quick-bar.png)
+
+| Selection | The bar has |
+| --- | --- |
+| **One control** | Its type (press it to **turn it into** another one), its main choices (a button's variant, a heading's level), its color and its icon; the code of its main event, duplicate, ask the agent to change it, delete and **⋯** (the [context menu](#the-context-menu)). A container also has **+** to add something inside. |
+| **Several controls** | Align, distribute (three or more), group in a row, in a column or in a panel, duplicate, ask the agent and delete. |
+
+**Turn into** keeps the control's name, place, size, style, events and the properties both types have: a drop-down
+becomes a radio group with the same options, a text box becomes a text area with the same placeholder.
+
+To work without it, turn off **View → Canvas → Quick bar**.
 
 ## Moving and resizing
 
@@ -198,7 +223,7 @@ tools.
 
 ## Z-order
 
-Controls that overlap are drawn in z-order: the outline lists each container's controls from the back (first) to
+Controls that overlap are drawn in z-order: the Layers panel lists each container's controls from the back (first) to
 the front (last). Four commands change it, as in Figma; they are in the control's context menu, on the keyboard
 and in the command palette:
 
@@ -210,7 +235,7 @@ and in the command palette:
 | **Send to back** | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>[</kbd> | Behind everything in its container. |
 
 Only the order among controls of the same container changes: a container keeps what it holds, and dragging rows in
-the outline does the same by hand.
+the Layers panel does the same by hand.
 
 ## Tab order
 
@@ -247,7 +272,7 @@ tab_index=n)` gives any widget its place in the order.
 
 ## The context menu
 
-Right-click a control on the canvas, its row in the outline or a container's grip:
+Right-click a control on the canvas, its row in the Layers panel or a container's grip:
 
 ![The context menu of a button](../../../../screenshots/editor-context-menu.png)
 
@@ -265,39 +290,46 @@ Right-click a control on the canvas, its row in the outline or a container's gri
 
 The menu opens at the pointer and stays inside the window. <kbd>Esc</kbd> or a click elsewhere closes it.
 
-## The outline
+## The Layers panel
 
-The **Outline** lists every control of the document as a tree. The first row is the form (or the component)
-itself: click it to select it, **+** adds a control to it, and the **script** icon opens the `.py` it is tied to, as
-in Godot (see [The script link](/pyzed/editor/component-designer/#the-script-link)).
+The **Layers** panel lists every control of the document as a tree, each with what it says, to tell one label from
+another. The first row is the form (or the component) itself: click it to select it, and its **script** icon opens
+the `.py` it is tied to, as in Godot (see [The script link](/pyzed/editor/component-designer/#the-script-link)).
 
-![The outline: a locked control and a hidden one](../../../../screenshots/editor-outline.png)
+![The Layers panel: a locked control and a hidden one](../../../../screenshots/editor-outline.png)
 
-- **Order**: top-most first, like layers in a drawing app. Children of a flex row, a flex column or a grid are
-  listed in their layout order instead.
+- **Order**: the form's, the same as <kbd>Tab</kbd> and the code that builds it: what is drawn on top goes last. The
+  arrows button next to the panel's title lists **what is in front first**, like the layers of a drawing app.
+  Children of a flex row, a flex column or a grid always go in reading order.
+- **Search** looks at names, texts and types, and keeps the containers of what it finds.
+- **+** (next to the panel's title) adds a control to the form.
 - **Double-click a name**, or press <kbd>F2</kbd> on the canvas, to rename the control right there.
   <kbd>Enter</kbd> keeps the new name and <kbd>Esc</kbd> the old one.
 - **It follows the selection**: selecting a control on the canvas unfolds its container and scrolls to its row.
 - **Chevron**: folds or unfolds a container's children. On a placed designed component, it lists the component's
   public properties and methods; click one to insert `form.ada.rate()` (or `self.stars.pick()` in a component) at
   the code editor's cursor, or to copy it when no code is open.
-- **Eye**: hides the control. Hidden controls are invisible when the form runs and their names are grayed in
-  the outline. See [Dialogs, drawers and other hidden controls](#dialogs-drawers-and-other-hidden-controls).
-  This button and the ones below show when the pointer is over the row.
-- **Lock**: locks the control so it cannot be moved or resized by accident.
-- **Script** (designed components): opens the class of a component placed here. Library controls and components
-  written only in code have none.
-- **+** (containers): adds a control inside.
 - **Drag a row** to reorder it: a line shows where it goes (before or after a row), and a frame when it would go
   *inside* a container. Drop it on the canvas to move it into the container under the pointer, or onto the form.
 - **Right-click** a row for the context menu.
 
+These buttons show when the pointer is over a row. A hidden or locked control keeps its icon in sight:
+
+- **Eye**: hides the control. Hidden controls are invisible when the form runs and their names are grayed in
+  the panel. See [Dialogs, drawers and other hidden controls](#dialogs-drawers-and-other-hidden-controls).
+- **Lock**: locks the control so it cannot be moved or resized by accident.
+- **+** (containers): adds a control inside.
+- **⋯**: the context menu.
+- **Script** (designed components): opens the class of a component placed here. Library controls and components
+  written only in code have none.
+
 :::tip
-The outline is the easiest way to pick a control buried under others, or a
-[non-visual component](/pyzed/editor/non-visual-components/) such as a timer, and to move controls between containers precisely.
+The Layers panel is the easiest way to pick a control buried under others, or a
+[non-visual component](/pyzed/editor/non-visual-components/) such as a timer, and to move controls between
+containers precisely.
 :::
 
-<Media clip="designer-timer-outline" alt="A Timer dragged from the toolbox onto the login form lands in the tray under the form, not on it; then the email text box and the form's ticker timer are selected from the Outline, where non-visual components are listed under Non-visual" caption="Drop a Timer on the form and it goes to the tray. In the Outline, non-visual components come after the controls, under Non-visual." />
+<Media clip="designer-timer-outline" alt="A Timer dragged from the Insert panel onto the login form lands in the tray under the form, not on it; then the email text box and the form's ticker timer are selected from the Layers panel, where non-visual components are listed under Non-visual" caption="Drop a Timer on the form and it goes to the tray. In the Layers panel, non-visual components come after the controls, under Non-visual." />
 
 ## Dialogs, drawers and other hidden controls
 
@@ -305,9 +337,9 @@ A dialog, a drawer or a page that only appears when a button is pressed is a con
 shown from code with `form.status_dialog.show()` (and `.hide()` to close it). The canvas leaves hidden controls
 out, so a form with many of them does not turn into a pile of overlapping panels:
 
-1. **Select it in the outline** (or anything inside it). It comes up in front of the form, which is dimmed
+1. **Select it in the Layers panel** (or anything inside it). It comes up in front of the form, which is dimmed
    behind it, as it will look when the form runs. A chip at the top names it.
-2. **Edit it as usual**: move, resize, drop new controls into it from the toolbox, change its properties.
+2. **Edit it as usual**: move, resize, drop new controls into it from the Insert panel, change its properties.
 3. **Go back** with <kbd>Esc</kbd>, the chip's **×**, or a click on the dimmed form.
 
 To see every hidden control at once, dimmed in its place, turn on **View → Canvas → Show all hidden controls**.
@@ -315,7 +347,7 @@ To see every hidden control at once, dimmed in its place, turn on **View → Can
 ### Hide a control in the editor only
 
 If you would rather keep every control on the canvas and hide some just while you work, like layers in a drawing
-app, set **Settings → Form canvas → Outline eye** to **Hidden in the editor only**. The eye then hides the control
+app, set **Settings → Form canvas → Layers eye** to **Hidden in the editor only**. The eye then hides the control
 (and what is inside it) on the canvas only: it stays hidden even when selected, the running form still shows it,
 and **Visible** is set in the Properties panel. Controls whose Visible is off are drawn normally in this mode. What
 the eye hides is saved with the form.

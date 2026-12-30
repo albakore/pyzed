@@ -139,4 +139,4 @@ PYZED_PREVIEW_LANGUAGE=es PYZED_PREVIEW_THEME="One Light" uv run python main.py
 
 Copiar (<kbd>Ctrl</kbd>+<kbd>C</kbd>) pone los controles seleccionados en el **portapapeles del sistema**, con sus
 enlaces y reglas, para pegarlos en otro formulario, en otra pestaña u otra ventana de Pyzed Design. Consulta
-[Caja de herramientas y lienzo](/pyzed/es/editor/toolbox-and-canvas/#portapapeles-e-historial).
+[Controles y lienzo](/pyzed/es/editor/toolbox-and-canvas/#portapapeles-e-historial).

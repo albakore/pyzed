@@ -6,7 +6,7 @@ sidebar:
 ---
 
 Una app de Pyzed es un proyecto de [uv](https://docs.astral.sh/uv/) normal: la interfaz vive en `ui/`, el backend
-en `src/` y uv gestiona las dependencias. El panel **Proyecto** (dock izquierdo, junto a **Herramientas**) muestra los
+en `src/` y uv gestiona las dependencias. El panel **Proyecto** (dock izquierdo, con los demás iconos de la barra lateral) muestra los
 archivos del proyecto, como el explorador de un editor de código, y el panel **Dependencias** de
 al lado gestiona paquetes, herramientas y comprobaciones, todo sin salir del editor. El contexto, la estructura de un proyecto y los comandos `pyzed` equivalentes están en
 [Proyectos con uv](/pyzed/es/guides/projects/).
@@ -22,7 +22,7 @@ que abriste o por encima, o por encima de la carpeta actual. Si lo encuentra:
   recientes;
 - **lo activa**, para que formularios y manejadores puedan importar los módulos de `ui/`, el paquete de `src/` y
   cualquier dependencia de su `.venv`;
-- **descubre sus componentes**: cada `.pzcomp` del proyecto se suma a la caja de herramientas;
+- **descubre sus componentes**: cada `.pzcomp` del proyecto se suma al panel Insertar;
 - **comprueba sus herramientas** en segundo plano (uv, git, ruff y ty, con sus versiones);
 - **prepara su entorno** (cuando [confías en él](#modo-restringido)), como Zed al abrir un proyecto: si falta uv lo instala con su instalador oficial, y si el
   proyecto todavía no tiene `.venv` ejecuta `uv sync`, que también instala ruff y ty. Una notificación avisa
@@ -35,7 +35,7 @@ como en Zed.
 ## Modo restringido
 
 Abrir un proyecto puede ejecutar su código: `uv sync` instala sus paquetes (y puede compilarlos, ejecutando sus
-scripts de compilación), la caja de herramientas importa sus componentes y **Ejecutar** arranca sus formularios. Por
+scripts de compilación), el panel Insertar importa sus componentes y **Ejecutar** arranca sus formularios. Por
 eso, como Zed y VS Code, Pyzed Design pregunta antes cuando el proyecto viene de otro sitio (un repositorio clonado,
 una carpeta descargada): **¿Confías en los autores de los archivos de esta carpeta?**
 

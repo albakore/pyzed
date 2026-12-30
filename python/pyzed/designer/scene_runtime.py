@@ -96,7 +96,7 @@ class SceneComponent(Component):
     """Base class of the components made in the designer's component mode.
 
     ``scene`` is the ``.pzcomp`` file with the layout, relative to the module. The
-    toolbox label, icon, category, description and default size come from the scene
+    label, icon, category, description and default size come from the scene
     unless the class sets them.
     """
 
@@ -154,7 +154,7 @@ class SceneComponent(Component):
 
     @classmethod
     def designer_spec(cls) -> Any:
-        """Returns the toolbox component of this class, whose ``render`` makes each instance fill the control
+        """Returns the Insert panel component of this class, whose ``render`` makes each instance fill the control
         it is placed in."""
         spec = super().designer_spec()
         inner = spec.render

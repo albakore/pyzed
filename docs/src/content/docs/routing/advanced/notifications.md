@@ -85,6 +85,6 @@ Linux session without a notification server, Android), `pz.notify` falls back to
 
 ## In Pyzed Design
 
-The **Notification** component of the toolbox (System category) does the same without code: set
+The **Notification** component of the Insert panel (System category) does the same without code: set
 its title, text, buttons (one per line) and the page a click opens, then call `show()` from an
 event. Its `clicked`, `action` and `closed` events follow what the user does.

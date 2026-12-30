@@ -282,7 +282,7 @@ Stepper(value=self.copies, max=99, on_change=lambda e: setattr(self, "copies", e
 
 Every component also takes the [common events](/pyzed/guides/events/) (`on_click`, `on_drag`, `on_key_down`…),
 `style=`, `class_=`, `id=`, `animate=` and `key=`. See [Custom components](/pyzed/guides/components/) for children,
-context, stylesheets and how components appear in the designer's toolbox.
+context, stylesheets and how components appear in the designer's Insert panel.
 
 ## Creating your own events
 

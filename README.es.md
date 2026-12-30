@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/albakore/pyzed/main/docs/public/media/designer-place-controls.webp" alt="Un botón, un cuadro de texto y una casilla arrastrados desde la caja de herramientas a un formulario en Pyzed Design" width="100%">
+  <img src="https://raw.githubusercontent.com/albakore/pyzed/main/docs/public/media/designer-place-controls.webp" alt="Un botón, un cuadro de texto y una casilla arrastrados desde el panel Insertar a un formulario en Pyzed Design" width="100%">
 </p>
 
 ## Qué es Pyzed

@@ -59,7 +59,7 @@ rápidos para mantener ágil su interfaz: empezar a dibujar cuanto antes y no re
   4 ms en lugar de 26 ms cuando cambia una.
 - **Y los controles de los formularios.** Un formulario hecho en Pyzed Design, en marcha o en el
   lienzo del diseñador, solo vuelve a construir los controles cuyas propiedades cambiaron. El
-  diseñador hace lo mismo con su consola, su árbol y su caja de herramientas: su vista pasó de 21 ms
+  diseñador hace lo mismo con su consola, sus capas y sus componentes: su vista pasó de 21 ms
   a 4,5 ms con un formulario de 85 controles y 400 líneas de log.
 - **Los menús y diálogos no molestan a la vista.** Cuando un menú, un aviso o un diálogo convierte tu
   vista en un `pz.stack` con tu vista debajo, lo que había conserva su layout, su foco y su posición

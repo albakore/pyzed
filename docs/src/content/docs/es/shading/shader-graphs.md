@@ -120,7 +120,7 @@ g.save("shaders/anillos.pzshad")  # ábrelo en Pyzed Design para seguir editánd
 
 ## En formularios y desde la línea de comandos
 
-El control **Shader** del diseñador (caja de herramientas → Display) dibuja un `.pzshad` en un formulario; su
+El control **Shader** del diseñador (Insertar → Presentación) dibuja un `.pzshad` en un formulario; su
 propiedad `variables` (`{"speed": 2}`) cambia las variables, desde el panel de propiedades o desde un manejador.
 `pyzed run fuego.pzshad` muestra un shader ocupando una ventana, con deslizadores para sus variables mutables
 (pulsa **V**).

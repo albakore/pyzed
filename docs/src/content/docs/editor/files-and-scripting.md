@@ -21,7 +21,7 @@ icon). A dot marks unsaved changes, and the end of the tab bar says which view y
   its own tabs, toolbar and canvas; drag a tab onto another Pyzed Design window to stack it among that window's
   tabs. **Move tab to new window** and **Move tab to main window** (View menu, command palette) do the same
   without the mouse, also on Wayland, where apps cannot tell where their windows are.
-- The panels (Properties, Outline, Code, Events...) stay in the main window and follow the document you used
+- The panels (Properties, Layers, Code, Events...) stay in the main window and follow the document you used
   last. A window that is not the active one shows its form as it is; its first click only makes it active, so a
   click never changes a form you were not looking at. Closing a document window moves its tabs back to the main
   window.
@@ -103,7 +103,7 @@ A designed component is also two files, `rating.pzcomp` (layout) and `rating.py`
 
 ## Adding your own components
 
-Register a component and it shows up in the toolbox, with its properties in the grid and its events in the
+Register a component and it shows up in the Insert panel, with its properties in the grid and its events in the
 Events panel:
 
 ```python
@@ -119,7 +119,7 @@ register(Component(
 ```
 
 `render` is used both in the editor (inert) and at run time; use `ctx.on(control, "change", "value")` for
-callbacks so the same code works in both. Every `pz.Component` subclass of your project appears in the toolbox
+callbacks so the same code works in both. Every `pz.Component` subclass of your project appears in the Insert panel
 too (see [Components](/pyzed/guides/components/)), and so do the components you draw in the
 [component designer](/pyzed/editor/component-designer/).
 

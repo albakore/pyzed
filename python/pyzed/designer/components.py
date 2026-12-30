@@ -268,7 +268,7 @@ def _inert(*_args: Any) -> None:
 
 @dataclass(frozen=True)
 class Component:
-    """A toolbox entry: how a control of this ``type`` looks, behaves and is configured."""
+    """An entry of the Insert panel: how a control of this ``type`` looks, behaves and is configured."""
 
     type: str
     label: str
@@ -324,7 +324,7 @@ _REGISTRY: Dict[str, Component] = {}
 
 
 def register(component: Component) -> Component:
-    """Adds (or replaces) a component in the toolbox."""
+    """Adds (or replaces) a component in the Insert panel."""
     _REGISTRY[component.type] = component
     return component
 
@@ -389,7 +389,7 @@ def all_components() -> List[Component]:
 
 
 def categories() -> Dict[str, List[Component]]:
-    """Returns the registered components grouped by ``category`` (toolbox sections), in registration order."""
+    """Returns the registered components grouped by ``category`` (sections of the Insert panel), in registration order."""
     out: Dict[str, List[Component]] = {}
     for c in _REGISTRY.values():
         out.setdefault(c.category, []).append(c)
@@ -2001,7 +2001,7 @@ for _component in (
 
 
 # -- components made with pyzed.Component ------------------------------------
-# They join the toolbox as they are defined (see `Component.__init_subclass__`);
+# They join the Insert panel as they are defined (see `Component.__init_subclass__`);
 # this picks up the ones defined before the designer was imported.
 def _register_user_components() -> None:
     from ..component import registered

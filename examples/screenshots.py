@@ -122,7 +122,7 @@ def designer_shots(scale):
 
     designer.open_form(login).screenshot(OUT / "designer-run.png", scale=2)
 
-    # every built-in component on one form, as the toolbox places them
+    # every built-in component on one form, as the Insert panel places them
     form = designer.Form(title="Components", width=760, height=560)
     x, y, row_h = 16, 16, 0
     for spec in designer.all_components():
@@ -190,6 +190,7 @@ def component_designer_shots(scale):
         app.screenshot(OUT / "designer-component.png", size=(1440, 900), scale=scale)
 
         app.select_from_outline("headline")
+        app.left_tab = "layers"
         app.screenshot(OUT / "designer-component-bindings.png", size=(1440, 900), scale=scale)
 
         rating = designer.Designer(folder / "rating.pzcomp", language_servers=False)
@@ -203,9 +204,11 @@ def component_designer_shots(scale):
 
         tabs = designer.Designer(folder / "reviews.pzform", language_servers=False)
         tabs.toggle_members("ada")
+        tabs.left_tab = "layers"
         tabs.screenshot(OUT / "designer-component-outline.png", size=(1440, 900), scale=scale)
         tabs.open_default_event("ada")  # double-click: the component opens in its own tab
         tabs.toasts.clear()
+        tabs.left_tab = "design"
         tabs.screenshot(OUT / "designer-component-tabs.png", size=(1440, 900), scale=scale)
         typed_properties_shot(scale)
 
@@ -271,7 +274,7 @@ def typed_properties_shot(scale):
 PROJECT_TOML = """[project]
 name = "shop"
 version = "0.1.0"
-dependencies = ["httpx>=0.28", "pyzed-ui>=0.4"]
+dependencies = ["httpx>=0.28", "pyzed-ui>=1"]
 
 [dependency-groups]
 dev = ["ruff>=0.17", "ty>=0.0.89"]
@@ -318,7 +321,7 @@ def project_shot(scale):
         (root / "pyproject.toml").write_text(PROJECT_TOML)
         (root / "uv.lock").write_text("".join(
             f'[[package]]\nname = "{n}"\nversion = "{v}"\n\n'
-            for n, v in [("httpx", "0.28.1"), ("pyzed-ui", "0.4.0"), ("ruff", "0.17.1"), ("ty", "0.0.89")]))
+            for n, v in [("httpx", "0.28.1"), ("pyzed-ui", pz.__version__), ("ruff", "0.17.1"), ("ty", "0.0.89")]))
         shop = project.Project.open(root)
         project._write_main_form(shop, "Shop")
         (root / "ui" / "cart.pzform").write_text((root / "ui" / "main.pzform").read_text())
@@ -340,6 +343,7 @@ def project_shot(scale):
                    [("uv", "0.11.3"), ("git", "2.43.0"), ("ruff", "0.17.1"), ("ty", "0.0.89")]}
         p.latest = {"ruff": "0.18.0"}
         p.last = project.Result(["ruff", "check"], 0, "All checks passed!")
+        app.toasts.clear()
         app.screenshot(OUT / "designer-project.png", size=(1440, 900), scale=scale)
         app.left_tab = "dependencies"
         app.screenshot(OUT / "designer-dependencies.png", size=(1440, 900), scale=scale)

@@ -28,7 +28,7 @@ step, and that step is one line.
 ## What you'll learn
 
 - Open Pyzed Design and create a **form** (a window of your app).
-- Place controls from the **toolbox** and change them in the **Properties** panel.
+- Place controls from the **Insert** panel and change them in the **Properties** panel.
 - Make a control stretch when the window grows, with **anchors**.
 - Save and **run** the form with <kbd>F5</kbd>.
 - Wire a button to a Python **event handler** (optional).
@@ -83,7 +83,7 @@ and `uv`, so there is nothing else to install.
 
    <Media src={newDialog} alt="The New dialog with the Form, Component and Shader cards" caption="The New dialog: a form, a component or a shader." />
 
-2. **Add a heading.** In the **Toolbox** on the left, find **Heading** (type it in **Search components…**) and
+2. **Add a heading.** In the **Insert** panel on the left, find **Heading** (type it in the search) and
    drag it onto the form. With it selected, look at the **Properties** panel on the right and change:
 
    - **Name**: `headline` (press <kbd>Enter</kbd>). This is how your code will call it later.
@@ -94,7 +94,7 @@ and `uv`, so there is nothing else to install.
    Then drag a **Text box** under it, name it `your_name` and set its **Placeholder** to `Your name` and its
    **Icon** to `user`.
 
-   <Media src={placing} alt="Placing a button by dragging a rectangle on the form" caption="Click a control in the toolbox, then click or drag a rectangle on the form." />
+   <Media src={placing} alt="Placing a button by dragging a rectangle on the form" caption="Click a control in the Insert panel, then click or drag a rectangle on the form." />
 
 4. **Add the button.** Drag a **Button** below the text box, name it `greet`, set its **Text** to `Greet`, its
    **Variant** to `solid` and its **Icon** to `hand`.
@@ -117,7 +117,7 @@ A control cannot be called `name`, `title`, `size`, `data` or `window`: your cod
 itself (`form.title` is the window's title). That is why the text box is `your_name` and the heading `headline`.
 </Aside>
 
-<Media clip="designer-place-controls" alt="A button, a text box and a check box dragged one by one from the toolbox onto an empty form" caption="Dragging controls from the toolbox onto a form, the way you placed yours." />
+<Media clip="designer-place-controls" alt="A button, a text box and a check box dragged one by one from the Insert panel onto an empty form" caption="Dragging controls from the Insert panel onto a form, the way you placed yours." />
 
 ## Bonus: make the button do something
 
@@ -164,7 +164,7 @@ Run the finished example without opening the designer:
 <Run file="examples/tutorial/designer/hello.pzform" form />
 
 <Aside type="note" title="Where the ideas come from">
-The canvas, toolbox and property grid follow the classic RAD designers (Visual Basic, the WinForms designer, Qt
+The canvas, the list of controls and the property grid follow the classic RAD designers (Visual Basic, the WinForms designer, Qt
 Designer); anchors work like those of WinForms, Godot and Unreal Engine. The editor's look is inspired by the Zed
 code editor.
 </Aside>
@@ -203,4 +203,4 @@ Every control has `mouse_enter`, `mouse_leave` and `right_click` too. The full l
 
 - [A form that does something](/pyzed/tutorials/basic/first-form/): several inputs, validation and the console.
 - [The Pyzed Design manual](/pyzed/editor/): every panel of the editor in detail.
-- [Toolbox and canvas](/pyzed/editor/toolbox-and-canvas/): all the ways to place, select and align controls.
+- [Controls and canvas](/pyzed/editor/toolbox-and-canvas/): all the ways to place, select and align controls.

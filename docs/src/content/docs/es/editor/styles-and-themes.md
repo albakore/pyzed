@@ -30,7 +30,7 @@ Junto a él:
 
 ![Un formulario con el tema Gruvbox Light y un acento propio](../../../../../screenshots/designer-light.png)
 
-El tema del formulario es independiente del tema del **editor** (Ajustes → Apariencia → Tema) y del tema del
+El tema del formulario es independiente del tema del **editor** (Ajustes → General → Tema) y del tema del
 **editor de código** (Editor settings → Theme): puedes diseñar un formulario claro en un editor oscuro.
 
 ## La sección Estilo

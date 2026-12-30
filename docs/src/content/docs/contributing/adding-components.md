@@ -1,6 +1,6 @@
 ---
 title: Adding a component to the editor
-description: "Add a component to Pyzed step by step: a pyzed.ui function and its Rust widget, a toolbox entry with properties and events, saved forms and tests."
+description: "Add a component to Pyzed step by step: a pyzed.ui function and its Rust widget, a designer entry with properties and events, saved forms and tests."
 sidebar:
   order: 2
 ---
@@ -21,7 +21,7 @@ and in the running app (live), so what you design is exactly what runs.
 flowchart LR
     UI["pyzed.ui function<br/>(ui/*.py)"] --> SPEC["designer.Component<br/>+ Prop, events"]
     SPEC -->|register| REG["registry<br/>categories()"]
-    REG --> TB["Toolbox<br/>(panels.toolbox)"]
+    REG --> TB["Insert panel<br/>(insert_panel.py)"]
     TB -->|drag / Document.add| CV["Canvas<br/>RenderContext (inert)"]
     CV --> PG["Property grid<br/>Prop.kind editors"]
     CV -->|Document.save| PZ[".pzform<br/>props + events"]
@@ -33,8 +33,8 @@ flowchart LR
 | Stage | Code | What happens |
 | --- | --- | --- |
 | Widget | `python/pyzed/ui/` | A plain function returns a `Widget` built from `pyzed._core` (Rust). |
-| Toolbox entry | `designer/components.py` | `Component(...)` describes the type, label, icon, category, size, props and events; `register()` adds it. |
-| Toolbox | `designer/panels.py` | `toolbox()` lists `categories()` with each entry's `icon` and `label` (translated with `tr`) and its `description` as tooltip. |
+| Designer entry | `designer/components.py` | `Component(...)` describes the type, label, icon, category, size, props and events; `register()` adds it. |
+| Insert panel | `designer/insert_panel.py` | Draws each entry of `categories()` with its own `render`, over its `label` (translated with `tr`) and with its `description` as tooltip. |
 | Canvas | `designer/surface.py` | Draws every control with `components.render(control, RenderContext(...))`; callbacks are inert. |
 | Property grid | `designer/panels.py` | One editor per `Prop`, chosen by its `kind`, grouped by its `group`. |
 | Saving | `designer/model.py` | `Control.to_dict()` writes `type`, geometry, `props` and `events` into the `.pzform` JSON. |
@@ -45,7 +45,7 @@ flowchart LR
 This guide adds a **built-in** component to Pyzed itself. To use a control only in your own app you need
 none of the repository changes: call `designer.register(...)` from your code (see the
 [worked example](#worked-example-a-rating-control)), write a [`pz.Component`](/pyzed/guides/components/)
-class (it joins the toolbox on its own), or draw one in the
+class (it joins the Insert panel on its own), or draw one in the
 [component designer](/pyzed/editor/component-designer/). The user-facing side is described in
 [Files, templates and scripting](/pyzed/editor/files-and-scripting/#adding-your-own-components).
 :::
@@ -139,7 +139,7 @@ Rebuild with `maturin develop --release`, run `cargo fmt` and `cargo clippy -- -
 new primitive in a `pyzed.ui` function as above. [How it works](/pyzed/guides/how-it-works/) explains the
 bridge in more detail.
 
-## 2. The toolbox entry
+## 2. The designer entry
 
 Built-in controls live in `python/pyzed/designer/components.py`: a render function and an entry in the
 tuple that is registered at the end of the module.
@@ -185,20 +185,24 @@ Component(
 ),
 ```
 
-Add it to the `for _component in (...)` tuple, next to the controls of its category; the toolbox shows the
+Add it to the `for _component in (...)` tuple, next to the controls of its category; the Insert panel shows the
 categories, and the components inside them, in registration order.
+
+In `designer/insert_panel.py`, two tables make it easy to pick: `SAMPLES` has the size and the props its picture is
+drawn with, when the default ones say little, and `WORDS` the names people know it by in other tools and languages,
+for the search.
 
 | Field | Meaning |
 | --- | --- |
 | `type` | Stable id saved in `.pzform` files and used to name new controls (`rating1`, `rating2`…). **Never rename it** once released: old forms would fail to load (`KeyError: unknown component type`). |
-| `label` | Name in the toolbox and at the top of the property grid. |
-| `icon` | A [Lucide](https://lucide.dev) icon name, used in the toolbox and the outline (`pyzed icons` lists them). |
-| `category` | Toolbox section: `Common`, `Display`, `Containers`, `Layout`, `Navigation`, `Components`, or a new one. |
+| `label` | Name in the Insert panel and at the top of the property grid. |
+| `icon` | A [Lucide](https://lucide.dev) icon name, used in the Insert and Layers panels (`pyzed icons` lists them). |
+| `category` | Section of the Insert panel: `Common`, `Display`, `Containers`, `Layout`, `Navigation`, `Components`, or a new one. |
 | `render` | `render(control, ctx) -> Widget`, as above. |
 | `size` | Default `(width, height)` when dropped on the form. |
 | `props` | The properties shown in the property grid, in order (see below). |
 | `events` | The control's own events. The first one is the **default event**, opened by double-clicking the control. |
-| `description` | One sentence, shown as the toolbox tooltip and under the label in the property grid. |
+| `description` | One sentence, shown as the tooltip in the Insert panel and under the label in the property grid. |
 | `visual` | `False` for controls that draw nothing at run time (like `timer`): they get no mouse events. |
 | `container` | `"free"`, `"flex"` or `"grid"` when other controls can be dropped inside it (see `designer/layout.py`). |
 | `child_layout` | Layout options given to new controls of this type, such as `(("grow", 1),)` for the spacer. |
@@ -333,7 +337,7 @@ Run `pytest tests/test_designer.py -q` while you work and the whole suite before
 ## Worked example: a Rating control
 
 This is the complete example, as a single file you can run without touching the repository: it builds
-the `ui` function, registers the toolbox entry, creates a form with `Document`, wires the event, runs the
+the `ui` function, registers the designer entry, creates a form with `Document`, wires the event, runs the
 form and takes screenshots. (In a pull request, the pieces go to the files shown in the steps above.)
 
 ```python
@@ -432,7 +436,7 @@ import `rating` before opening the editor or running the form:
 import rating  # noqa: F401
 from pyzed import designer
 
-designer.design("review.pzform")   # the editor, with Rating in the toolbox
+designer.design("review.pzform")   # the editor, with Rating in the Insert panel
 # designer.run("review.pzform")    # or run the form
 ```
 

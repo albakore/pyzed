@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from .. import _core, ui
 from ..icons import icon as _icon
 from ..theme import alpha
-from . import docks
+from . import docks, side_bar
 from .docks import DOCKS, PANELS, DockLayout, is_window, tab_height
 from .windows import MAIN, PANEL_WINDOW_SIZE, Pane
 
@@ -261,7 +261,7 @@ class DockWindows:
         def extent(dock: str) -> float:
             return max(layout.sizes[dock] if d.dock_visible(dock) else 0.0, EDGE)
 
-        left, right = extent("left"), extent("right")
+        left, right = extent("left") + side_bar.width(d), extent("right")
         low = extent("bottom")
         high = layout.sizes["top"] if d.dock_visible("top") else 0.0
         rects = {
@@ -372,10 +372,17 @@ class DockWindows:
                 end = [label, *end]
         panels = self.layout.panels_in(place, d)
         front_panel = shown[1].id if shown[0] == "panel" else None
-        # When the titles do not fit the dock (three panels on the left), the tabs not shown keep only their icon.
-        needed = sum(len(tab.label) * 6.8 + 62 for tab in tabs) + sum(len(p.title) * 6.8 + 62 for p in panels)
-        compact = place in ("left", "right") and needed > self.layout.sizes.get(place, 0)
-        tabs += [ui.Tab(p.id, "" if compact and p.id != front_panel else p.title, icon=p.icon) for p in panels]
+        # When the titles do not fit the dock (three panels on the right), the last tabs keep only their icon,
+        # except the one shown.
+        room = self.layout.sizes.get(place, 0) + 8 if place in ("left", "right") else float("inf")
+        needed = sum(len(tab.label) * 6.8 + 62 for tab in tabs) + sum(len(p.title) * 6.8 + 62 for p in panels) + \
+            len(end) * 26
+        titles = {p.id: p.title for p in panels}
+        for panel in reversed(panels):
+            if needed > room and panel.id != front_panel:
+                needed -= len(titles[panel.id]) * 6.8
+                titles[panel.id] = ""
+        tabs += [ui.Tab(p.id, titles[p.id], icon=p.icon) for p in panels]
         if front_panel is not None:
             active = front_panel
         closable = pane is not None and (bool(pane.docs) or not pane.docked)

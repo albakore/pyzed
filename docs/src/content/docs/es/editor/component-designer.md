@@ -18,7 +18,7 @@ normal, así que dibujarlo y escribirlo a mano son lo mismo, y puedes pasar de u
 
 ## Crear uno
 
-Pulsa **Nuevo componente…** al final de la caja de herramientas o en el menú ☰ (Ctrl+Shift+N), o **Nuevo…** (Ctrl+N, el primer botón de la barra) y elige la tarjeta
+Pulsa **Nuevo componente…** al final del panel Insertar o en el menú ☰ (Ctrl+Shift+N), o **Nuevo…** (Ctrl+N, el primer botón de la barra) y elige la tarjeta
 **Component**. Ponle un nombre y una carpeta; **Inherits from** puede partir de otro componente (mira
 [Herencia](#herencia)). **Create component** guarda los dos archivos y lo abre. También puedes abrir un `.pzcomp`:
 
@@ -84,8 +84,8 @@ Sin nada seleccionado, la pestaña Propiedades muestra el propio componente, en 
 
 | Sección | Campos |
 | --- | --- |
-| **Class** | **Name** (el nombre de la clase de Python, en CamelCase), **Description** (el docstring de la clase, que la caja de herramientas muestra como tooltip) e **Inherits** (un componente diseñado del que heredar, ver [Herencia](#herencia)). |
-| **Toolbox** | **Label**, **Icon** (un nombre de Lucide, o elígelo en el [diálogo de iconos](/pyzed/es/editor/properties/#el-diálogo-de-iconos)) y **Category**: cómo aparece el componente en la caja de herramientas de los formularios y de otros componentes. |
+| **Class** | **Name** (el nombre de la clase de Python, en CamelCase), **Description** (el docstring de la clase, que el panel Insertar muestra como tooltip) e **Inherits** (un componente diseñado del que heredar, ver [Herencia](#herencia)). |
+| **Panel Insertar** | **Label**, **Icon** (un nombre de Lucide, o elígelo en el [diálogo de iconos](/pyzed/es/editor/properties/#el-diálogo-de-iconos)) y **Category**: cómo aparece el componente en el panel Insertar de los formularios y de otros componentes. |
 | **Layout** | **Width**, **Height**, **Background** (transparente si está vacío) y **Grid size** de la superficie de diseño. |
 | **Inherited** | Solo con una base: lo que viene de cada clase base, de solo lectura. |
 | **Properties** | Una fila por propiedad (icono del tipo, nombre y valor), y los botones **Public** / **Private** para añadir una. |
@@ -233,7 +233,7 @@ Un componente se hace para reutilizarlo con valores distintos, así que su vista
 
 ## Miembros
 
-Bajo la Estructura, la vista de componente añade **Miembros**: lo que trae su clase, leído del código mientras lo
+Bajo las capas, la vista de componente añade **Miembros**: lo que trae su clase, leído del código mientras lo
 escribes.
 
 | Grupo | Qué lista | Clic para |
@@ -247,7 +247,7 @@ El **+** de cada grupo añade una propiedad, un método o un evento.
 
 ## El script enlazado
 
-La primera fila de la Estructura (el componente, o el formulario en la vista de formulario) muestra un icono de
+La primera fila del panel Capas (el componente, o el formulario en la vista de formulario) muestra un icono de
 **script** como el de Godot: el `.py` al que está ligado el documento. Haz clic para abrir el archivo entero
 (<kbd>F7</kbd>). Sale atenuado mientras aún no hay código. Un componente diseñado colocado en un formulario o dentro
 de otro componente tiene su propio icono de script en su fila, que abre su clase. Los componentes escritos solo en
@@ -276,16 +276,16 @@ class ProfileCard(SceneComponent, scene="profile_card.pzcomp"):
 
 ![Dos tarjetas en un formulario](../../../../../screenshots/designer-component-run.png)
 
-### Componentes hijos en el esquema
+### Componentes hijos en el panel Capas
 
 Un componente hijo es un atributo de su padre, y sus propiedades y métodos se alcanzan desde él:
 `self.stars.value`, `self.stars.pick(5)`. Desde un formulario funciona igual: `form.ada.rate(5)`.
 
-En el **Outline**, la flecha junto a un componente colocado lista sus propiedades y métodos públicos. Haz clic en uno
+En el panel **Capas**, la flecha junto a un componente colocado lista sus propiedades y métodos públicos. Haz clic en uno
 para insertarlo en el editor de código, en el cursor (`self.stars.pick()` en un componente, `form.ada.rate()` en un
 formulario):
 
-![El esquema lista las propiedades y métodos de un componente colocado](../../../../../screenshots/designer-component-outline.png)
+![El panel Capas lista las propiedades y métodos de un componente colocado](../../../../../screenshots/designer-component-outline.png)
 
 Una propiedad que el propio componente cambia, como `self.score` arriba, conserva su valor hasta que el padre pasa
 otro distinto, como una variable exportada en Godot. Un handler del formulario también puede cambiarla:

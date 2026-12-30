@@ -33,10 +33,10 @@ flowchart TB
 
 ## Putting controls in a container
 
-- **Drop** a control on a container (it lights up with an accent frame while you drag): from the toolbox, from the
-  canvas or from the outline.
+- **Drop** a control on a container (it lights up with an accent frame while you drag): from the Insert panel, from the
+  canvas or from the Layers panel.
 - **Draw** a new control inside it: pick a component and click or drag inside the container.
-- **Add inside…**: the **+** on the container's outline row, or its context menu, opens the Add control list.
+- **Add inside…**: the **+** on the container's row in the Layers panel, or its context menu, opens the Add control list.
 - **Group**: select some controls and press <kbd>Ctrl</kbd>+<kbd>G</kbd> to put them in an invisible panel that
   wraps them exactly, without moving them. <kbd>Shift</kbd>+<kbd>A</kbd> (**Add auto layout**) wraps them in a
   flex row or column instead, guessed from how they are placed. **☰ → Arrange → Group in a row / column / grid** (palette)
@@ -100,8 +100,8 @@ bottom and Editor in the center. Drop controls on a panel as on any free contain
 | Dock | **Left width**, **Right width**, **Top height**, **Bottom height** | The size of each side, tabs included. |
 | Dock | **Saved layout** | Where the user left the panels (filled in at run time; save it with a Settings component). |
 
-Panels on the same side share its place as tabs; the top-most one (last in the outline order) is the tab shown,
-so use **Bring to front** or the outline to edit the others. When the form runs, the tabs switch panels,
+Panels on the same side share its place as tabs; the top-most one (last in the order of the layers) is the tab shown,
+so use **Bring to front** or the Layers panel to edit the others. When the form runs, the tabs switch panels,
 dragging a tab onto another side moves it there, right-clicking a tab offers the same moves, and dragging a
 side's inner edge resizes it. Each change raises the dock's `layout` event with the new layout.
 
@@ -114,7 +114,7 @@ def dock1_layout(form, event):
 ## Order of children
 
 In a flex or grid container, order matters, position does not: children have no X and Y. To reorder them, drag a
-child within the container on the canvas (it drops at the place under the pointer) or drag its row in the outline,
+child within the container on the canvas (it drops at the place under the pointer) or drag its row in the Layers panel,
 which lists them in layout order.
 
 ## Anchors: responsive free layouts

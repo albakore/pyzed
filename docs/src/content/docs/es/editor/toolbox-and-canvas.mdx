@@ -1,25 +1,35 @@
 ---
-title: Herramientas y lienzo
-description: "Coloca, selecciona, mueve, redimensiona y ordena controles en Pyzed Design: snap, guías inteligentes, alineación, orden z y la estructura del formulario."
+title: Controles y lienzo
+description: "Coloca, selecciona, mueve, redimensiona y ordena controles en Pyzed Design: el panel Insertar, la barra rápida, snap, guías inteligentes, alineación, orden z y las capas del formulario."
 sidebar:
   order: 2
 ---
 
 import Media from '../../../../components/Media.astro';
 
-El panel **Herramientas** (dock izquierdo) tiene los componentes arriba y la **Estructura** abajo; arrastra la
-barra entre ellas para dar más sitio a una. El **lienzo** del centro muestra el documento exactamente como se
-ejecutará, pero inerte: los botones no hacen clic y los campos de texto no escriben, así el ratón queda libre para
-editar.
+El panel **Insertar** (dock izquierdo) tiene todo lo que puedes colocar, el **lienzo** del centro muestra el documento
+exactamente como se ejecutará y el panel **Capas** lista lo que hay en él. El lienzo es inerte: los botones no hacen
+clic y los campos de texto no escriben, así el ratón queda libre para editar.
 
-## La caja de herramientas
+## El panel Insertar
 
-Todos los componentes que puedes colocar, por categoría: **Comunes**, **Formularios** (todo lo que el usuario
-escribe o elige), **Fecha y hora**, **Presentación**, **Contenedores**, **Disposición**, **Navegación**,
-**Sistema** (lo que habla con el sistema operativo), **Componentes** (los demás
-[no visuales](/pyzed/es/editor/non-visual-components/), que van a la bandeja bajo el formulario) y una categoría por
-cada grupo de [componentes diseñados](/pyzed/es/editor/component-designer/) de tu proyecto. Pasa el ratón por una
-fila para ver la descripción del componente.
+Cada componente sale dibujado como se verá en el formulario, así que se elige con los ojos. Pasa el ratón por uno
+para ver su rol y para qué sirve.
+
+![El panel Insertar: cada componente con su dibujo, los filtros y el buscador](../../../../../screenshots/editor-insert.png)
+
+- **El buscador** acepta el nombre de un componente (en inglés o en el idioma del editor), el que le dan otras
+  herramientas (`combobox`, `textbox`, `trackbar`) o lo que necesitas hacer (`elegir una fecha`). <kbd>Enter</kbd>
+  toma el primero, listo para colocar. **Pedirle… al agente**, bajo los resultados, pasa esas mismas palabras al
+  [agente](/pyzed/es/editor/ai-agents/).
+- **Los filtros** dejan un solo tipo: Comunes, Formularios, Presentación, Disposición, Navegación, Multimedia,
+  Sistema o **Tuyos** (los [componentes diseñados](/pyzed/es/editor/component-designer/) de tu proyecto y los que
+  registras).
+- **Recientes** tiene los últimos cuatro componentes que colocaste.
+- **Cada categoría** se pliega con un clic en su título.
+- **El botón de lista**, junto al título del panel, cambia los dibujos por una lista de nombres, que muestra más de
+  una vez.
+- **El botón de al lado** deja las capas debajo de los componentes, para tener las dos cosas a la vista.
 
 | Categoría | Componentes |
 | --- | --- |
@@ -36,17 +46,14 @@ fila para ver la descripción del componente.
 El ejemplo [Explorador de proyecto](/pyzed/es/editor/examples/) pone casi todos en un formulario, con un manejador
 para cada uno de sus eventos.
 
-- **Buscar componentes…** filtra la lista por nombre (en inglés o en el idioma del editor) o por tipo.
-- **Puntero** (la primera fila) es la herramienta normal de selección. Está resaltada cuando no hay componente
-  elegido.
-
 ### Colores de los iconos
 
-Cada componente tiene un **rol**, y su icono lleva el color de ese rol en todas partes: la caja de herramientas,
-la estructura, la bandeja de componentes no visuales, la cabecera de los paneles **Propiedades** y **Eventos** y la
-ficha que sigue al puntero mientras arrastras. Así la estructura de un formulario se entiende de un vistazo: las
+Cada componente tiene un **rol**, y su icono lleva el color de ese rol en todas partes: el panel Insertar,
+las capas, la barra rápida, la bandeja de componentes no visuales, la cabecera de los paneles **Propiedades** y
+**Eventos** y la ficha que sigue al puntero mientras arrastras. Así la estructura de un formulario se entiende de un vistazo: las
 cajas azules contienen al resto, los campos verdes recogen lo que escribe el usuario y los botones amarillos
-ejecutan tu código. El icono de la paleta junto al buscador muestra la misma leyenda.
+ejecutan tu código. En la lista de nombres, el icono de la paleta junto al buscador muestra la
+misma leyenda.
 
 | Color | Rol | Qué es |
 | --- | --- | --- |
@@ -65,26 +72,27 @@ registrado desde Python puede indicar el suyo con `Component(..., role="input")`
 
 ### Colocar un control
 
-Hay cuatro formas; usa la que te venga mejor:
+Hay cinco formas; usa la que te venga mejor:
 
 | Gesto | Resultado |
 | --- | --- |
-| **Arrastrar** una fila de herramientas al formulario | El control cae donde lo sueltas, con su tamaño por defecto, dentro del contenedor que hay bajo el puntero (se ilumina mientras arrastras). |
-| **Clic** en una fila y luego **clic** en el formulario | Lo mismo, en el punto donde hiciste clic. |
-| **Clic** en una fila y luego **arrastrar un rectángulo** en el formulario | El control toma el tamaño del rectángulo (al menos 6×6 px); sus esquinas se ajustan a la cuadrícula. |
+| **Arrastrar** un componente al formulario | El control cae donde lo sueltas, con su tamaño por defecto, dentro del contenedor que hay bajo el puntero (se ilumina mientras arrastras). |
+| **Clic** en un componente y luego **clic** en el formulario | Lo mismo, en el punto donde hiciste clic. |
+| **Clic** en un componente y luego **arrastrar un rectángulo** en el formulario | El control toma el tamaño del rectángulo (al menos 6×6 px); sus esquinas se ajustan a la cuadrícula. |
+| **Doble clic** en un componente | Va al centro del contenedor seleccionado, o del formulario, sin tapar otro recién puesto. |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> (**Añadir control…**) | Una lista con buscador; <kbd>Enter</kbd> añade el componente resaltado centrado en el formulario. |
 
 ![Colocar un botón: arrastra un rectángulo con la herramienta elegida](../../../../../screenshots/editor-placing.png)
 
 Mientras hay un componente elegido, el puntero es una cruz y la barra de estado dice
-`Placing Button: click or drag on the form`. <kbd>Esc</kbd> (o clic en **Puntero**, o en la misma fila otra vez)
-suelta la herramienta. Los controles nuevos reciben un nombre libre según su tipo (`button1`, `button2`...) y quedan
+`Placing Button: click or drag on the form`. <kbd>Esc</kbd> (u otro clic en el mismo componente) suelta la
+herramienta. Los controles nuevos reciben un nombre libre según su tipo (`button1`, `button2`...) y quedan
 seleccionados, con el panel Propiedades al frente.
 
 ![Añadir control: una lista de componentes con búsqueda difusa](../../../../../screenshots/editor-add-control.png)
 
 :::tip
-El **+** de la fila de un contenedor en la estructura, y **Add inside…** en su menú contextual, abren la misma lista
+El **+** de la fila de un contenedor en el panel Capas, y **Add inside…** en su menú contextual, abren la misma lista
 pero añaden el control nuevo *dentro* de ese contenedor.
 :::
 
@@ -119,10 +127,28 @@ control pequeño se agarra bien de cerca.
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> o <kbd>Esc</kbd> | El contenedor que lo tiene y, después, el formulario. |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Todos los controles. |
 | Clic en un hueco | Nada: el panel Propiedades muestra entonces el propio formulario. |
-| Una fila de la estructura | Ese control, aunque esté tapado por otros. |
+| Una fila del panel Capas | Ese control, aunque esté tapado por otros. |
 
 Con varios controles seleccionados, el panel Propiedades los edita todos a la vez (mira
 [Varios controles](/pyzed/es/editor/properties/#varios-controles)), y el panel Eventos pide que elijas uno solo.
+
+## La barra rápida
+
+Lo que más se hace con un control flota a su lado, para no cruzar la ventana cada vez. La barra sigue al control
+cuando se mueve el lienzo y desaparece mientras arrastras.
+
+![La barra rápida sobre un botón seleccionado](../../../../../screenshots/editor-quick-bar.png)
+
+| Selección | La barra tiene |
+| --- | --- |
+| **Un control** | Su tipo (púlsalo para **convertirlo en** otro), sus opciones principales (la variante de un botón, el nivel de un título), su color y su icono; el código de su evento principal, duplicar, pedirle al agente que lo cambie, eliminar y **⋯** (el [menú contextual](#el-menú-contextual)). En un contenedor también está **+** para añadir algo dentro. |
+| **Varios controles** | Alinear, distribuir (tres o más), agrupar en una fila, en una columna o en un panel, duplicar, pedírselo al agente y eliminar. |
+
+**Convertir en** conserva el nombre del control, su sitio, su tamaño, su estilo, sus eventos y las propiedades que
+tienen los dos tipos: un desplegable pasa a ser un grupo de opciones con las mismas opciones, y un cuadro de texto, un
+área de texto con la misma sugerencia.
+
+Para trabajar sin ella, apaga **Ver → Lienzo → Barra rápida**.
 
 ## Mover y redimensionar
 
@@ -202,7 +228,7 @@ solo, alinea con su contenedor o con el formulario. El panel Propiedades muestra
 
 ## Orden z
 
-Los controles que se solapan se dibujan en orden z: la estructura lista los controles de cada contenedor desde el
+Los controles que se solapan se dibujan en orden z: el panel Capas lista los controles de cada contenedor desde el
 fondo (el primero) hasta el frente (el último). Cuatro comandos lo cambian, como en Figma; están en el menú
 contextual del control, en el teclado y en la paleta de comandos:
 
@@ -214,7 +240,7 @@ contextual del control, en el teclado y en la paleta de comandos:
 | **Enviar al fondo** | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>[</kbd> | Detrás de todo lo de su contenedor. |
 
 Solo cambia el orden entre controles del mismo contenedor: un contenedor conserva lo que tiene dentro, y arrastrar
-filas en la estructura hace lo mismo a mano.
+filas en el panel Capas hace lo mismo a mano.
 
 ## Orden de tabulación
 
@@ -252,7 +278,7 @@ código, `pz.focusable(..., tab_index=n)` da a cualquier widget su lugar en el o
 
 ## El menú contextual
 
-Clic derecho en un control del lienzo, en su fila de la estructura o en la pestaña de un contenedor:
+Clic derecho en un control del lienzo, en su fila del panel Capas o en la pestaña de un contenedor:
 
 ![El menú contextual de un botón](../../../../../screenshots/editor-context-menu.png)
 
@@ -270,41 +296,48 @@ Clic derecho en un control del lienzo, en su fila de la estructura o en la pesta
 
 El menú se abre en el puntero y no sale de la ventana. <kbd>Esc</kbd> o un clic fuera lo cierran.
 
-## La estructura
+## El panel Capas
 
-La **Estructura** lista todos los controles del documento en árbol. La primera fila es el propio formulario (o
-componente): clic para seleccionarlo, **+** le añade un control, y el icono de **script** abre el `.py` al que está
-ligado, como en Godot (mira [El script enlazado](/pyzed/es/editor/component-designer/#el-script-enlazado)).
+El panel **Capas** lista todos los controles del documento en árbol, cada uno con lo que dice, para distinguir una
+etiqueta de otra. La primera fila es el propio formulario (o componente): clic para seleccionarlo, y su icono de
+**script** abre el `.py` al que está ligado, como en Godot (mira
+[El script enlazado](/pyzed/es/editor/component-designer/#el-script-enlazado)).
 
-![La estructura: un control bloqueado y otro oculto](../../../../../screenshots/editor-outline.png)
+![El panel Capas: un control bloqueado y otro oculto](../../../../../screenshots/editor-outline.png)
 
-- **Orden**: el de más arriba primero, como las capas de un programa de dibujo. Los hijos de una fila flex, una
-  columna flex o una grilla aparecen en su orden de disposición.
+- **Orden**: el del formulario, el mismo de <kbd>Tab</kbd> y del código que lo construye: lo que se dibuja encima va
+  al final. El botón de las flechas, junto al título del panel, pone **primero lo que está delante**, como las capas
+  de un programa de dibujo. Los hijos de una fila flex, una columna flex o una grilla van siempre en orden de lectura.
+- **El buscador** mira nombres, textos y tipos, y deja a la vista los contenedores de lo que encuentra.
+- **+** (junto al título del panel) añade un control al formulario.
 - **Doble clic en un nombre**, o <kbd>F2</kbd> en el lienzo, para cambiarlo ahí mismo. <kbd>Enter</kbd> guarda el
   nombre nuevo y <kbd>Esc</kbd> deja el que había.
 - **Sigue a la selección**: al elegir un control en el lienzo, despliega su contenedor y se desplaza hasta su fila.
 - **Flecha**: pliega o despliega los hijos de un contenedor. En un componente diseñado colocado, lista sus
   propiedades y métodos públicos; haz clic en uno para insertar `form.ada.rate()` (o `self.stars.pick()` en un
   componente) en el cursor del editor de código, o para copiarlo si no hay código abierto.
-- **Ojo**: oculta el control. Los controles ocultos no se ven al ejecutar el formulario y su nombre sale en gris
-  en la estructura. Mira [Diálogos, cajones y otros controles ocultos](#diálogos-cajones-y-otros-controles-ocultos).
-  Este botón y los de abajo aparecen con el puntero sobre la fila.
-- **Candado**: bloquea el control para no moverlo ni redimensionarlo sin querer.
-- **Script** (componentes diseñados): abre la clase de un componente colocado aquí. Los controles de la librería y
-  los componentes escritos solo en código no tienen.
-- **+** (contenedores): añade un control dentro.
 - **Arrastra una fila** para reordenarla: una línea muestra dónde va (antes o después de una fila), y un marco
   cuando iría *dentro* de un contenedor. Suéltala en el lienzo para meterla en el contenedor bajo el puntero, o en el
   formulario.
 - **Clic derecho** en una fila abre el menú contextual.
 
+Estos botones aparecen con el puntero sobre una fila. Un control oculto o bloqueado deja su icono a la vista:
+
+- **Ojo**: oculta el control. Los controles ocultos no se ven al ejecutar el formulario y su nombre sale en gris
+  en el panel. Mira [Diálogos, cajones y otros controles ocultos](#diálogos-cajones-y-otros-controles-ocultos).
+- **Candado**: bloquea el control para no moverlo ni redimensionarlo sin querer.
+- **+** (contenedores): añade un control dentro.
+- **⋯**: el menú contextual.
+- **Script** (componentes diseñados): abre la clase de un componente colocado aquí. Los controles de la librería y
+  los componentes escritos solo en código no tienen.
+
 :::tip
-La estructura es la forma más fácil de elegir un control tapado por otros, o un
-[componente no visual](/pyzed/es/editor/non-visual-components/) como un temporizador, y
-de mover controles entre contenedores con precisión.
+El panel Capas es la forma más fácil de elegir un control tapado por otros, o un
+[componente no visual](/pyzed/es/editor/non-visual-components/) como un temporizador, y de mover controles entre
+contenedores con precisión.
 :::
 
-<Media clip="designer-timer-outline" alt="Un Temporizador arrastrado desde las herramientas al formulario de inicio de sesión cae en la bandeja bajo el formulario, no en él; luego se seleccionan desde la estructura el cuadro de texto del correo y el temporizador ticker del formulario, que aparece bajo «Non-visual» («No visuales» con el editor en español)" caption="Suelta un Temporizador en el formulario y va a la bandeja. En la estructura, los componentes no visuales aparecen después de los controles, bajo «No visuales»." />
+<Media clip="designer-timer-outline" alt="Un Temporizador arrastrado desde el panel Insertar al formulario de inicio de sesión cae en la bandeja bajo el formulario, no en él; luego se seleccionan desde el panel Capas el cuadro de texto del correo y el temporizador ticker del formulario, que aparece bajo «Non-visual» («No visuales» con el editor en español)" caption="Suelta un Temporizador en el formulario y va a la bandeja. En las capas, los componentes no visuales aparecen después de los controles, bajo «No visuales»." />
 
 ## Diálogos, cajones y otros controles ocultos
 
@@ -312,9 +345,9 @@ Un diálogo, un cajón o una página que solo aparece al pulsar un botón es un 
 que el código muestra con `form.status_dialog.show()` (y `.hide()` para cerrarlo). El lienzo no dibuja los controles
 ocultos, así un formulario con muchos no se convierte en un montón de paneles superpuestos:
 
-1. **Selecciónalo en la estructura** (o algo de dentro). Aparece delante del formulario, que queda oscurecido
+1. **Selecciónalo en el panel Capas** (o algo de dentro). Aparece delante del formulario, que queda oscurecido
    detrás, tal como se verá al ejecutarlo. Un aviso arriba muestra su nombre.
-2. **Edítalo como siempre**: muévelo, cámbiale el tamaño, suelta controles nuevos dentro desde las herramientas o
+2. **Edítalo como siempre**: muévelo, cámbiale el tamaño, suelta controles nuevos dentro desde el panel Insertar o
    cambia sus propiedades.
 3. **Vuelve** con <kbd>Esc</kbd>, la **×** del aviso o un clic en el formulario oscurecido.
 
@@ -324,7 +357,7 @@ ocultos**.
 ### Ocultar un control solo en el editor
 
 Si prefieres tener todos los controles en el lienzo y ocultar algunos solo mientras trabajas, como las capas de un
-programa de dibujo, pon **Ajustes → Lienzo del formulario → Ojo de la estructura** en **Oculto solo en el editor**.
+programa de dibujo, pon **Ajustes → Lienzo del formulario → Ojo de las capas** en **Oculto solo en el editor**.
 Así el ojo oculta el control (y lo que tiene dentro) solo en el lienzo: sigue oculto aunque lo selecciones, al
 ejecutar el formulario se ve, y **Visible** se cambia en el panel Propiedades. En este modo los controles con
 Visible apagado se dibujan normal. Lo que oculta el ojo se guarda con el formulario.

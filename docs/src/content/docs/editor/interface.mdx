@@ -25,14 +25,15 @@ rest of this manual reads easily. The layout borrows from editors many people al
 bar are inspired by the [Zed](https://zed.dev) code editor, the form canvas and the property grid by Visual Basic and
 Qt Designer, and the node and scene ideas by Godot and Unreal Engine.
 
-<Media src={designer} light={designerLight} alt="Pyzed Design with a sign-in form open: toolbox and outline on the left, the form in the middle, properties on the right" caption="A form open in Pyzed Design. Every area is described below." size="wide" eager />
+<Media src={designer} light={designerLight} alt="Pyzed Design with a sign-in form open: the Insert panel on the left, the form in the middle, properties on the right" caption="A form open in Pyzed Design. Every area is described below." size="wide" eager />
 
 ```mermaid
 flowchart TB
     T["① Title bar: ☰ menu · project / file · Run ▶ Stop · 🔍 Search · View · Help · ⚙"]
     subgraph W[" "]
         direction LR
-        L["② Left dock<br/>Toolbox · Project · Dependencies"]
+        N["② Side bar<br/>Insert · Layers · Project · Search"]
+        L["② Left dock<br/>the panel picked there"]
         subgraph C["③ Center"]
             direction TB
             D["Document tabs"]
@@ -81,7 +82,7 @@ window; double-click it to maximize. This gives a compact, uniform window on eve
 <Media src={windowFrames} alt="The same title bar five times, with the window buttons of macOS, Windows 11, GNOME, Ubuntu and KDE Plasma" caption="One title bar, five systems. From top to bottom: macOS, Windows 11, GNOME, Ubuntu and KDE Plasma." />
 
 <Aside type="tip" title="Prefer your system's frame?">
-Turn off **Settings → Appearance → Custom window frame** to use the frame of your operating system (it applies the
+Turn off **Settings → General → Custom window frame** to use the frame of your operating system (it applies the
 next time Pyzed Design opens). Your own apps can use the same frames: see `ui.window_frame` and `Window.frame` in
 the [API reference](/pyzed/reference/ui/).
 </Aside>
@@ -97,8 +98,10 @@ a **window of its own**, alone or stacked with others.
 
 | Panel | Dock | What it is for | Manual |
 | --- | --- | --- | --- |
-| **Toolbox** | Left | Everything you can place, above the **Outline** (the tree of what is placed); icons are [colored by role](/pyzed/editor/toolbox-and-canvas/#icon-colors). In a shader it becomes the **Shading** sidebar and the shader's variables. | [Toolbox and canvas](/pyzed/editor/toolbox-and-canvas/) |
+| **Insert** | Left | Everything you can place, drawn as it will look. In a shader it becomes the **Shading** sidebar and the shader's variables. | [The Insert panel](/pyzed/editor/toolbox-and-canvas/#the-insert-panel) |
+| **Layers** | Left | What is on the form, as a tree: select, rename, order, hide and lock. | [The Layers panel](/pyzed/editor/toolbox-and-canvas/#the-layers-panel) |
 | **Project** | Left | The files of the project as a tree, with search, git status and a right-click menu. | [Projects](/pyzed/editor/projects/#files) |
+| **Search** | Left | Text in every file of the project, with replace. | [Find in the project](/pyzed/editor/code-editor/#find-in-the-project) |
 | **Dependencies** | Left | Packages, ruff and ty of the project (only with a project open). | [Projects](/pyzed/editor/projects/#the-dependencies-panel) |
 | **Properties** | Right | Everything about the selection: text, size, colors, data, behavior. | [Properties](/pyzed/editor/properties/) |
 | **Events** | Right | The events of the selection and the Python handler wired to each. | [Events](/pyzed/editor/events/) |
@@ -108,8 +111,12 @@ a **window of its own**, alone or stacked with others.
 
 What you can do with them:
 
-- **Switch** with the tabs at the top of a dock.
-- **Drag** any tab, a panel's or a form's: along its row to reorder it, onto another row to stack it there, over a
+- **Switch** the left dock's panels with the **side bar**, the column of icons at the window's edge. Press an icon to
+  show its panel, and press it again to close the dock and leave the room to the canvas; the icons stay to open it
+  back. The **Agent** and the **console** are at its foot, wherever they are docked. **Settings → General → Side
+  bar** leaves only the icons, or puts tabs over the dock instead.
+- **Switch** the panels of the other docks with the tabs at the top.
+- **Drag** any tab or icon, a panel's or a form's: along its row to reorder it, onto another row to stack it there, over a
   dock or the center to move it there, or out of the window to open it in a **window of its own**. While you drag, a
   copy of the tab follows the pointer, the place it would go to lights up, and over a row a bar marks where it would
   land. Drop more tabs on a window to stack them there, and drag them back over the main window to put them back.
@@ -167,7 +174,7 @@ selected, and every tooltip shows its shortcut. A shader has its own toolbar; se
 
 The form exactly as it will look when it runs, inside a window frame, over a dot grid. Click to select, drag to
 move, pull the handles to resize. The wheel moves the canvas, <kbd>Ctrl</kbd>+wheel zooms it and
-<kbd>Shift</kbd>+<kbd>1</kbd> shows the whole form again. Everything about it is in [Toolbox and canvas](/pyzed/editor/toolbox-and-canvas/).
+<kbd>Shift</kbd>+<kbd>1</kbd> shows the whole form again. Everything about it is in [Controls and canvas](/pyzed/editor/toolbox-and-canvas/).
 
 <Aside type="note" title="See your form on other systems">
 **View → Preview → Preview window frame…** draws the form inside the frame of macOS, Windows 11, GNOME, Ubuntu or KDE Plasma,
@@ -182,7 +189,7 @@ The bar at the bottom tells you where you are and toggles a few things with a cl
 | --- | --- |
 | `120, 48` | Where the pointer is on the form, in pixels. |
 | `sign_in 344×32 at 48, 304` | The selected control, its size and position (or the form's, or how many are selected). |
-| **Placing Button…** | Shown while you place a control from the toolbox. |
+| **Placing Button…** | Shown while you place a control from the Insert panel. |
 | Theme / language | Shown while you preview another theme or language; click to change it. |
 | **macOS**, **Windows 11**... | The window frame the canvas shows; click to pick another. |
 | **12 controls** | How many controls the document has. |

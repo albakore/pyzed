@@ -21,6 +21,11 @@ UI_SCALE = (0.75, 1.5, 0.05)
 #: What the outline's eye can do: hide the control when the form runs, or on the canvas only.
 EYE_MODES = ("visible", "editor")
 
+#: What the choices of the side panels can be (the first one is the default).
+CHOICES = {"side_bar": ("labels", "icons", "tabs"), "insert_view": ("grid", "list"), "layers_order": ("form", "front")}
+#: How many of the components used last are remembered.
+RECENT_COMPONENTS = 12
+
 #: Where a panel can be docked.
 DOCKS = ("left", "right", "bottom", "top")
 
@@ -47,9 +52,22 @@ class DesignerSettings:
     #: Draw every hidden control dimmed on the canvas. Off, a hidden one (a dialog, a drawer) appears only
     #: while it or something inside it is selected.
     show_all_hidden: bool = False
+    #: Float the quick bar (what is done most to the selection) next to the selected control.
+    quick_bar: bool = True
     #: What the outline's eye does: "visible" turns the control's Visible off (hidden when the form runs and
     #: on the canvas, shown while selected); "editor" hides it on the canvas only (see ``EYE_MODES``).
     outline_eye: str = "visible"
+    #: The panels of the left dock: icons with their names ("labels"), only icons ("icons") or tabs over the
+    #: dock ("tabs"), see ``side_bar``.
+    side_bar: str = "labels"
+    #: The Insert panel: pictures of the components ("grid") or their names ("list").
+    insert_view: str = "grid"
+    #: Show the layers under the components, in the same panel.
+    layers_below: bool = False
+    #: The order of the layers: the form's ("form") or what is in front first ("front").
+    layers_order: str = "form"
+    #: The components placed last, the latest first (toolbox types).
+    recent_components: List[str] = field(default_factory=list)
     #: Grid step given to new forms.
     grid: int = 8
     show_toolbar: bool = True
@@ -129,6 +147,10 @@ class DesignerSettings:
         out.grid = min(max(out.grid, 2), 64)
         if out.outline_eye not in EYE_MODES:
             out.outline_eye = "visible"
+        for name, choices in CHOICES.items():
+            if getattr(out, name) not in choices:
+                setattr(out, name, choices[0])
+        out.recent_components = [str(name) for name in out.recent_components][:RECENT_COMPONENTS]
         out.package_managers = _package_managers.clean(out.package_managers)
         for name, choices in (("renderer", _rendering.RENDERERS), ("gpu_api", _rendering.GPU_APIS),
                               ("gpu_power", _rendering.POWER)):
@@ -144,6 +166,10 @@ class DesignerSettings:
     def rendering(self) -> _rendering.Rendering:
         """The designer's own renderer settings (the projects' apps follow their ``pyproject.toml``)."""
         return _rendering.Rendering(renderer=self.renderer, gpu_api=self.gpu_api, power=self.gpu_power)
+
+    def use_component(self, type_: str) -> None:
+        """Puts the component ``type_`` first among the ones placed last."""
+        self.recent_components = [type_, *(name for name in self.recent_components if name != type_)][:RECENT_COMPONENTS]
 
     def remember(self, path: Path) -> None:
         """Puts ``path`` first in the recent files."""

@@ -49,7 +49,7 @@ de la API los usa cuando falta una descripción. El estilo del repositorio (en i
 - Sin secciones `Args:`/`Returns:`: los parámetros se describen en `api_docs_*.py` (abajo), así el docstring
   sigue siendo corto.
 - Las `Prop` del diseñador no tienen docstring: la `description` del `Component` (una frase) es el tooltip de
-  la caja de herramientas y el subtítulo del panel de propiedades.
+  el panel Insertar y el subtítulo del panel de propiedades.
 
 ```python
 def rating(value: float, on_change: Any = None, *, max: int = 5, size: float = 16,
@@ -255,7 +255,7 @@ y enlázala desde la página con una ruta relativa:
 
 Las capturas grandes del editor (`docs/screenshots/`) las hace `examples/screenshots.py`. Su
 `designer-components.png` coloca **todos los componentes registrados** en un formulario, así que vuelve a
-generarla cuando añadas uno a la caja de herramientas:
+generarla cuando añadas uno al panel Insertar:
 
 ```bash
 python examples/screenshots.py
@@ -276,8 +276,8 @@ Además de las páginas generadas, actualiza las escritas a mano a las que afect
 - La página de la guía de **Componentes** de su familia (`components/forms.md`, `components/controls.md`…):
   añádelo al ejemplo y a la tabla *Componente / Para qué sirve*.
 - La lista de controles integrados del [Diseñador visual](/pyzed/es/guides/designer/) y la página
-  [Caja de herramientas y lienzo](/pyzed/es/editor/toolbox-and-canvas/) del manual de Pyzed Design, cuando se
-  une a la caja de herramientas.
+  [Controles y lienzo](/pyzed/es/editor/toolbox-and-canvas/) del manual de Pyzed Design, cuando se
+  une al panel Insertar.
 - El manual de [Pyzed Design](/pyzed/es/editor/), si el control añade comportamiento al editor (un editor de propiedades nuevo, un
   tipo de contenedor nuevo).
 
@@ -309,7 +309,7 @@ bajo `## [Unreleased]` en `CHANGELOG.md`, en la sección que le corresponde (en 
 
 ### Features
 
-- **Rating**: a row of stars in `pyzed.ui` (`ui.rating`) and in the designer's toolbox, with a `change` event.
+- **Rating**: a row of stars in `pyzed.ui` (`ui.rating`) and in the designer's Insert panel, with a `change` event.
 ```
 
 Las notas escritas bajo `[Unreleased]` se conservan y se combinan al publicar la versión. La página

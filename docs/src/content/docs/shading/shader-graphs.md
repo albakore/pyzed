@@ -115,7 +115,7 @@ g.save("shaders/rings.pzshad")  # open it in Pyzed Design to keep editing
 
 ## In forms and from the command line
 
-The designer's **Shader** control (toolbox → Display) draws a `.pzshad` on a form; its `variables` property
+The designer's **Shader** control (Insert → Display) draws a `.pzshad` on a form; its `variables` property
 (`{"speed": 2}`) sets the variables, from the Properties panel or from a handler. `pyzed run fire.pzshad` shows a
 shader filling a window, with sliders for its mutable variables (press **V**).
 

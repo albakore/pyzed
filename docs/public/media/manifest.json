@@ -350,9 +350,9 @@
       "recorded": "off-screen",
       "quality": 82,
       "webp": "media/designer-themes.webp",
-      "webp_bytes": 180898,
+      "webp_bytes": 168674,
       "poster": "media/designer-themes.poster.webp",
-      "poster_bytes": 34342
+      "poster_bytes": 31466
     },
     {
       "name": "form-validation",
@@ -376,8 +376,8 @@
     },
     {
       "name": "designer-place-controls",
-      "title": "Placing controls from the toolbox",
-      "description": "Pyzed Design: a button, a text box and a check box dragged from the toolbox onto an empty form.",
+      "title": "Placing controls from the Insert panel",
+      "description": "Pyzed Design: a button, a text box and a check box dragged from the Insert panel onto an empty form.",
       "tags": [
         "designer"
       ],
@@ -386,11 +386,11 @@
       "fps": 24,
       "duration": 7.92,
       "recorded": "off-screen",
-      "quality": 62,
+      "quality": 75,
       "webp": "media/designer-place-controls.webp",
-      "webp_bytes": 199168,
+      "webp_bytes": 199468,
       "poster": "media/designer-place-controls.poster.webp",
-      "poster_bytes": 43146
+      "poster_bytes": 41356
     },
     {
       "name": "designer-tabs-anywhere",
@@ -404,29 +404,29 @@
       "fps": 24,
       "duration": 11.67,
       "recorded": "off-screen",
-      "quality": 52,
+      "quality": 58,
       "webp": "media/designer-tabs-anywhere.webp",
-      "webp_bytes": 200248,
+      "webp_bytes": 199892,
       "poster": "media/designer-tabs-anywhere.poster.webp",
-      "poster_bytes": 24898
+      "poster_bytes": 24634
     },
     {
       "name": "designer-timer-outline",
-      "title": "A timer in the tray and the Outline",
-      "description": "Pyzed Design: a Timer dragged onto the login form lands in the tray under it, not on the form; then the Outline selects a control and the form's timer, listed under Non-visual.",
+      "title": "A timer in the tray and the Layers panel",
+      "description": "Pyzed Design: a Timer dragged onto the login form lands in the tray under it, not on the form; then the Layers panel selects a control and the form's timer, listed under Non-visual.",
       "tags": [
         "designer"
       ],
       "width": 960,
       "height": 600,
       "fps": 20,
-      "duration": 8.85,
+      "duration": 10.1,
       "recorded": "off-screen",
       "quality": 82,
       "webp": "media/designer-timer-outline.webp",
-      "webp_bytes": 137374,
+      "webp_bytes": 145902,
       "poster": "media/designer-timer-outline.poster.webp",
-      "poster_bytes": 28204
+      "poster_bytes": 25216
     },
     {
       "name": "shader-graph",
@@ -442,11 +442,11 @@
       "duration": 9.58,
       "recorded": "off-screen",
       "mp4": "media/shader-graph.mp4",
-      "mp4_bytes": 267289,
+      "mp4_bytes": 249021,
       "webm": "media/shader-graph.webm",
-      "webm_bytes": 346259,
+      "webm_bytes": 332652,
       "poster": "media/shader-graph.poster.webp",
-      "poster_bytes": 57558
+      "poster_bytes": 54372
     },
     {
       "name": "shader-preview",
@@ -462,11 +462,11 @@
       "duration": 6.0,
       "recorded": "off-screen",
       "mp4": "media/shader-preview.mp4",
-      "mp4_bytes": 53514,
+      "mp4_bytes": 52612,
       "webm": "media/shader-preview.webm",
-      "webm_bytes": 96235,
+      "webm_bytes": 94718,
       "poster": "media/shader-preview.poster.webp",
-      "poster_bytes": 37804
+      "poster_bytes": 37216
     },
     {
       "name": "hover",

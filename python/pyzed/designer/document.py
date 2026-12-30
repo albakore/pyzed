@@ -194,6 +194,34 @@ class Document:
         self.commit()
         return control
 
+    def change_type(self, name: str, type_: str) -> bool:
+        """Turns the control ``name`` into a ``type_``: it keeps its name, place, style, children and the
+        properties and events both types have. A control of the size its old type starts with gets the new one's.
+        Returns whether it changed."""
+        control = self.form[name]
+        if type_ == control.type:
+            return False
+        old, new = _components.spec(control.type), _components.get(type_)
+        props = new.defaults()
+        for prop in new.props:
+            before = old.prop(prop.name)
+            if before is None or prop.name not in control.props or before.kind != prop.kind:
+                continue
+            value = control.props[prop.name]
+            if prop.kind != "choice" or value in prop.choices:
+                props[prop.name] = value
+        for event in [e for e in control.events if e not in new.all_events]:
+            self._drop_event(name, event)
+        width, height = new.size
+        if control.width == old.size[0]:
+            control.width = width
+        if control.height == old.size[1] or new.container is None:
+            control.height = height
+        control.type, control.props = type_, props
+        control.layout = {**dict(new.child_layout), **control.layout}
+        self.commit()
+        return True
+
     # -- hierarchy ----------------------------------------------------------
     def rects(self) -> Dict[str, Tuple[float, float, float, float]]:
         """The absolute rectangle of every control (see ``layout.resolve``)."""
@@ -776,6 +804,10 @@ class Document:
 
     def unwire(self, name: Optional[str], event: str, *, delete_code: bool = False) -> None:
         """Disconnects ``event``; with ``delete_code`` an untouched stub is removed too."""
+        self._drop_event(name, event, delete_code=delete_code)
+        self.commit()
+
+    def _drop_event(self, name: Optional[str], event: str, *, delete_code: bool = True) -> None:
         _, events = self.owner(name)
         handler = events.pop(event, None)
         if handler and delete_code:
@@ -785,7 +817,6 @@ class Document:
             if source and not still_used and _code.body_is_empty(source):
                 self.code = _code.replace_function(self.code, handler, "", strict=False).rstrip() + "\n"
                 self.code = self.code.replace("\n\n\n\n", "\n\n\n")
-        self.commit()
 
     def rename_handler(self, old: str, new: str) -> bool:
         """Points the events wired to handler ``old`` at ``new`` (after its function was renamed in the code);

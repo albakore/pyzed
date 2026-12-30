@@ -130,6 +130,27 @@ def test_the_animation_panel_edits_clips_with_undo():
     assert [c.name for c in e.clips] == ["fade_in", "fade_in2"]
 
 
+def test_the_menu_of_properties_to_animate_opens_over_the_panel(monkeypatch):
+    from pyzed import ui
+    from pyzed.designer import timeline_panel
+
+    d = Designer(None, language_servers=False)
+    d.doc = Document(_form())
+    d.doc.select("card")
+    menus = []
+    menu = ui.menu
+    monkeypatch.setattr(ui, "menu", lambda items, **options: menus.append(items) or menu(items, **options))
+    timeline_panel._add_track(d, d.timeline, d.theme_obj)
+    assert menus == []
+    d.timeline.adding = True
+    d.timeline.add_track("card:opacity")
+    assert not d.timeline.adding  # picking one closes it
+    d.timeline.adding = True
+    timeline_panel._add_track(d, d.timeline, d.theme_obj)
+    checked = {item.label: item.checked for item in menus[0] if isinstance(item, ui.MenuItem)}
+    assert checked["opacity"] and not checked["scale"]
+
+
 def test_the_canvas_follows_the_playhead_and_containers_move_their_controls():
     d = Designer(None, language_servers=False)
     d.doc = Document(_form())

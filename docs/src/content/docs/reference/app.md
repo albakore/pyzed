@@ -988,7 +988,7 @@ A panel for `pz.Dock`.
 class Component
 ```
 
-Base class for custom components, like React components: annotated class attributes are props, other attributes are state kept between renders, `render()` returns widgets and `events` declares custom events raised with `self.emit(name, value)`. Calling the class returns a widget. Components appear in the designer's toolbox. See [Custom components](/pyzed/guides/components/).
+Base class for custom components, like React components: annotated class attributes are props, other attributes are state kept between renders, `render()` returns widgets and `events` declares custom events raised with `self.emit(name, value)`. Calling the class returns a widget. Components appear in the designer's Insert panel. See [Custom components](/pyzed/guides/components/).
 
 | Parameter | Description |
 | --- | --- |
@@ -1106,7 +1106,7 @@ The first paragraph of the docstring on one line, in Markdown (shown in the desi
 Component.designer_spec()
 ```
 
-This component as an entry of the designer's toolbox (`pyzed.designer.Component`).
+This component as an entry of the designer's Insert panel (`pyzed.designer.Component`).
 
 ### `Color`
 

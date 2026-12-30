@@ -135,4 +135,4 @@ PYZED_PREVIEW_LANGUAGE=es PYZED_PREVIEW_THEME="One Light" uv run python main.py
 
 Copy (<kbd>Ctrl</kbd>+<kbd>C</kbd>) puts the selected controls on the **system clipboard**, with their bindings
 and rules, so you can paste them into another form, in another tab or another Pyzed Design window. See
-[Toolbox and canvas](/pyzed/editor/toolbox-and-canvas/#clipboard-and-history).
+[Controls and canvas](/pyzed/editor/toolbox-and-canvas/#clipboard-and-history).

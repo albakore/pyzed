@@ -140,7 +140,7 @@ def create(allow_code: bool = True, root: Optional[str] = None) -> Any:
         """Lists Pyzed widgets and components with a one-line summary.
 
         kind: "widget" (pz.* primitives), "ui" (pz.ui.* Zed-style components), "designer" (the visual
-        designer's toolbox types), "component" (pz.Component classes) or "all".
+        designer types), "component" (pz.Component classes) or "all".
         query filters by name or summary; category keeps one section (e.g. "Layout", "Navigation");
         role keeps the designer types of one color role: layout, input, action, navigation, display, media,
         system or custom (the color of their icon in the designer)."""
@@ -149,7 +149,7 @@ def create(allow_code: bool = True, root: Optional[str] = None) -> Any:
     @tool()
     def describe_component(name: str) -> str:
         """The signature, documentation and parameters of a widget or component, or the props and events
-        of a designer toolbox type. name: "pz.column", "ui.button", "designer:button" or a bare name."""
+        of a designer type. name: "pz.column", "ui.button", "designer:button" or a bare name."""
         return _json(knowledge.describe_component(name))
 
     @tool()
@@ -216,7 +216,7 @@ def create(allow_code: bool = True, root: Optional[str] = None) -> Any:
     def new_component(name: str, description: str = "", props: Optional[List[Dict[str, Any]]] = None,
                       state: Optional[List[Dict[str, Any]]] = None, events: Optional[Dict[str, str]] = None,
                       icon: str = "box", category: str = "Custom") -> str:
-        """The skeleton of a reusable pz.Component (it also shows up in the designer's toolbox).
+        """The skeleton of a reusable pz.Component (it also shows up in the designer's Insert panel).
 
         props / state: lists of {"name", "type"?, "default"?, "doc"?}; events: {"change": "what it means"}.
         Returns the module code and how a view uses it."""
@@ -514,7 +514,7 @@ def create(allow_code: bool = True, root: Optional[str] = None) -> Any:
     def create_form(description: str) -> str:
         """Build a form for Pyzed's visual designer."""
         return (f"Create a Pyzed designer form: {description}\n\n"
-                "List the toolbox types with list_components(kind='designer') and their props with "
+                "List the designer types with list_components(kind='designer') and their props with "
                 "describe_component('designer:<type>'). Read get_guide('design'): lay the form out with row and "
                 "column auto layout (gap 8-16, padding 16-24), a visible label for every input, the primary action "
                 "at the bottom right and one per form. Generate the files with new_form, fill in the handlers "

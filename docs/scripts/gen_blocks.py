@@ -332,7 +332,7 @@ in light and dark themes, so the code on these pages always works with the curre
 - **Data.** The sample data is at the top of each file. Replace it with a database query, an HTTP call or files;
   slow work goes in a coroutine so the window never blocks (see [Async](/pyzed/guides/async/)).
 - **Components.** When a piece grows its own state, turn it into a [`pz.Component`](/pyzed/guides/components/)
-  so it shows up in Pyzed Design's toolbox too.
+  so it shows up in Pyzed Design's Insert panel too.
 - **AI.** With the [MCP server](/pyzed/ai/mcp/) connected, ask your agent: *"Start from the dashboard block and
   make it show our GitHub issues"*. It can read every block with `read_example("blocks/dashboard")`.""",
            "Blocks"),
@@ -361,7 +361,7 @@ oscuro, así que el código de estas páginas siempre funciona con el Pyzed actu
   una llamada HTTP o archivos; el trabajo lento va en una corrutina para que la ventana nunca se bloquee (mira
   [Async](/pyzed/es/guides/async/)).
 - **Componentes.** Cuando una pieza tenga estado propio, conviértela en un
-  [`pz.Component`](/pyzed/es/guides/components/) para que también aparezca en la caja de herramientas de Pyzed Design.
+  [`pz.Component`](/pyzed/es/guides/components/) para que también aparezca en el panel Insertar de Pyzed Design.
 - **IA.** Con el [servidor MCP](/pyzed/es/ai/mcp/) conectado, pide a tu agente: *"Parte del bloque de dashboard y
   haz que muestre nuestros issues de GitHub"*. Puede leer cada bloque con `read_example("blocks/dashboard")`.""",
            "Bloques"),

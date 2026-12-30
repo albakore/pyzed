@@ -62,5 +62,5 @@ def test_colors_come_from_the_theme_and_differ():
     assert roles.icon_color(None, ONE_DARK) == ONE_DARK.icon_muted
 
 
-def test_the_left_dock_tab_is_the_toolbox():
-    assert docks.PANELS["design"].name == "Toolbox"
+def test_the_left_dock_starts_with_the_components():
+    assert [p.name for p in docks.PANELS.values() if p.dock == "left"][:2] == ["Insert", "Layers"]

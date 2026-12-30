@@ -1,7 +1,7 @@
 """ProfileCard: a component designed in Pyzed Design.
 
 The layout is in profile_card.pzcomp; properties, events and logic are below. Use it like
-any component: ``ProfileCard(...)`` in a view, or from the designer's toolbox.
+any component: ``ProfileCard(...)`` in a view, or from the designer's Insert panel.
 """
 
 import pyzed as pz

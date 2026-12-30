@@ -908,8 +908,8 @@ def timeline_reuse_clip(t):
 
 # -- clips: the Animation panel of Pyzed Design ----------------------------------------------------------
 DESIGNER_SIZE = (1440, 900)
-DESIGNER_CROP = (240, 36, 840, 834)
-LANE_X0, PX_PER_S, RULER_Y = 493, 160, 622
+DESIGNER_CROP = (296, 36, 784, 834)
+LANE_X0, PX_PER_S, RULER_Y = 549, 160, 622
 
 
 def _designer(build: Callable[[Any], None]) -> Callable[[], Any]:
@@ -962,7 +962,7 @@ def _ruler(time: float) -> tuple[float, float]:
       DESIGNER_SIZE, 4.6, app=_designer(_intro), crop=DESIGNER_CROP, scale=1.0, fps=24)
 def editor_scrub_clip(app, t):
     e = app.timeline
-    stops = [(0, 640, 760), (0.6, *_ruler(0.0)), (0.8, *_ruler(0.0)), (2.6, *_ruler(1.1)), (3.0, *_ruler(1.1)),
+    stops = [(0, 696, 760), (0.6, *_ruler(0.0)), (0.8, *_ruler(0.0)), (2.6, *_ruler(1.1)), (3.0, *_ruler(1.1)),
              (3.9, *_ruler(0.35)), (4.6, *_ruler(0.35))]
     x, y = glide(t, stops)
     dragging = 0.8 <= t < 3.9
@@ -992,10 +992,10 @@ def editor_keys_clip(app, t):
     e = app.timeline
     if t == 0 and e.clip.track("title:scale") is not None:  # a second pass (a still, then the recording)
         e.remove_track("title:scale")
-    stops = [(0, 700, 760), (0.6, 330, 708), (1.1, 330, 708), (1.6, 313, 818), (2.0, 313, 818),
+    stops = [(0, 756, 760), (0.6, 386, 708), (1.1, 386, 708), (1.6, 372, 493), (2.0, 372, 493),
              (2.6, *_ruler(0.8)[:1], SCALE_LANE_Y), (3.2, *_ruler(0.8)[:1], SCALE_LANE_Y),
              (4.4, *_ruler(0.45)[:1], SCALE_LANE_Y), (4.9, *_ruler(0.45)[:1], SCALE_LANE_Y),
-             (5.5, 760, 853), (7.0, 760, 853)]
+             (5.5, 816, 853), (7.0, 816, 853)]
     x, y = glide(t, stops)
     clicks = [(0.8, 0.9), (1.85, 1.95), (2.75, 2.82), (2.9, 2.97), (5.6, 5.7)]
     pressed = any(a <= t < b for a, b in clicks) or 3.4 <= t < 4.5

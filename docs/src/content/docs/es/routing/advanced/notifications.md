@@ -85,7 +85,7 @@ sesión de Linux sin servidor de notificaciones, Android), `pz.notify` recurre a
 
 ## En Pyzed Design
 
-El componente **Notificación** de la caja de herramientas (categoría Sistema) hace lo mismo sin
+El componente **Notificación** del panel Insertar (categoría Sistema) hace lo mismo sin
 código: pon su título, su texto, sus botones (uno por línea) y la página que abre un clic, y
 llama a `show()` desde un evento. Sus eventos `clicked`, `action` y `closed` siguen lo que hace
 el usuario.

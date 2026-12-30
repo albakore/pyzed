@@ -3197,6 +3197,12 @@ _SOURCE_TEXT = {
 _SIGN_IN_TEXT = {"device": "Sign in with GitHub", "google": "Sign in with Google"}
 
 
+def _stacked(title: str, control: Any, *, description: Optional[str] = None, theme: Theme) -> Any:
+    """A setting you type: its field goes under the title, so both fit in a narrow panel."""
+    return _core.container(ui.field(title, control, description=description, vertical=True, theme=theme),
+                           width="fill", max_width=460)
+
+
 def _provider_row(c: AgentController, pid: str, t: Theme) -> Any:
     p = _providers.PROVIDERS[pid]
     source = _providers.credential_source(pid, settings=c.settings)
@@ -3217,10 +3223,10 @@ def _provider_row(c: AgentController, pid: str, t: Theme) -> Any:
     busy = c.busy_provider == pid
     rows: List[Any] = []
     if (p.needs_key or p.key_env) and p.login != "google":
-        rows.append(ui.field(tr("API key") if p.login != "device" else tr("Personal access token"), _core.row([
+        rows.append(_stacked(tr("API key") if p.login != "device" else tr("Personal access token"), _core.row([
             ui.input(c.key_buffer.get(pid, ""), lambda v: c.set_key_buffer(pid, v),
                      placeholder=_agents.secrets.mask(_providers.api_key(pid)) or tr("Paste a key"), secure=True,
-                     on_submit=lambda: c.save_key(pid), mono=True, size="sm", width=220, theme=t),
+                     on_submit=lambda: c.save_key(pid), mono=True, size="sm", width="fill", theme=t),
             ui.button(tr("Save"), lambda: c.save_key(pid), variant="tinted", size="sm",
                       disabled=not c.key_buffer.get(pid), theme=t),
         ], spacing=4, align="center"), description=tr("Or set {env}", env=p.key_env) if p.key_env else None, theme=t))
@@ -3250,9 +3256,9 @@ def _provider_row(c: AgentController, pid: str, t: Theme) -> Any:
         rows.append(_device_callout(c, t))
     rows += _provider_extra(c, pid, t)
     if p.custom_url:
-        rows.append(ui.field(tr("Server URL"), ui.input(c.settings.base_url(pid), lambda v: c.set_url(pid, v),
+        rows.append(_stacked(tr("Server URL"), ui.input(c.settings.base_url(pid), lambda v: c.set_url(pid, v),
                                                         placeholder="http://localhost:11434/v1", mono=True, size="sm",
-                                                        width=260, theme=t), theme=t))
+                                                        width="fill", theme=t), theme=t))
     models = c.settings.models_of(pid)
     if models:
         rows.append(ui.label(tr("{count} models: {names}", count=len(models), names=", ".join(models[:6])
@@ -3261,9 +3267,9 @@ def _provider_row(c: AgentController, pid: str, t: Theme) -> Any:
                         width="fill")
 
 
-def _text(value: str, on_change: Callable[[str], Any], placeholder: str, t: Theme, *, width: float = 260,
-          mono: bool = True, secure: bool = False) -> Any:
-    return ui.input(value, on_change, placeholder=placeholder, mono=mono, size="sm", width=width, secure=secure,
+def _text(value: str, on_change: Callable[[str], Any], placeholder: str, t: Theme, *, mono: bool = True,
+          secure: bool = False) -> Any:
+    return ui.input(value, on_change, placeholder=placeholder, mono=mono, size="sm", width="fill", secure=secure,
                     theme=t)
 
 
@@ -3272,24 +3278,24 @@ def _provider_extra(c: AgentController, pid: str, t: Theme) -> List[Any]:
     identity federation."""
     own = c.settings.provider(pid)
     if pid == "github":
-        return [ui.field(tr("GitHub App client ID"), _text(own.client_id, lambda v: c.set_provider_field(
+        return [_stacked(tr("GitHub App client ID"), _text(own.client_id, lambda v: c.set_provider_field(
             pid, "client_id", v), c.settings.client_id(pid) or "Iv23…", t), description=tr(
             "For signing in with GitHub (device flow, Models permission). Without one, use a fine-grained token with "
             "the Models permission."), theme=t)]
     if pid == "vertex":
         projects = c.google_projects
         project = own.project or _providers.google_project()
-        picker = ui.select(projects, project, lambda v: c.set_provider_field(pid, "project", v), width=220, size="sm",
-                           theme=t) if projects else _text(own.project, lambda v: c.set_provider_field(
-                               pid, "project", v), project or "my-project", t, width=220)
+        picker = ui.select(projects, project, lambda v: c.set_provider_field(pid, "project", v), width="fill",
+                           size="sm", theme=t) if projects else _text(own.project, lambda v: c.set_provider_field(
+                               pid, "project", v), project or "my-project", t)
         return [
-            ui.field(tr("Google Cloud project"), _core.row([
+            _stacked(tr("Google Cloud project"), _core.row([
                 picker, ui.icon_button("refresh-cw", lambda: c.load_google_projects(pid), size="sm",
                                        tooltip=tr("List my projects"), theme=t)], spacing=4, align="center"),
                      description=tr("Vertex AI must be enabled in it"), theme=t),
-            ui.field(tr("Location"), _text(own.location, lambda v: c.set_provider_field(pid, "location", v), "global",
-                                           t, width=160), theme=t),
-            ui.field(tr("OAuth client"), _core.column([
+            _stacked(tr("Location"), _text(own.location, lambda v: c.set_provider_field(pid, "location", v), "global",
+                                           t), theme=t),
+            _stacked(tr("OAuth client"), _core.column([
                 _text(own.client_id, lambda v: c.set_provider_field(pid, "client_id", v),
                       c.settings.client_id(pid) or tr("Client ID (Desktop app)"), t),
                 _text("", c.set_google_secret, tr("Client secret (kept in the keychain)"), t, secure=True),
@@ -3314,15 +3320,15 @@ def _provider_extra(c: AgentController, pid: str, t: Theme) -> List[Any]:
         ui.label(tr("Use Claude without an API key: a token from your identity provider (GitHub Actions, Google "
                     "Cloud, Azure, Okta, Kubernetes…) is exchanged for a short-lived Claude token. Create the issuer "
                     "and the rule in the Claude Console."), size="xs", color="text_muted", theme=t),
-        ui.field(tr("Federation rule"), _text(f.rule_id, lambda v: c.set_federation("rule_id", v), "fdrl_…", t),
+        _stacked(tr("Federation rule"), _text(f.rule_id, lambda v: c.set_federation("rule_id", v), "fdrl_…", t),
                  theme=t),
-        ui.field(tr("Organization ID"), _text(f.organization_id, lambda v: c.set_federation("organization_id", v),
+        _stacked(tr("Organization ID"), _text(f.organization_id, lambda v: c.set_federation("organization_id", v),
                                               "00000000-0000-…", t), theme=t),
-        ui.field(tr("Service account"), _text(f.service_account_id, lambda v: c.set_federation(
+        _stacked(tr("Service account"), _text(f.service_account_id, lambda v: c.set_federation(
             "service_account_id", v), tr("svac_… (optional)"), t), theme=t),
-        ui.field(tr("Workspace"), _text(f.workspace_id, lambda v: c.set_federation("workspace_id", v),
+        _stacked(tr("Workspace"), _text(f.workspace_id, lambda v: c.set_federation("workspace_id", v),
                                         tr("wrkspc_… (optional)"), t), theme=t),
-        ui.field(tr("Identity token"), _core.column([source, where.get(f.token_source, where["file"])], spacing=4),
+        _stacked(tr("Identity token"), _core.column([source, where.get(f.token_source, where["file"])], spacing=4),
                  theme=t),
         _core.row([ui.button(tr("Test the connection"), lambda: c.test_provider(pid), icon="plug-zap",
                              variant="ghost", size="sm", disabled=not f.enabled or c.busy_provider == pid, theme=t)]),
@@ -3335,19 +3341,19 @@ def _draft_form(c: AgentController, t: Theme) -> Any:
     assert draft is not None
     mcp = draft["kind"] == "mcp"
     rows = [
-        ui.field(tr("Name"), _text(draft["name"], lambda v: c.set_draft("name", v), "github", t, width=200), theme=t),
-        ui.field(tr("Command"), _text(draft["command"], lambda v: c.set_draft("command", v),
+        _stacked(tr("Name"), _text(draft["name"], lambda v: c.set_draft("name", v), "github", t), theme=t),
+        _stacked(tr("Command"), _text(draft["command"], lambda v: c.set_draft("command", v),
                                       "npx -y @modelcontextprotocol/server-github" if mcp else
-                                      "npx -y @agentclientprotocol/claude-agent-acp@latest", t, width=340),
+                                      "npx -y @agentclientprotocol/claude-agent-acp@latest", t),
                  description=tr("The program and its arguments, as you would type them in a terminal"), theme=t),
     ]
     if mcp:
-        rows.append(ui.field(tr("Or the URL"), _text(draft["url"], lambda v: c.set_draft("url", v),
-                                                     "https://example.com/mcp", t, width=340),
+        rows.append(_stacked(tr("Or the URL"), _text(draft["url"], lambda v: c.set_draft("url", v),
+                                                     "https://example.com/mcp", t),
                              description=tr("A remote server (Streamable HTTP)"), theme=t))
-    rows.append(ui.field(tr("Secrets"), _text(draft["secrets"], lambda v: c.set_draft("secrets", v),
+    rows.append(_stacked(tr("Secrets"), _text(draft["secrets"], lambda v: c.set_draft("secrets", v),
                                               "GITHUB_TOKEN=…; OTHER=…" if mcp else "ANTHROPIC_API_KEY=…", t,
-                                              width=340, secure=True),
+                                              secure=True),
                          description=tr("NAME=value pairs separated by ; (environment variables, or headers for a "
                                         "URL), kept in the system keychain"), theme=t))
     rows.append(_core.row([_core.space(width="fill"),
@@ -3458,15 +3464,16 @@ def _skill_rows(c: AgentController, t: Theme) -> List[Any]:
             icon_name="book-open", enabled=skill.name not in off, busy=c.skill_busy == skill.name, theme=t,
             key=f"skill:{skill.name}", actions=actions,
             on_toggle=lambda e, n=skill.name: c.toggle_skill(n, bool(e.value))))
-    rows.append(_core.row([
-        _core.container(_text(c.skill_url, c.set_skill_url, tr("https://github.com/… (a repository of skills)"), t,
-                              width=10_000), width="fill"),
-        ui.spinner(size=12, theme=t) if c.skill_busy == "*" else None,
-        ui.button(tr("Install"), c.install_skill_url, variant="ghost", size="sm",
-                  disabled=not c.skill_url.strip() or bool(c.skill_busy), theme=t),
-        ui.button(tr("From a folder…"), c.pick_skill_folder, icon="folder", variant="ghost", size="sm",
-                  disabled=bool(c.skill_busy), theme=t),
-    ], spacing=4, align="center"))
+    rows.append(_core.container(_core.column([
+        _text(c.skill_url, c.set_skill_url, tr("https://github.com/… (a repository of skills)"), t),
+        _core.row([
+            ui.button(tr("Install"), c.install_skill_url, icon="download", variant="ghost", size="sm",
+                      disabled=not c.skill_url.strip() or bool(c.skill_busy), theme=t),
+            ui.button(tr("From a folder…"), c.pick_skill_folder, icon="folder", variant="ghost", size="sm",
+                      disabled=bool(c.skill_busy), theme=t),
+            ui.spinner(size=12, theme=t) if c.skill_busy == "*" else None,
+        ], spacing=4, align="center"),
+    ], spacing=4, width="fill"), width="fill", max_width=460))
     return rows
 
 

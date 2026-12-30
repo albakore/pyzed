@@ -8,7 +8,7 @@ import pytest
 import pyzed as pz
 from pyzed import component as C
 from pyzed import hot_reload, ui
-from pyzed.designer import components, file_scan, panels
+from pyzed.designer import components, file_scan, layers_panel
 from pyzed.designer.model import Control
 from pyzed.theme import ONE_DARK, ONE_LIGHT, current, use
 
@@ -256,13 +256,13 @@ def test_designer_outline_rows_are_reused(tmp_path):
 
     app = designer(tmp_path)
     t = app.theme
-    panels.outline(app, t)
+    layers_panel.view(app, t)
     first = dict(app._outline_rows)
-    panels.outline(app, t)
+    layers_panel.view(app, t)
     assert all(app._outline_rows[n][1] is first[n][1] for n in first)
     name = next(iter(first))
     app.doc.select([name])
-    panels.outline(app, t)
+    layers_panel.view(app, t)
     assert app._outline_rows[name][1] is not first[name][1]
 
 

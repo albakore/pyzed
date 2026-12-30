@@ -95,7 +95,7 @@ ui.audio.Knob(value=self.wave, options=["Sine", "Tri", "Saw", "Square"], caption
 | `disabled` | `False` | Grays it out and ignores the pointer. |
 
 Event: `on_change` (`event.value` is the new value). In Pyzed Design the knob is in the
-**Audio** group of the toolbox.
+**Audio** group of the Insert panel.
 
 <Aside type="tip">
 Connecting a knob to the audio engine is one line: `on_change=lambda e: engine.set(node, "cutoff", e.value)`.

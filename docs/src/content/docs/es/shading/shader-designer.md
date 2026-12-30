@@ -82,8 +82,7 @@ centrada, sus coordenadas en píxeles); el panel de propiedades las cambia entre
 
 ## La barra Shading
 
-El panel **Herramientas** del dock izquierdo muestra la barra **Shading** en lugar de la caja de herramientas de
-formularios. Sus entradas se agrupan por categoría; haz clic en una para añadirla en el centro del grafo, o
+El panel **Insertar** del dock izquierdo muestra la barra **Shading** en lugar de los controles. Sus entradas se agrupan por categoría; haz clic en una para añadirla en el centro del grafo, o
 arrástrala al grafo. El buscador encuentra títulos, categorías y palabras clave en inglés y en el idioma del
 diseñador.
 
@@ -153,7 +152,7 @@ Un `.pzshad` es un archivo como una imagen: úsalo donde quieras.
 
 - **En código**: `pz.shader("shaders/fuego.pzshad", uniforms={"speed": 2})`, o cárgalo con
   `pyzed.shading.load` y cambia sus variables. Mira [Grafos de shaders](/pyzed/es/shading/shader-graphs/).
-- **En formularios**: el control **Shader** de la caja de herramientas (en Display) dibuja un `.pzshad`. Su
+- **En formularios**: el control **Shader** del panel Insertar (en Display) dibuja un `.pzshad`. Su
   propiedad **Shader file** es la ruta, y **variables** (`{"speed": 2}`) cambia sus variables, desde el panel de
   propiedades o desde un manejador.
 - **En otros shaders**: el nodo **Shader function** ejecuta otro `.pzshad` como una función. Sus variables
