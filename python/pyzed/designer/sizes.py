@@ -462,7 +462,7 @@ def _crowded(form: Form, size: Size) -> List[str]:
         room, had = (now[parent], before[parent]) if parent in now else (
             (0.0, 0.0, *size), (0.0, 0.0, form.width, form.height))
         for c in controls:
-            if _outside(now[c.name], room) and not _outside(before[c.name], had):
+            if _outside(_inked(form, c, now[c.name]), room) and not _outside(_inked(form, c, before[c.name]), had):
                 out[c.name] = None
         inked = sorted(((_inked(form, c, now[c.name]), c) for c in controls), key=lambda pair: pair[0][0])
         for i, (a, first) in enumerate(inked):

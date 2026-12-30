@@ -755,6 +755,11 @@ def multi_properties(d: "Designer", t: Theme) -> List[Any]:
             prop_row("Size", prop_editors.pair(field("width", "W"), field("height", "H")), t,
                      state=state("width", "height")),
         ]
+        free = [c for c in drawn if anchor_panel.anchored(doc.form, c.name)]
+        if free:
+            first = primary if primary in free else free[0]
+            rows += anchor_panel.anchor_rows(d, first, t, prop_row, several=True, state=RowState(
+                mixed=any(set(c.anchor) != set(first.anchor) for c in free)))
     spec = _components.spec(primary.type)
     others = [s for c, s in zip(controls, specs) if c is not primary]
     groups: dict = {}

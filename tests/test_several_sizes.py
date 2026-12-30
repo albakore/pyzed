@@ -353,6 +353,12 @@ def test_what_does_not_fit_is_named(app):
     app.doc.form["head"].props["align"] = "center"
     app.doc.commit()
     assert sizes.crowded(app.doc, narrow) == ["head", "note", "total"]
+    app.doc.form["head"].width = 420  # past the right side, but not its text
+    app.doc.form["head"].props["align"] = "left"
+    app.doc.commit()
+    assert sizes.crowded(app.doc, narrow) == ["note"]
+    app.doc.form["head"].width = 200
+    app.doc.form["head"].props["align"] = "center"
     app.doc.form["note"].visible = False
     app.doc.commit()
     assert sizes.crowded(app.doc, narrow) == ["head", "total"]

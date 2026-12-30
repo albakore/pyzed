@@ -129,15 +129,51 @@ def more_toggle(d: "Designer", key: str, t: Theme) -> Any:
                                      theme=t), padding=(2, 0))
 
 
+def anchored(form: Any, name: str) -> bool:
+    """Whether the anchor of a control counts: it is drawn, and no row, column or grid places it."""
+    from . import components, layout
+
+    control = form.get(name)
+    return control is not None and components.spec(control.type).visual and not layout.managed(form, control)
+
+
+def anchor_rows(d: "Designer", c: "Control", t: Theme, prop_row: Callable[..., Any], *, several: bool = False,
+                **options: Any) -> List[Any]:
+    """The anchor of a control, and the presets to pick another one while they are open. ``several`` is for all
+    the selected ones, which keep their place. ``options`` are the ones of ``prop_row``."""
+    preset = anchors.preset_of(c.anchor)
+    is_open = d.anchor_presets == c.name
+    summary = _core.row([
+        ui.tooltip(_core.button(_core.container(preset_icon(preset, t, 26, selected=True), center=True),
+                                lambda: d.toggle_anchor_presets(c.name), padding=0, width=30, height=30,
+                                radius=t.radius_sm, bg=t.element_selected if is_open else "transparent",
+                                hover_bg=t.element_hover),
+                   tr("Anchor presets"), theme=t),
+        ui.label(preset_label(preset), size="sm", theme=t),
+        _core.space(width="fill"),
+        ui.icon_button("chevron-up" if is_open else "chevron-down", lambda: d.toggle_anchor_presets(c.name),
+                       size="xs", tooltip=tr("Anchor presets"), theme=t),
+    ], spacing=8, align="center")
+    rows = [prop_row("Anchor", summary, t,
+                     tip=tr("Edges of the window (or the container) the control follows when it is resized"),
+                     **options)]
+    if is_open:
+        move = None if several else _core.row([
+            ui.switch(d.anchor_move, lambda on: setattr(d, "anchor_move", on), theme=t),
+            ui.label(tr("Also move it there"), size="sm", theme=t)], spacing=8, align="center")
+        rows.append(_core.container(
+            _core.column([preset_grid(preset, lambda name: d.set_anchor(c.name, name), t), move], spacing=8),
+            padding=(4, 0, 8, spacing.LABEL_WIDTH + spacing.LABEL_GAP)))
+    return rows
+
+
 def position_rows(d: "Designer", c: "Control", t: Theme, prop_row: Callable[..., Any]) -> List[Any]:
     """The rows of the Position section for a control placed freely (not by a flex or grid container), like
     Figma's: align buttons, position and size two by two, rotation, the anchor (Figma's constraints) and, under
     "More options", size limits and the pivot."""
-    preset = anchors.preset_of(c.anchor)
     h, v = anchors.axes(c.anchor)
     pw, ph = d.doc.parent_size(c.name)
     left, top, right, bottom = anchors.offsets(c.rect, (pw, ph))
-    is_open = d.anchor_presets == c.name
 
     def num(field: str, tag: str) -> Any:
         return _number(round(getattr(c, field)), lambda val, f=field: d.set_field(c.name, f, val), t, step=1,
@@ -167,25 +203,7 @@ def position_rows(d: "Designer", c: "Control", t: Theme, prop_row: Callable[...,
                  state=style_state(d, c.name, ("rotate",)),
                  tip=tr("Degrees clockwise, around the pivot")),
     ]
-    summary = _core.row([
-        ui.tooltip(_core.button(_core.container(preset_icon(preset, t, 26, selected=True), center=True),
-                                lambda: d.toggle_anchor_presets(c.name), padding=0, width=30, height=30,
-                                radius=t.radius_sm, bg=t.element_selected if is_open else "transparent",
-                                hover_bg=t.element_hover),
-                   tr("Anchor presets"), theme=t),
-        ui.label(preset_label(preset), size="sm", theme=t),
-        _core.space(width="fill"),
-        ui.icon_button("chevron-up" if is_open else "chevron-down", lambda: d.toggle_anchor_presets(c.name),
-                       size="xs", tooltip=tr("Anchor presets"), theme=t),
-    ], spacing=8, align="center")
-    rows.append(prop_row("Anchor", summary, t,
-                         tip=tr("Edges of the window (or the container) the control follows when it is resized")))
-    if is_open:
-        rows.append(_core.container(_core.column([
-            preset_grid(preset, lambda name: d.set_anchor(c.name, name), t),
-            _core.row([ui.switch(d.anchor_move, lambda on: setattr(d, "anchor_move", on), theme=t),
-                       ui.label(tr("Also move it there"), size="sm", theme=t)], spacing=8, align="center"),
-        ], spacing=8), padding=(4, 0, 8, spacing.LABEL_WIDTH + spacing.LABEL_GAP)))
+    rows += anchor_rows(d, c, t, prop_row)
     rows.append(more_toggle(d, f"position:{c.name}", t))
     if not more_open(d, f"position:{c.name}"):
         return rows

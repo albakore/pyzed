@@ -37,7 +37,8 @@ from . import canvas as _canvas
 from . import spacing
 from . import code as _code
 from . import components as _components
-from . import agent_panel, code_panel, dialogs, docks, file_scan, geometry, insert_panel, layers_panel, panels
+from . import agent_panel, anchor_panel, code_panel, dialogs, docks, file_scan, geometry, insert_panel, layers_panel
+from . import panels, side_bar
 from . import preferences, project_panel, surface
 from . import agent_thread
 from . import component_view
@@ -1611,8 +1612,13 @@ class Designer(App):
         self.anchor_presets = None if self.anchor_presets == name else name
 
     def set_anchor(self, name: str, preset: str) -> None:
-        """Anchors control ``name`` with ``preset``; with "Also move" on it is also moved to where it points."""
-        self.doc.set_anchor(name, preset, move=self.anchor_move)
+        """Anchors control ``name`` with ``preset``; with "Also move" on it is also moved to where it points. With
+        several selected, all of them are anchored, where they are."""
+        names = [n for n in self.edited(name) if n is not None and anchor_panel.anchored(self.doc.form, n)]
+        if len(names) > 1:
+            self.doc.set_anchors(names, preset)
+        else:
+            self.doc.set_anchor(name, preset, move=self.anchor_move)
         self.anchor_presets = None
 
     def set_offset(self, name: str, side: str, value: float) -> None:
@@ -3718,7 +3724,8 @@ class Designer(App):
         if place in self.layout.sizes:
             return self.layout.sizes[place]
         if place == docks.MAIN:
-            return self.dock_windows.zone_rects()[place][2]
+            sides = sum(self.layout.sizes[dock] for dock in ("left", "right") if self.dock_visible(dock))
+            return (self.window_size or self.size)[0] - side_bar.width(self) - sides
         return self.panes.window_size(self.panes.active)[0]
 
     def toolbar(self, t) -> Any:

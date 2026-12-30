@@ -91,6 +91,32 @@ def test_the_document_sets_anchors_offsets_and_pivots():
     assert "pivot" not in button.layout
 
 
+def test_several_controls_are_anchored_at_once():
+    from pyzed.designer import anchor_panel, panels
+
+    app = Designer(language_servers=False)
+    form, t = app.doc.form, app.theme_obj
+    for y in (10, 60, 110):
+        app.doc.add("input", 10, y)
+    row = app.doc.add("row", 10, 160)
+    inside = app.doc.add("button", 0, 0, parent=row.name)
+    app.doc.select(["input1", "input2", "input3", inside.name])
+    app.anchor_move = True  # they would pile up
+    before = [c.rect for c in form.controls]
+    steps = app.doc.history.steps
+    app.toggle_anchor_presets("input1")
+    assert len(anchor_panel.anchor_rows(app, form["input1"], t, panels.prop_row, several=True)) == 2
+    app.view()
+    app.set_anchor("input1", anchors.preset("wide", "top"))
+    assert {form[f"input{i}"].anchor for i in (1, 2, 3)} == {("left", "top", "right")}
+    assert inside.anchor == ("left", "top") and [c.rect for c in form.controls] == before  # its row places it
+    assert app.doc.history.steps == steps + 1
+    app.doc.select([inside.name, "input2"])
+    app.view()
+    app.set_anchor("input2", "top_left")
+    assert form["input2"].anchor == ("left", "top") and form["input1"].anchor == ("left", "top", "right")
+
+
 def test_the_position_section_and_its_presets():
     from pyzed.designer import anchor_panel, panels
 
