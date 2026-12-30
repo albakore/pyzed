@@ -172,6 +172,14 @@ Form.ancestors(name)
 
 The containers holding `name`, nearest first.
 
+#### `Form.holders`
+
+```python
+Form.holders(control)
+```
+
+The containers holding `control`, nearest first (`ancestors` without looking it up by name).
+
 #### `Form.walk`
 
 ```python

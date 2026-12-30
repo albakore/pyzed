@@ -495,6 +495,8 @@ fn quiet(message: &mut dyn std::any::Any) -> bool {
             | Message::Event(..)
             | Message::Scrolled(..)
             | Message::Dnd(..)
+            | Message::Key(_)
+            | Message::KeyUp(_)
     ) {
         return false;
     }
@@ -508,13 +510,24 @@ fn quiet(message: &mut dyn std::any::Any) -> bool {
                 let origin = window
                     .or(targets.main)
                     .and_then(|id| targets.positions.get(&id).copied());
-                (target, origin)
+                (target, targets.app.clone_ref(py), origin)
             })
         });
-        let Some((target, origin)) = found else {
+        let Some((target, main, origin)) = found else {
             return false;
         };
         let target = target.bind(py);
+        // A key hook of the window, or else of the app (as in `handle`).
+        let key_hook = |hook: &str, key: &str| {
+            let main = main.bind(py);
+            call_hook(target, hook, (key,))
+                .or_else(|| {
+                    (!target.is(main))
+                        .then(|| call_hook(main, hook, (key,)))
+                        .flatten()
+                })
+                .unwrap_or_else(|| Ok(Bound::new(py, Unchanged)?.into_any()))
+        };
         let result = match &*inner {
             Message::Py(msg) => dispatch(target, msg.0.bind(py)),
             Message::Point(cb, x, y) => callback(target, cb.0.bind(py), (*x, *y)),
@@ -523,6 +536,8 @@ fn quiet(message: &mut dyn std::any::Any) -> bool {
             Message::Scrolled(cb, viewport) => {
                 callback(target, cb.0.bind(py), (viewport_info(py, viewport),))
             }
+            Message::Key(combo) => key_hook("on_key", combo),
+            Message::KeyUp(name) => key_hook("on_key_up", name),
             _ => return false,
         };
         match result {
@@ -1978,7 +1993,9 @@ fn handle(state: &mut State, message: Message) -> Task<Message> {
                     other => other,
                 };
                 match hooked {
-                    Some(Ok(value)) if !value.is_none() => return command_task(py, state, &value),
+                    Some(Ok(value)) if !value.is_none() && !is_unchanged(&value) => {
+                        return command_task(py, state, &value);
+                    }
                     Some(Err(err)) => err.print(py),
                     _ => {}
                 }
@@ -1995,7 +2012,9 @@ fn handle(state: &mut State, message: Message) -> Task<Message> {
                 };
                 match hooked {
                     // `on_key` handled Tab itself (it returned a message or a command).
-                    Some(Ok(value)) if !value.is_none() => return command_task(py, state, &value),
+                    Some(Ok(value)) if !value.is_none() && !is_unchanged(&value) => {
+                        return command_task(py, state, &value);
+                    }
                     Some(Err(err)) => err.print(py),
                     _ => {}
                 }
@@ -2379,10 +2398,41 @@ pub fn format_error(py: Python<'_>, err: &PyErr) -> String {
     }
 }
 
+thread_local! {
+    /// How long the last `view` took in Python and turning its widgets into elements (what the
+    /// recorder's `("measure",)` reports).
+    pub(crate) static VIEW_TIMES: std::cell::Cell<(Duration, Duration)> =
+        const { std::cell::Cell::new((Duration::ZERO, Duration::ZERO)) };
+}
+
+/// Times the phases of the event loop from now on (`on=False` stops it).
+#[pyfunction]
+#[pyo3(signature = (on=true))]
+pub fn profile_start(on: bool) {
+    if on {
+        iced::debug::profile::enable();
+    } else {
+        iced::debug::profile::disable();
+    }
+}
+
+/// The phases timed since the last call, in order: `[(name, milliseconds), ...]`.
+#[pyfunction]
+pub fn profile_take() -> Vec<(&'static str, f64)> {
+    iced::debug::profile::take()
+        .into_iter()
+        .map(|(phase, time)| (phase.name(), time.as_secs_f64() * 1000.0))
+        .collect()
+}
+
 fn view(state: &State, id: window::Id) -> Element<'_, Message> {
+    let started = std::time::Instant::now();
+    let mut python = Duration::ZERO;
     let element = Python::attach(|py| {
         let obj = state.window(id).bind(py);
-        match view_root(py, id, obj) {
+        let root = view_root(py, id, obj);
+        python = started.elapsed();
+        match root {
             Ok(root) => {
                 crate::selectable::begin_frame();
                 crate::dnd::begin_view();
@@ -2411,6 +2461,7 @@ fn view(state: &State, id: window::Id) -> Element<'_, Message> {
             }
         }
     });
+    VIEW_TIMES.set((python, started.elapsed() - python));
     #[cfg(target_os = "android")]
     let element = keep_clear(state, id, element);
     if state.windows.contains_key(&id) && Some(id) != state.main {

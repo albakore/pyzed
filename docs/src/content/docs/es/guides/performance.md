@@ -37,7 +37,9 @@ rápidos para mantener ágil su interfaz: empezar a dibujar cuanto antes y no re
   dibuja con su renderizador de CPU (tiny-skia): es más rápido y usa unos 100 MB menos de memoria.
 - **Sin reconstrucciones por teclas que nadie escucha.** Las pulsaciones y liberaciones de
   teclas solo llegan a tu app (y reconstruyen la vista) cuando una ventana define `on_key` u
-  `on_key_up`. Escribir en un campo reconstruye la vista una vez por tecla en lugar de tres.
+  `on_key_up`. Escribir en un campo reconstruye la vista una vez por tecla en lugar de tres. Si
+  defines `on_key`, devuelve [`pz.UNCHANGED`](#callbacks-que-no-cambian-nada-en-pantalla) para las
+  teclas que no son tuyas y seguirá siendo una.
 - **Pasar el ratón no cuesta nada.** Los botones, las filas de las listas y todo lo que tiene un
   estilo `hover=` se iluminan bajo el puntero por sí solos, sin mensaje ni un `view()` nuevo. Los
   callbacks del puntero (`on_move`, `on_enter`, `on_exit`, `mouse_move`...) se ejecutan en cuanto se
@@ -59,6 +61,21 @@ rápidos para mantener ágil su interfaz: empezar a dibujar cuanto antes y no re
   lienzo del diseñador, solo vuelve a construir los controles cuyas propiedades cambiaron. El
   diseñador hace lo mismo con su consola, sus capas y sus componentes: su vista pasó de 21 ms
   a 4,5 ms con un formulario de 85 controles y 400 líneas de log.
+- **Los menús y diálogos no molestan a la vista.** Cuando un menú, un aviso o un diálogo convierte tu
+  vista en un `pz.stack` con tu vista debajo, lo que había conserva su layout, su foco y su posición
+  de scroll, y también al cerrarse la capa. Abrir un menú sobre el diseñador calcula el layout en
+  1,5 ms en lugar de 10 ms.
+- **Editar archivos largos.** Deshacer, rehacer y mover o duplicar líneas solo recalculan las líneas
+  que cambiaron: deshacer en un archivo de 3.000 líneas tarda 3 ms en lugar de 25 ms.
+- **Sin pausas del recolector de basura.** El recolector de Python detiene el programa para buscar
+  objetos sin usar, y una pasada completa en una app grande tarda de 20 a 40 ms: un tirón visible en
+  mitad de un arrastre. Mientras la app está en marcha, Pyzed lo arranca menos veces y deja fuera lo
+  que ya estaba cargado. Si tu programa fija su propio `gc.set_threshold(...)` por encima de 20.000 o
+  apaga el recolector, Pyzed no lo toca.
+- **Un renderizador de CPU más rápido.** Sin GPU, las ventanas repintan solo las zonas que cambiaron,
+  cada una una vez, con caminos rápidos para rectángulos, cajas redondeadas y texto. Desplazar el
+  editor de código pasó de 17 ms por frame a 3 ms, y arrastrar un control por el lienzo del diseñador
+  de 5 ms a 1,3 ms.
 - **Las ventanas tapadas descansan.** Una ventana oculta del todo tras otras (en X11 y macOS) o
   minimizada no dibuja nada, tampoco sus animaciones, y se dibuja una vez cuando vuelve a verse.
 - **Los archivos se listan fuera del hilo de la interfaz.** El diálogo Abrir, la lista `@` del
@@ -154,9 +171,20 @@ class Lienzo(pz.App):
 ```
 
 Sirve en los callbacks del puntero (`on_move`, `on_enter`, `on_exit` de `pz.mouse_area` y los
-eventos `mouse_move`, `mouse_enter`, `mouse_leave`... de `.on(...)`), en los mensajes enviados con
-`pz.post` y en lo que devuelva tu `update()`. Devuélvelo solo cuando no cambió nada de lo que leen
+eventos `mouse_move`, `mouse_enter`, `mouse_leave`... de `.on(...)`), en `on_key` y `on_key_up`, en
+los mensajes enviados con `pz.post` y en lo que devuelva tu `update()`. Devuélvelo solo cuando no cambió nada de lo que leen
 `view()`, `title` o `subscriptions()`: la ventana sigue mostrando lo que mostraba.
+
+Fíjate sobre todo en `on_key`: recibe todas las teclas, también las letras que se escriben en un
+campo, y cada llamada vuelve a dibujar la ventana salvo que devuelva `pz.UNCHANGED`. Tab sigue
+moviendo el foco cuando `on_key` lo devuelve.
+
+```python
+def on_key(self, combo):
+    if combo == "ctrl-s":
+        return self.guardar()
+    return pz.UNCHANGED  # no es un atajo de la app
+```
 
 :::tip
 Para resaltar algo bajo el puntero no hace falta ningún callback: `.style(hover={"background": "ghost_hover"})`

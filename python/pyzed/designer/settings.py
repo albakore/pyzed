@@ -7,6 +7,7 @@ elsewhere; ``$PYZED_CONFIG_DIR`` overrides it).
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import sys
@@ -138,12 +139,18 @@ def config_dir() -> Path:
     """Returns the folder of the user's Pyzed settings: ``$PYZED_CONFIG_DIR``, or the platform's config folder
     (``%APPDATA%``, ``~/Library/Application Support`` or ``$XDG_CONFIG_HOME``) plus ``pyzed``."""
     if os.environ.get("PYZED_CONFIG_DIR"):
-        return Path(os.environ["PYZED_CONFIG_DIR"])
+        return _folder(os.environ["PYZED_CONFIG_DIR"])
     if os.name == "nt":
-        return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "pyzed"
+        return _folder(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming", "pyzed")
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "pyzed"
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "pyzed"
+        return _folder(Path.home() / "Library" / "Application Support", "pyzed")
+    return _folder(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "pyzed")
+
+
+@functools.lru_cache(maxsize=8)
+def _folder(*parts: Any) -> Path:
+    """``Path(*parts)``, the same object every time (the keymap asks for the config folder in every view)."""
+    return Path(*parts)
 
 
 def settings_path() -> Path:

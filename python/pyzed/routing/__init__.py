@@ -206,7 +206,10 @@ class RouterApp(App):
         return self.router.view()
 
     def on_key(self, combo: str) -> Any:
-        return True if self.router.handle_key(combo) else None
+        if self.router.handle_key(combo):
+            return True
+        # Nothing to draw again; an app that extends this method still gets None, which reads as "not taken".
+        return _core.UNCHANGED if type(self).on_key is RouterApp.on_key else None
 
     def on_back(self) -> Any:
         """Android's back button goes back in the history; on the first page the app goes to the background."""

@@ -35,9 +35,12 @@ class App(pz.App):
         accion = KEYMAP.get(combo.replace("cmd-", "ctrl-"))
         if accion:
             return getattr(self, accion)()
+        return pz.UNCHANGED  # no es un atajo: no hay nada que redibujar
 ```
 
-`on_key` puede devolver lo mismo que un callback: `None`, un `Command` o un mensaje para `update`.
+`on_key` puede devolver lo mismo que un callback: `None`, un `Command`, un mensaje para `update` o
+`pz.UNCHANGED`, que deja la ventana como está
+([por qué importa](/pyzed/es/guides/performance/#callbacks-que-no-cambian-nada-en-pantalla)).
 
 :::note
 `on_key` recibe también las teclas que ya procesó un campo con foco (por ejemplo, las letras que

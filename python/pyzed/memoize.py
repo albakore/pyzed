@@ -30,7 +30,7 @@ import functools
 from collections import OrderedDict
 from typing import Any, Callable, Dict, Hashable, Optional, Tuple, TypeVar, overload
 
-from . import i18n, theme as _theme
+from . import _core, i18n, theme as _theme
 
 __all__ = ["memo", "clear_memos", "memo_stats"]
 
@@ -40,41 +40,12 @@ _caches: Dict[Callable[..., Any], "OrderedDict[Hashable, Any]"] = {}
 _stats = {"hits": 0, "misses": 0}
 
 
-class _Identity:
-    """A key part that compares an unhashable object by identity (and keeps it alive)."""
-
-    __slots__ = ("obj",)
-
-    def __init__(self, obj: Any):
-        self.obj = obj
-
-    def __hash__(self) -> int:
-        return id(self.obj)
-
-    def __eq__(self, other: object) -> bool:
-        return isinstance(other, _Identity) and other.obj is self.obj
-
-
-def _freeze(value: Any) -> Hashable:
-    if isinstance(value, (list, tuple)):
-        return (type(value).__name__, tuple(_freeze(v) for v in value))
-    if isinstance(value, dict):
-        return ("dict", tuple((_freeze(k), _freeze(v)) for k, v in value.items()))
-    if isinstance(value, (set, frozenset)):
-        return ("set", frozenset(_freeze(v) for v in value))
-    try:
-        hash(value)
-    except TypeError:
-        return _Identity(value)
-    return value
-
-
 def _key(args: Tuple[Any, ...], kwargs: Dict[str, Any]) -> Hashable:
     return (
         id(_theme.current()),
         i18n.language(),
-        _freeze(args),
-        tuple(sorted((k, _freeze(v)) for k, v in kwargs.items())),
+        _core.freeze(args),
+        tuple(sorted((k, _core.freeze(v)) for k, v in kwargs.items())) if kwargs else (),
     )
 
 

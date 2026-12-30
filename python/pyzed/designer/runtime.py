@@ -621,9 +621,11 @@ class FormRuntime:
 
     def key(self, combo: str) -> Any:
         """A key press: the Shortcut controls with those keys raise ``activate``, then the form its ``key``
-        event. Returns the commands of the handlers."""
-        results = [service.handle(combo) for service in self.services.values()
-                   if isinstance(service, _services.Shortcut)]
+        event. Returns the commands of the handlers, or ``pz.UNCHANGED`` when the form listens to no key."""
+        shortcuts = [service for service in self.services.values() if isinstance(service, _services.Shortcut)]
+        if not shortcuts and not self.listeners and not self.form.events.get("key"):
+            return _core.UNCHANGED
+        results = [service.handle(combo) for service in shortcuts]
         results.append(self.dispatch(None, "key", combo))
         results = [r for r in results if r is not None]
         if not results:

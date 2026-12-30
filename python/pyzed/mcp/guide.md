@@ -217,7 +217,8 @@ Each of these has a recipe in `get_guide("cookbook")` and a topic in `list_guide
 - **Games**: `pz.frames(callback)` for a frame loop, held keys with `pz.is_pressed` and
   `pyzed.game` (`vector`, `axis`, `glow`, `Particles`) on a `pz.canvas`.
 - **Large data**: `ui.virtual_list` / `pz.virtual_column` build only the visible rows; `@pz.memo`
-  reuses a subtree while its arguments are the same.
+  reuses a subtree while its arguments are the same. Callbacks (and `on_key` for keys that are not
+  shortcuts) return `pz.UNCHANGED` when nothing on screen changed: no `view()`, no redraw.
 - **Windows**: `frame = "custom"` (or `"macos"`, `"windows"`...) draws Pyzed's own title bar, with
   `frame_menus()` returning `ui.Menu` / `ui.MenuItem`; `pz.window_edges` adds resize borders.
 - **Drag and drop**: `pz.sortable(items=, item=, id=, group=, on_reorder=)` for lists, rows and grids

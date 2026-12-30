@@ -1019,6 +1019,17 @@ class Designer(App):
             return any(c.hidden_in_editor for c in (control, *form.ancestors(control.name)))
         return not _layout.visible(form, control, self.revealed[1])
 
+    def canvas_hidden(self) -> Set[str]:
+        """The names of every control ``hidden_on_canvas``, found in one pass over the form."""
+        editor = self.prefs.outline_eye == "editor"
+        revealed = self.revealed[1]
+        hidden: Set[str] = set()
+        for control, _depth in self.doc.form.walk():
+            if control.parent in hidden or (control.hidden_in_editor if editor else
+                                            not control.visible and control.name not in revealed):
+                hidden.add(control.name)
+        return hidden
+
     def on_canvas(self, control: Control) -> bool:
         """Whether ``control`` is drawn on the canvas (hidden ones only when revealed or all are shown)."""
         return self.show_all_hidden or not self.hidden_on_canvas(control)
@@ -1038,8 +1049,8 @@ class Designer(App):
 
     def _container_under(self, x: float, y: float, exclude=()) -> Optional[str]:
         form = self.doc.form
-        found = _layout.container_at(form, self.rects, x, y, exclude,
-                                     shown=lambda c: not self.hidden_on_canvas(c))
+        hidden = self.canvas_hidden()
+        found = _layout.container_at(form, self.rects, x, y, exclude, shown=lambda c: c.name not in hidden)
         # a dock only takes Dock panels: anything else goes to what holds the dock
         placing = [form[n].type for n in exclude if form.get(n) is not None]
         if not placing:
@@ -1332,8 +1343,9 @@ class Designer(App):
         elif drag.mode == "band":
             if band is not None:
                 rects = self.rects
+                hidden = set() if self.show_all_hidden else self.canvas_hidden()
                 hit = [c.name for c in form.controls if c.name in rects and _components.spec(c.type).visual
-                       and self.on_canvas(c) and geometry.intersects(rects[c.name], band)]
+                       and c.name not in hidden and geometry.intersects(rects[c.name], band)]
                 # a container and what is inside it move together: keep the outermost
                 doc.select([*drag.before, *(n for n in hit if not any(a.name in hit for a in form.ancestors(n)))])
                 self._selection_changed()
@@ -3237,7 +3249,8 @@ class Designer(App):
         The keymap decides what keys do, from the deepest context with the keyboard (the project tree, the
         code panel, the canvas) to the whole workspace; the keymap editor takes the keys while it records them.
         Then come the agent's and the shader graph's own keys, the pickers' arrows and Escape (closes what is
-        open or cancels a drag).
+        open or cancels a drag). A key nothing takes (typing in a field) returns ``pz.UNCHANGED``: the field
+        already updated the window.
         """
         if self.dialog == "keymap" and self.keymap_editor.recording is not None:
             return self.keymap_editor.record(combo)
@@ -3248,7 +3261,7 @@ class Designer(App):
             self.focus = "canvas"
             return None
         km = _keymap.get()
-        km.refresh()
+        reloaded = km.refresh()
         keys = _keymap.normalize(combo) or combo
         contexts = self.key_contexts()
         if self.text_editor.active and not self.dialog and self.text_editor.on_key(keys):
@@ -3260,7 +3273,7 @@ class Designer(App):
                 return self.run_key_action(action)
             first = km.resolve(prefix, contexts)
             results = [self.run_key_action(first) if first is not None else None, self.on_key(combo)]
-            return [r for r in results if r is not None] or None
+            return [r for r in results if r is not None and r is not _core.UNCHANGED] or None
         if km.is_prefix(keys, [c for c in contexts if c != "Editor"]):
             self.key_prefix = keys
             return None
@@ -3333,7 +3346,8 @@ class Designer(App):
                 self.select_form()  # leave the hidden dialog being edited
             elif self.focus == "canvas" and self.doc.selection:
                 return self.select_parent()
-        return None
+            return None
+        return None if reloaded else _core.UNCHANGED
 
     def run_key_action(self, action: str) -> Any:
         """Runs keymap action ``action`` (``"workspace::save"``, ``"canvas::nudge_left"``...)."""

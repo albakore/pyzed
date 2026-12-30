@@ -1,11 +1,13 @@
 """Tests for performance: fast defaults, virtualized columns, lists and tables, and memoized subtrees."""
 
+import gc
+import sys
 from dataclasses import dataclass
 
 import pytest
 
 import pyzed as pz
-from pyzed import i18n, theme, ui
+from pyzed import _core, app as app_module, i18n, theme, ui
 
 
 # -- fast defaults ----------------------------------------------------------------------
@@ -260,6 +262,20 @@ def test_memo_rebuilds_when_the_theme_or_language_changes():
     assert len(calls) == 3
 
 
+def test_memo_arguments_that_hold_themselves_say_so():
+    endless: list = []
+    endless.append(endless)
+
+    @pz.memo
+    def draw(rows):
+        return pz.text("x")
+
+    with pytest.raises(ValueError, match="nested too deep"):
+        draw(endless)
+    assert draw([{1, 2}, {"a": [1]}]) is draw([{2, 1}, {"a": [1]}])
+    assert draw([1]) is not draw((1,))
+
+
 def test_memo_keeps_the_last_maxsize_results():
     calls = []
 
@@ -287,3 +303,167 @@ def test_clear_memos_and_stats():
     pz.clear_memos()
     assert value(1) is not first
     assert pz.memo_stats()["misses"] == stats["misses"] + 1
+
+
+# -- the event loop ---------------------------------------------------------------------
+
+
+def play(app, plan, size=(420, 260)):
+    """Plays the commands that ``plan()`` yields against ``app``, off-screen."""
+    _core.record(app, plan(), size=size, scale=1.0, renderer="cpu")
+
+
+def place(probe, kind, text=None):
+    """The center of the first widget of ``kind`` (that reads ``text``) in a probe."""
+    x, y, w, h = next(p[2:] for p in probe if p[0] == kind and text in (None, p[1]))
+    return x + w / 2, y + h / 2
+
+
+class Notes(pz.App):
+    """A field over a long list, with a toast and a dialog that come and go over them."""
+
+    def __init__(self):
+        self.text = ""
+        self.toast = self.dialog = False
+
+    def view(self):
+        page = pz.column([
+            ui.input(self.text, lambda v: setattr(self, "text", v)),
+            pz.scrollable(pz.column([pz.text(f"Row {i}") for i in range(100)]), height="fill", width="fill"),
+        ])
+        if self.toast:
+            page = pz.stack([page, pz.container(pz.text("Saved"), align_x="right", align_y="bottom",
+                                                width="fill", height="fill")])
+        if self.dialog:
+            page = pz.stack([page, pz.container(pz.text("Sure?"), center=True)])
+        return page
+
+
+def test_what_is_under_a_layer_keeps_the_focus_and_the_scroll():
+    app = Notes()
+    tops = []
+
+    def plan():
+        probe = yield ("probe",)
+        yield ("move", *place(probe, "text", "Row 3"))
+        yield ("scroll", 0, -3)
+        yield ("move", *place(probe, "input"))
+        yield ("down",)
+        yield ("up",)
+        for toast, dialog, typed in [(False, False, "a"), (True, False, "b"), (True, True, "c"),
+                                     (False, False, "d"), (True, True, "e"), (False, True, "f")]:
+            app.toast, app.dialog = toast, dialog
+            yield ("type", typed)
+            probe = yield ("probe",)
+            tops.append(place(probe, "text", "Row 9")[1])
+
+    play(app, plan)
+    assert app.text == "abcdef"  # the field never lost the keyboard
+    assert len(set(tops)) == 1 and tops[0] < 260  # ... nor the list its place
+
+
+#: The modifier of the editor's shortcuts.
+CMD = "cmd" if sys.platform == "darwin" else "ctrl"
+
+
+def test_undo_and_line_moves_keep_the_text_and_its_colors():
+    text = "\n".join(f"def f{i}(a):\n    return '{i}'  # {i}" for i in range(12))
+
+    class Code(pz.App):
+        def __init__(self, text=text):
+            self.first = self.text = text
+
+        def view(self):
+            return ui.editor("code", self.first, language="python", on_change=lambda v: setattr(self, "text", v),
+                             cursor_blink=False)
+
+    app = Code()
+    shots = {}
+
+    def plan():
+        yield ("move", 200, 45)
+        yield ("down",)
+        yield ("up",)
+        shots["before"] = yield ("snap",)
+        yield ("type", "x")
+        yield ("key", "Enter")
+        yield ("type", "'''")  # the colors of every line below change
+        assert app.text != text
+        shots["typed"] = yield ("snap",)
+        for _ in range(10):
+            if app.text != text:
+                yield ("key", "z", CMD)
+        assert app.text == text
+        shots["undone"] = yield ("snap",)
+        yield ("key", "ArrowDown", "alt")
+        shots["moved"] = yield ("snap",)
+
+    play(app, plan)
+    assert shots["typed"] != shots["before"] == shots["undone"] != shots["moved"]
+    lines = text.split("\n")
+    moved = next(i for i, (a, b) in enumerate(zip(lines, app.text.split("\n"))) if a != b)
+    lines[moved:moved + 2] = lines[moved + 1], lines[moved]
+    assert app.text == "\n".join(lines)
+
+
+def test_measure_times_each_phase_of_a_redraw():
+    times = []
+
+    def plan():
+        for _ in range(3):
+            times.append((yield ("measure",)))
+
+    play(Notes(), plan)
+    assert all(len(phases) == 6 and all(ms >= 0 for ms in phases) for phases in times)
+    assert all(phases[0] > 0 for phases in times)
+
+
+def test_the_profile_is_off_until_it_is_asked_for():
+    assert _core.profile_take() == []
+    _core.profile_start()
+    _core.profile_start(False)
+    assert _core.profile_take() == []
+
+
+# -- the garbage collector --------------------------------------------------------------
+
+
+@pytest.fixture
+def collector():
+    """Leaves Python's garbage collector as it was."""
+    enabled, threshold = gc.isenabled(), gc.get_threshold()
+    gc.enable()
+    gc.set_threshold(700, 10, 10)
+    yield
+    gc.unfreeze()
+    gc.set_threshold(*threshold)
+    (gc.enable if enabled else gc.disable)()
+
+
+def test_the_collector_runs_less_often_while_an_app_runs(collector):
+    with pytest.raises(RuntimeError), app_module._fewer_collections():
+        assert gc.get_threshold()[0] == app_module._GC_THRESHOLD
+        assert gc.get_freeze_count() > 1000
+        raise RuntimeError
+    assert gc.get_threshold() == (700, 10, 10)
+    assert gc.get_freeze_count() == 0
+
+
+def test_hot_reload_still_finds_every_object(collector):
+    with app_module._fewer_collections(freeze=False):
+        assert gc.get_threshold()[0] == app_module._GC_THRESHOLD
+        assert gc.get_freeze_count() == 0
+
+
+def test_the_collector_the_program_chose_stays(collector):
+    gc.set_threshold(50_000)
+    with app_module._fewer_collections():
+        assert gc.get_threshold()[0] == 50_000
+    gc.set_threshold(700, 10, 10)
+    gc.disable()
+    with app_module._fewer_collections():
+        assert not gc.isenabled() and gc.get_threshold()[0] == 700
+    gc.enable()
+    with app_module._fewer_collections():
+        gc.set_threshold(900)  # chosen while the app runs
+    assert gc.get_threshold()[0] == 900
