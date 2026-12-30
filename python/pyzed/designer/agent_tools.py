@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
+from .. import anchors as _anchors
 from .. import theme as _theme
 from ..agents import Image, Tool, file_tools, pyzed_tools, tool
 from . import components as _components
@@ -36,6 +37,10 @@ How the designer works:
 - A form (.pzform) is a window: controls placed at x/y/width/height in logical pixels, relative to the \
 form or to their container. Containers (panel, group, row, column, grid, scroll...) hold children; \
 flex and grid containers lay their children out themselves, so x/y only matter in free containers.
+- The user can make the window smaller or larger: "anchor" says which edges of its container a control follows \
+(["left", "top"] by default; ["left", "top", "right"] stretches a field, ["right", "bottom"] keeps the action in \
+its corner, the four fill), or a preset such as "top_wide", "bottom_right" or "full". "layout" has its limits \
+({"min_width": 200, "max_width": 480}) and, in a row or column, {"grow": 1}.
 - Each control has a type (list them with list_components(kind="designer")), props (see \
 describe_component("designer:<type>")), a style and events. An event runs a handler in the form's \
 Python module: def <control>_<event>(form, event), where form.<control> reaches any control and \
@@ -43,7 +48,7 @@ event.value carries the new value.
 - A component (.pzcomp) is a reusable piece designed the same way, with a Python class beside it.
 
 How to work:
-- You already know the editor: the toolbox with every type's props and events, the themes, the pz.ui \
+- You already know the editor: the Insert panel with every type's props and events, the themes, the pz.ui \
 components and Pyzed's best practices are below, and each message ends with a <context> holding the open \
 document (its controls and code) and the project. Act on that right away: don't call get_document, \
 list_components, describe_component or get_guide for what is already there. Look something up only when \
@@ -60,7 +65,9 @@ right; theme tokens, never hex colors; and design the empty, loading and error s
 - Write logic with wire_event and set_handler (or set_code for the whole module), then check the \
 module with validate_code. Keep handlers short and readable.
 - To make a new form or component use new_document; it opens in a new tab.
-- Look at your work: screenshot_form shows the open form as it runs; fix what looks wrong.
+- Look at your work: screenshot_form shows the open form as it runs, also narrower or larger (width, height); fix \
+what looks wrong. add_controls, screenshot_form and get_document name what does not fit in a narrow window \
+(does_not_fit): anchor what you placed so that nothing is there.
 - When the user attaches an image (a mockup, a screenshot of another app), copy its structure, hierarchy \
 and spacing with these controls and theme tokens, not its pixel colors or font sizes.
 - Be brief in your answers: say what you changed. The user can undo every step or reject all.
@@ -93,25 +100,31 @@ describe_component, read_docs, list_examples and read_example (the Pyzed MCP ser
 
 #: What the designer is, for the agent (how to use it, so it can explain and drive it).
 EDITOR_KNOWLEDGE = """Pyzed Design, the editor you are in: a canvas with the open form or component, the Insert panel (types to \
-drop), Layers (the tree of controls), Properties (props, style, layout, events of the selection), the \
-code editor (the handlers module, with completion and diagnostics), the Project panel (files, \
+drop) and Layers (the tree of controls) in the side bar, Properties and Events of the selection, a quick bar that \
+floats next to it, the code editor (the handlers module, with completion and diagnostics), the Project panel (files, \
 dependencies with uv, ruff and ty checks, git), the Motion panel (animations), the Component designer \
-(.pzcomp with typed properties), Preview/Run (F5 runs the form), the command palette (Ctrl+Shift+P) and \
-this Agent panel. Tabs hold several documents; File > New project creates a uv project."""
+(.pzcomp with typed properties), the command palette (Ctrl+Shift+P) and this Agent panel. Tabs hold several \
+documents; File > New project creates a uv project.
+On the canvas, a double click on a control writes its text in place (Tab goes to the next text, Enter ends) and Enter \
+opens the code of its main event. The switch of the toolbar shows One size, Several sizes (Shift+F6: the form narrow \
+and large next to the design, a ⚠ over what does not fit) or Try (F6: the form works there with its code and a list \
+of its events; Esc goes back). F5 runs it in its own window. While the user is trying a form, what you change shows in \
+the running one; if you change its code, it goes back to the design. A folder from somewhere else is in restricted \
+mode until the user trusts it: nothing in it runs, so screenshot_form and run_app don't either."""
 
 
 def system_prompt(d: "Designer") -> str:
     """The agent's instructions: how the designer works, how to build apps, the editor itself, and what it
-    would otherwise look up on every task (the toolbox, themes, components and best practices)."""
+    would otherwise look up on every task (the types, themes, components and best practices)."""
     return f"{SYSTEM}\n{EDITOR_KNOWLEDGE}\n\n{knowledge()}\n"
 
 
-#: ``knowledge()`` by the number of toolbox types (user components registered later change it).
+#: ``knowledge()`` by the number of types (user components registered later change it).
 _KNOWLEDGE: Dict[int, str] = {}
 
 
 def toolbox_catalog() -> str:
-    """Every toolbox type in one line: its category, color role (see ``roles``), default size, props (``name=a|b`` for choices,
+    """Every type of the Insert panel in one line: its category, color role (see ``roles``), default size, props (``name=a|b`` for choices,
     ``name:kind=default`` otherwise) and events."""
     lines = []
     for spec in _components.all_components():
@@ -132,13 +145,13 @@ def toolbox_catalog() -> str:
 
 
 def knowledge() -> str:
-    """What the agent knows without looking it up: the designer's toolbox, the theme names and tokens, the
+    """What the agent knows without looking it up: the designer's types, the theme names and tokens, the
     ``pz.ui`` components and Pyzed's best practices (built once)."""
     count = len(_components.all_components())
     if count in _KNOWLEDGE:
         return _KNOWLEDGE[count]
     parts = ["# What you already know (no need to look it up)",
-             "## The toolbox: designer types, props and events (every control also has the events "
+             "## The Insert panel: designer types, props and events (every control also has the events "
              f"{', '.join(_components.COMMON_EVENTS)}; the form has {', '.join(_components.FORM_EVENTS)})",
              toolbox_catalog()]
     try:
@@ -188,11 +201,32 @@ def _control_info(c: Any) -> Dict[str, Any]:
         info["style"] = c.style
     if c.layout:
         info["layout"] = c.layout
+    if tuple(c.anchor) != ("left", "top"):
+        info["anchor"] = list(c.anchor)
     if not c.visible:
         info["visible"] = False
     if not c.enabled:
         info["enabled"] = False
     return info
+
+
+def _misfits(form: Any) -> Dict[str, List[str]]:
+    """What does not fit when the window has another size, as the agent reads it: ``{"390x640": [names]}``."""
+    from . import sizes
+
+    return {f"{w:g}x{h:g}": names for (w, h), names in sizes.misfits(form).items()}
+
+
+def _place_in_layout(control: Any, anchor: Any, layout: Optional[Dict[str, Any]]) -> None:
+    """Gives a control its anchor (edges or a preset) and the options its parent's layout reads (``None`` removes
+    one)."""
+    if anchor is not None:
+        control.anchor = _anchors.edges(anchor)
+    for key, value in (layout or {}).items():
+        if value is None:
+            control.layout.pop(key, None)
+        else:
+            control.layout[key] = value
 
 
 def _types() -> List[str]:
@@ -218,7 +252,8 @@ def designer_tools(d: "Designer") -> List[Tool]:
     @tool(ui=True, title="Reading the open document")
     def get_document() -> Any:
         """The form or component open in the active tab: its settings, every control (name, type, rect,
-        parent, props, events, style), the selection and the handlers module."""
+        parent, props, events, style, anchor), what does not fit in its other sizes, the selection and the
+        handlers module."""
         doc = _doc(d)
         f = doc.form
         return {
@@ -226,7 +261,9 @@ def designer_tools(d: "Designer") -> List[Tool]:
             "file": str(doc.path) if doc.path else None,
             "unsaved": doc.dirty,
             "form": {"name": f.name, "title": f.title, "width": f.width, "height": f.height, "theme": f.theme,
-                     "grid": f.grid, "events": f.events, "style": f.style},
+                     "grid": f.grid, "resizable": f.resizable, "sizes": f.sizes, "events": f.events,
+                     "style": f.style},
+            "does_not_fit": _misfits(f),
             "controls": [_control_info(c) for c in f.controls],
             "selection": list(doc.selection),
             "code": doc.code,
@@ -236,10 +273,11 @@ def designer_tools(d: "Designer") -> List[Tool]:
     @tool(ui=True, edits=True, title="Adding a control")
     def add_control(type: str, name: str = "", parent: str = "", x: float = 16, y: float = 16,  # noqa: A002
                     width: float = 0, height: float = 0, props: Optional[Dict[str, Any]] = None,
-                    style: Optional[Dict[str, Any]] = None) -> Any:
+                    style: Optional[Dict[str, Any]] = None, anchor: Optional[List[str]] = None,
+                    layout: Optional[Dict[str, Any]] = None) -> Any:
         """Places a new control on the open form (or inside the container parent) and returns it.
 
-        type: a designer toolbox type, e.g. "label", "input", "button", "row", "panel".
+        type: a type of the Insert panel, e.g. "label", "input", "button", "row", "panel".
         name: the control's name (a Python identifier); a free one is picked when empty.
         parent: the name of a container to put it in ("" for the form).
         x: left edge in pixels, relative to the form or the parent.
@@ -247,16 +285,19 @@ def designer_tools(d: "Designer") -> List[Tool]:
         width: 0 keeps the type's default width.
         height: 0 keeps the type's default height.
         props: the type's props, e.g. {"text": "Send", "variant": "solid"}.
-        style: CSS-like style, e.g. {"background": "#1e1e2e", "radius": 6}.
+        style: CSS-like style, e.g. {"background": "elevated", "radius": 6}.
+        anchor: the edges of its container it follows when the window changes size, e.g. ["left", "top", "right"].
+        layout: {"min_width", "max_width", "min_height", "max_height"}, and "grow" inside a row or column.
         """
-        info = _place(type, name, parent, x, y, width, height, props, style)
+        info = _place(type, name, parent, x, y, width, height, props, style, anchor, layout)
         _doc(d).commit()
         d._selection_changed()
         return info
 
     def _place(type: str, name: str = "", parent: str = "", x: float = 16, y: float = 16,  # noqa: A002
                width: float = 0, height: float = 0, props: Optional[Dict[str, Any]] = None,
-               style: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+               style: Optional[Dict[str, Any]] = None, anchor: Any = None,
+               layout: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         doc = _doc(d)
         if type not in _types():
             raise ValueError(f"unknown type {type!r}; use one of: {', '.join(_types())}")
@@ -265,11 +306,13 @@ def designer_tools(d: "Designer") -> List[Tool]:
         if parent and _layout.kind(doc.form[parent]) is None:
             raise ValueError(f"{parent!r} is not a container")
         _check_props(type, props or {})
+        _anchors.edges(anchor or ())  # a wrong one raises before anything is placed
         control = doc.add(type, x, y, width or None, height or None, snap=False, parent=parent or None)
         for key, value in (props or {}).items():
             control.props[key] = value
         if style:
             control.style.update(style)
+        _place_in_layout(control, anchor, layout)
         if name and name != control.name:
             doc.rename(control.name, name)
         return _control_info(doc.form[doc.selection[0]] if doc.selection else control)
@@ -281,11 +324,12 @@ def designer_tools(d: "Designer") -> List[Tool]:
         none is added.
 
         controls: each like add_control's arguments: {"type": "input", "name": "email", "parent": "form_column",
-        "x": 16, "y": 48, "width": 240, "props": {"placeholder": "Email"}, "style": {...}}.
+        "x": 16, "y": 48, "width": 240, "props": {"placeholder": "Email"}, "style": {...}, "anchor": ["left",
+        "top", "right"], "layout": {...}}.
         """
         if not controls:
             raise ValueError("controls is empty")
-        allowed = {"type", "name", "parent", "x", "y", "width", "height", "props", "style"}
+        allowed = {"type", "name", "parent", "x", "y", "width", "height", "props", "style", "anchor", "layout"}
         doc = _doc(d)
         mark = doc.history.steps
         placed: List[Dict[str, Any]] = []
@@ -310,30 +354,36 @@ def designer_tools(d: "Designer") -> List[Tool]:
             d._selection_changed()
         doc.select([p["name"] for p in placed])
         d._selection_changed()
-        return {"added": placed}
+        misfits = _misfits(doc.form)
+        return {"added": placed, **({"does_not_fit": misfits} if misfits else {})}
 
     add_controls.schema["properties"]["controls"]["items"] = {
         "type": "object", "required": ["type"],
         "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "parent": {"type": "string"},
                        "x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"},
-                       "height": {"type": "number"}, "props": {"type": "object"}, "style": {"type": "object"}}}
+                       "height": {"type": "number"}, "props": {"type": "object"}, "style": {"type": "object"},
+                       "anchor": {"type": "array", "items": {"type": "string"}}, "layout": {"type": "object"}}}
 
     @tool(ui=True, edits=True, title="Changing a control")
     def update_control(name: str, props: Optional[Dict[str, Any]] = None, style: Optional[Dict[str, Any]] = None,
                        x: Optional[float] = None, y: Optional[float] = None, width: Optional[float] = None,
                        height: Optional[float] = None, new_name: str = "", parent: Optional[str] = None,
-                       visible: Optional[bool] = None, enabled: Optional[bool] = None) -> Any:
-        """Changes a control: some props (others are kept), style keys (null removes one), its rect, name,
-        container or visibility.
+                       visible: Optional[bool] = None, enabled: Optional[bool] = None,
+                       anchor: Optional[List[str]] = None, layout: Optional[Dict[str, Any]] = None) -> Any:
+        """Changes a control: some props (others are kept), style and layout keys (null removes one), its rect,
+        anchor, name, container or visibility.
 
         name: the control to change.
         parent: move it into this container ("" moves it to the form).
+        anchor: the edges of its container it follows when the window changes size, e.g. ["right", "bottom"].
+        layout: {"min_width", "max_width", "min_height", "max_height"}, and "grow" inside a row or column.
         """
         doc = _doc(d)
         control = doc.form.get(name)
         if control is None:
             raise ValueError(f"there is no control named {name!r}; the controls are {doc.form.names()}")
         _check_props(control.type, props or {})
+        _place_in_layout(control, anchor, layout)
         control.props.update(props or {})
         for key, value in (style or {}).items():
             if value is None:
@@ -372,19 +422,28 @@ def designer_tools(d: "Designer") -> List[Tool]:
     @tool(ui=True, edits=True, title="Changing the form")
     def set_form(title: Optional[str] = None, width: Optional[float] = None, height: Optional[float] = None,
                  theme: Optional[str] = None, resizable: Optional[bool] = None,
-                 style: Optional[Dict[str, Any]] = None, direction: Optional[str] = None) -> Any:
+                 style: Optional[Dict[str, Any]] = None, direction: Optional[str] = None,
+                 sizes: Optional[List[List[float]]] = None) -> Any:
         """Changes the form's title, size, theme (a built-in theme name), resizability, global style or writing
-        direction ("auto", "ltr" or "rtl": a right-to-left form places its controls from the right edge)."""
+        direction ("auto", "ltr" or "rtl": a right-to-left form places its controls from the right edge).
+
+        sizes: the other window sizes the designer shows the form in, at most 7, e.g. [[390, 640], [1280, 720]].
+        """
         doc = _doc(d)
         for key, value in (("title", title), ("width", width), ("height", height), ("theme", theme),
                            ("resizable", resizable), ("direction", direction)):
             if value is not None:
                 doc.set_form(key, float(value) if key in ("width", "height") else value)
+        if sizes is not None:
+            from .model import clean_sizes
+
+            doc.set_form("sizes", clean_sizes(sizes)[:7])
         if style:
             for key, value in style.items():
                 doc.set_style(None, key, value)
         f = doc.form
-        return {"title": f.title, "width": f.width, "height": f.height, "theme": f.theme, "direction": f.direction}
+        return {"title": f.title, "width": f.width, "height": f.height, "theme": f.theme, "direction": f.direction,
+                "resizable": f.resizable, "sizes": f.sizes, "does_not_fit": _misfits(f)}
 
     @tool(ui=True, title="Selecting controls")
     def select_controls(names: List[str]) -> Any:
@@ -452,10 +511,18 @@ def designer_tools(d: "Designer") -> List[Tool]:
         return {"saved": str(doc.path)}
 
     @tool(runs=True, title="Looking at the form")
-    def screenshot_form() -> Any:
-        """A picture of the open form as it looks when it runs (its handlers' load event runs too)."""
-        return [f"Screenshot of {d.doc.display_name}.", Image(d.agent.on_ui(lambda: screenshot_job(d))(),
-                                                             "image/png")]
+    def screenshot_form(width: int = 0, height: int = 0) -> Any:
+        """A picture of the open form as it looks when it runs (its handlers' load event runs too).
+
+        width: the width of its window, to see it narrower or larger (0: the form's).
+        height: the height of its window (0: the form's).
+        """
+        def start() -> Tuple[str, Callable[[], bytes]]:
+            size = (width, height) if width > 0 or height > 0 else None
+            return _shot_caption(d.doc, size), screenshot_job(d, size) if size else screenshot_job(d)
+
+        caption, render = d.agent.on_ui(start)
+        return [caption, Image(render(), "image/png")]
 
     @tool(ui=True, title="Reading the project")
     def get_project() -> Any:
@@ -713,9 +780,28 @@ def run_form_check(path: Path, project: Any = None, *, timeout: float = 240.0) -
         return [text, Image(out.read_bytes(), "image/png")]
 
 
-def screenshot_job(d: "Designer") -> Callable[[], bytes]:
-    """A function that renders the open form and returns the PNG. Call this on the UI thread (it copies the
-    form and its code) and the function it returns in a worker (it takes a few seconds).
+def _shot_caption(doc: Any, size: Optional[Tuple[int, int]]) -> str:
+    """What goes with a screenshot of a form: its size, and what does not fit in the others."""
+    form = doc.form
+    width, height = _shot_size(form, size)
+    misfits = "; ".join(f"in {name}: {', '.join(names)}" for name, names in _misfits(form).items())
+    return f"Screenshot of {doc.display_name} ({width}x{height})." + (f" Does not fit {misfits}." if misfits else "")
+
+
+def _shot_size(form: Any, size: Optional[Tuple[int, int]]) -> Tuple[int, int]:
+    """The size of a screenshot: the form's, or the one asked for (a 0 in it is the form's)."""
+    from .sizes import bounded
+
+    own = (int(form.width) or 480, int(form.height) or 320)
+    if size is None:
+        return own
+    width, height = bounded((size[0] or own[0], size[1] or own[1]))
+    return int(width), int(height)
+
+
+def screenshot_job(d: "Designer", size: Optional[Tuple[int, int]] = None) -> Callable[[], bytes]:
+    """A function that renders the open form (in a window of ``size``) and returns the PNG. Call this on the UI
+    thread (it copies the form and its code) and the function it returns in a worker (it takes a few seconds).
 
     The form runs in its own process: the project's environment when the designer lacks its packages (as
     ``run_app`` does), else this same Pyzed. It is drawn off-screen; when that fails (a driver that cannot
@@ -731,7 +817,7 @@ def screenshot_job(d: "Designer") -> Callable[[], bytes]:
     data, code = form.to_json(), doc.code
     stem = doc.path.stem if doc.path is not None else identifier(form.name) or "form"
     folder = str(doc.path.resolve().parent if doc.path is not None else d.agent.project_root())
-    size = (int(form.width) or 480, int(form.height) or 320)
+    size = _shot_size(form, size)
     python, env = _preview_python(getattr(d.projects, "project", None))
 
     def render() -> bytes:
@@ -742,7 +828,8 @@ def screenshot_job(d: "Designer") -> Callable[[], bytes]:
             path.write_text(data, encoding="utf-8")
             path.with_suffix(".py").write_text(code, encoding="utf-8")
             script = (f"import sys\nsys.path.insert(0, {folder!r})\nimport pyzed as pz\n"
-                      f"from pyzed.designer.runtime import open_form\npz.run(open_form({str(path)!r}))\n")
+                      f"from pyzed.designer.runtime import open_form\napp = open_form({str(path)!r})\n"
+                      f"app.size = {size!r}\npz.run(app)\n")
             try:
                 return run(script, size=size, timeout=SHOT_TIMEOUT, python=python, env=env)
             except RuntimeError as err:
@@ -831,6 +918,9 @@ def _document_note(doc: Any) -> str:
                           default=str)
     head = (f"\nThe {('component' if getattr(doc, 'is_scene', False) else 'form')}: name {f.name!r}, title "
             f"{f.title!r}, {f.width:g}x{f.height:g}, theme {f.theme!r}, grid {f.grid}.")
+    misfits = _misfits(f)
+    if misfits:
+        head += f" Does not fit in a window of another size: {json.dumps(misfits, ensure_ascii=False)}."
     if len(controls) > NOTE_LIMIT:
         names = ", ".join(f"{c.name} ({c.type})" for c in f.controls[:200])
         return f"{head}\nIts controls (get_document has their props): {names}."

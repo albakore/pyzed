@@ -34,13 +34,20 @@ What to do for each kind of request:
   pz.stylesheet of classes with :hover, transition and @media rules, and components with children,
   a stylesheet and pz.provide / use_context (cookbook "Web-style pages").
   Design like a professional product designer (get_guide("design")): one primary action per view, hierarchy,
-  the 4 px spacing and type scales, theme tokens only, every state (loading, empty, error) and the keyboard.
+  the 4 px spacing and type scales, theme tokens only, every state (loading, empty, error) and the keyboard
+  (pz.focus_group for lists, pz.autofocus in dialogs, pz.scroll_into_view for the selected row).
   Structure code like a senior engineer (get_guide("app-architecture")): domain and stores in the package
-  without pyzed, adapters behind Protocols, views and components in ui/, slow work off the UI thread.
+  without pyzed, adapters behind Protocols, views and components in ui/, slow work off the UI thread, and its
+  "Security" section for passwords, keys, links, files and programs.
   Before you finish, review_design each view and screenshot it with theme="Pyzed Dark" and "Pyzed Light".
 - "Make a component": list_components to reuse what exists, new_component, then validate_code, review_design
   and screenshot with a preview() function.
-- "Make a designer form": list_components(kind="designer"), new_form, form_animations, validate_form.
+- "Make a designer form": list_components(kind="designer"), new_form (say what each control is anchored to),
+  form_animations, validate_form (it also names what does not fit when the window is narrower), and
+  screenshot_project at the form's size and at a narrow one (width=, height=).
+- "How do I ... in Pyzed Design" (the visual designer): get_guide("designer"), "designer-canvas" (Insert and Layers
+  panels, writing on the canvas), "designer-layouts" (anchors, rows), "several-sizes", "try-on-the-canvas",
+  "restricted-mode", "editor-shortcuts".
 - "A shader / visual effect": get_guide("shaders"); node graphs (.pzshad, drawn with pz.shader("x.pzshad"))
   start from new_shader, use list_shader_nodes and check_shader; style effects (glow, glass...) are in the cookbook.
 - "Animate it": one widget uses .animate() / .transition() (cookbook); several widgets or app state on one
@@ -226,16 +233,21 @@ def create(allow_code: bool = True, root: Optional[str] = None) -> Any:
     @tool()
     def new_form(name: str, title: str = "", controls: Optional[List[Dict[str, Any]]] = None,
                  width: float = 480, height: float = 320, theme: str = "Pyzed Dark",
-                 form_events: Optional[List[str]] = None) -> str:
+                 form_events: Optional[List[str]] = None, sizes: Optional[List[List[float]]] = None,
+                 resizable: bool = True) -> str:
         """A visual-designer form: the <name>.pzform layout and the <name>.py handlers module.
 
         controls: [{"type": "input", "name": "email", "props": {"placeholder": "Email"}},
                    {"type": "button", "name": "send", "props": {"text": "Send"}, "events": ["click"]}]
-        (types from list_components(kind="designer"); x/y/width/height optional, stacked when missing).
-        form_events: "load", "close", "key", "resize". Save both files side by side and run
+        (types from list_components(kind="designer"); x/y/width/height optional, stacked when missing; also
+        parent, layout, style, bind, rules, visible, enabled). A window changes size, so say what each control
+        follows with "anchor": "top_wide" (stretches with the window), "bottom_right", "full"... or a list of
+        edges. sizes: other window sizes to check and to show in the designer, [[390, 640]]; warnings names what
+        does not fit there. form_events: "load", "close", "key", "resize". Save both files side by side and run
         `pyzed run <name>.pzform`."""
         return _json(scaffold.form(name, title=title, width=width, height=height, theme=theme,
-                                   controls=controls or (), form_events=form_events or ()))
+                                   controls=controls or (), form_events=form_events or (), sizes=sizes or (),
+                                   resizable=resizable))
 
     # -- shaders (pyzed.shading) -------------------------------------------------------------------------
     @tool()
@@ -320,7 +332,8 @@ def create(allow_code: bool = True, root: Optional[str] = None) -> Any:
     @tool()
     def validate_form(form: str, handlers: str = "") -> str:
         """Validates the JSON of a .pzform (component types, props, events, names, parents) and, when the
-        handlers module is given, that it defines every handler the form calls."""
+        handlers module is given, that it defines every handler the form calls. It warns of the controls that
+        do not fit when the window has another size: the form's own "sizes", or a narrow one."""
         return _json(validate.check_form(form, handlers))
 
     @gated(structured_output=False)  # images, not JSON
@@ -400,8 +413,9 @@ def create(allow_code: bool = True, root: Optional[str] = None) -> Any:
     def screenshot_project(target: str = "", width: int = 0, height: int = 0, theme: str = "") -> Any:
         """Renders a script (.py), form (.pzform), component (.pzcomp) or shader graph (.pzshad) of the folder
         off-screen, in the project's environment, and returns a PNG; by default the project's entry (its script,
-        else its main form). width/height default to the form's size. theme ("Pyzed Light", "Pyzed Dark"...)
-        shows it in that theme instead of its own."""
+        else its main form). width/height default to the form's size: give a narrow one too (390 x 640), to see
+        what its anchors and rows do. theme ("Pyzed Light", "Pyzed Dark"...) shows it in that theme instead of
+        its own."""
         caption, png = projects.screenshot(base, target, size=(width, height) if width and height else None,
                                            theme=theme or None)
         return [caption, Image(data=png, format="png")]
@@ -495,8 +509,9 @@ def create(allow_code: bool = True, root: Optional[str] = None) -> Any:
                 "with list_components and describe_component so you build on them instead of duplicating them. "
                 "Start from new_component: typed props in, events out, no I/O in render(), document every prop "
                 "and event. Give it every state (hover, pressed, focus, disabled, loading, invalid) with theme "
-                "tokens and the spacing and type scales. Then run validate_code and review_design, and screenshot "
-                "a preview() function with theme='Pyzed Dark' and theme='Pyzed Light'.")
+                "tokens and the spacing and type scales, make it work with the keyboard (pz.focusable, "
+                "pz.focus_group) and let long texts end in an ellipsis. Then run validate_code and review_design, "
+                "and screenshot a preview() function with theme='Pyzed Dark' and theme='Pyzed Light'.")
 
     @server.prompt()
     def create_app(description: str) -> str:
@@ -517,9 +532,12 @@ def create(allow_code: bool = True, root: Optional[str] = None) -> Any:
                 "List the designer types with list_components(kind='designer') and their props with "
                 "describe_component('designer:<type>'). Read get_guide('design'): lay the form out with row and "
                 "column auto layout (gap 8-16, padding 16-24), a visible label for every input, the primary action "
-                "at the bottom right and one per form. Generate the files with new_form, fill in the handlers "
+                "at the bottom right and one per form. A window changes size: anchor each control to what it "
+                "follows ('top_wide' for fields, 'bottom_right' for the action, 'full' for the main list). "
+                "Generate the files with new_form, fill in the handlers "
                 "(def <control>_<event>(form, event), short: they call the package for the rules), check both "
-                "files with validate_form and look at it with screenshot_project in both themes.")
+                "files with validate_form until nothing is out of place in a narrow window, and look at it with "
+                "screenshot_project in both themes, at its size and at a narrow one.")
 
     @server.prompt()
     def build_project(description: str) -> str:
@@ -539,8 +557,8 @@ def create(allow_code: bool = True, root: Optional[str] = None) -> Any:
                 "with children (cookbook 'Web-style pages').\n"
                 "6. add_dependency for libraries, check_project and run_tests until both are clean.\n"
                 "7. Design review: review_design on every view file, screenshot_project each screen with "
-                "theme='Pyzed Dark' and theme='Pyzed Light', go through the checklist and fix what fails. "
-                "Then tell the user how to run it.")
+                "theme='Pyzed Dark' and theme='Pyzed Light' and at a narrow size, go through the checklist and fix "
+                "what fails. Then tell the user how to run it.")
 
     @server.prompt()
     def polish_design(target: str = "") -> str:

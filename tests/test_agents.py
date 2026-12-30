@@ -102,7 +102,7 @@ def test_tool_schema_from_signature_and_validation():
     assert resize.writes and resize.description == "Resizes a control."
     assert resize.schema["required"] == ["name", "width"]
     assert resize.schema["properties"]["width"] == {"type": "number", "description": "in pixels."}
-    assert resize.schema["properties"]["tags"]["type"] == "array"
+    assert resize.schema["properties"]["tags"] == {"type": "array", "items": {}}  # some models need its items
     assert resize.validate({"name": "a", "width": 3}) is None
     assert "missing" in resize.validate({"name": "a"})
     assert "type number" in resize.validate({"name": "a", "width": "wide"})

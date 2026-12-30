@@ -72,7 +72,7 @@ def pyzed_tools(*, screenshots: bool = True) -> List[Tool]:
     def list_components(kind: str = "all", query: str = "", category: str = "") -> Any:
         """Lists Pyzed widgets and components with a one-line summary.
 
-        kind: "widget" (pz.*), "ui" (pz.ui.*), "designer" (toolbox types of the visual designer), "component" or "all".
+        kind: "widget" (pz.*), "ui" (pz.ui.*), "designer" (types of the designer's Insert panel), "component" or "all".
         query: filters by name or summary.
         category: keeps one section, e.g. "Layout".
         """
@@ -81,7 +81,7 @@ def pyzed_tools(*, screenshots: bool = True) -> List[Tool]:
     @tool(title="Reading a component's reference")
     def describe_component(name: str) -> Any:
         """The signature, documentation and parameters of a widget or component, or the props and events of a
-        designer toolbox type.
+        type of the designer.
 
         name: "pz.column", "ui.button", "designer:button" or a bare name.
         """
@@ -148,14 +148,17 @@ def pyzed_tools(*, screenshots: bool = True) -> List[Tool]:
 
     @tool(title="Writing a form")
     def new_form(name: str, title: str = "", controls: Optional[List[Any]] = None, width: float = 480,
-                 height: float = 320, theme: str = "Pyzed Dark", form_events: Optional[List[Any]] = None) -> Any:
+                 height: float = 320, theme: str = "Pyzed Dark", form_events: Optional[List[Any]] = None,
+                 sizes: Optional[List[Any]] = None, resizable: bool = True) -> Any:
         """A visual designer form as files: the <name>.pzform layout and the <name>.py handlers module.
 
-        controls: [{"type": "input", "name": "email", "props": {"placeholder": "Email"}}, {"type": "button", "name": "send", "props": {"text": "Send"}, "events": ["click"]}] (x/y/width/height optional, stacked when missing).
+        controls: [{"type": "input", "name": "email", "props": {"placeholder": "Email"}}, {"type": "button", "name": "send", "props": {"text": "Send"}, "events": ["click"]}] (x/y/width/height optional, stacked when missing; "anchor": "top_wide", "bottom_right", "full" or a list of edges says what each one follows when the window changes size).
         form_events: "load", "close", "key", "resize".
+        sizes: other window sizes to check and to show in the designer, e.g. [[390, 640]].
+        resizable: whether the user can change the size of its window.
         """
         return scaffold.form(name, title=title, width=width, height=height, theme=theme, controls=controls or (),
-                             form_events=form_events or ())
+                             form_events=form_events or (), sizes=sizes or (), resizable=resizable)
 
     @tool(title="Checking code")
     def validate_code(code: str) -> Any:

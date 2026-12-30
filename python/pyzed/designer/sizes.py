@@ -446,11 +446,13 @@ def crowded(doc: Any, frame: Frame) -> List[str]:
     found = state(doc).crowded
     key = (doc.history.snapshot, frame.size)
     if frame.index not in found or found[frame.index][0] != key:
-        found[frame.index] = (key, _crowded(doc.form, frame.size))
+        found[frame.index] = (key, does_not_fit(doc.form, frame.size))
     return found[frame.index][1]
 
 
-def _crowded(form: Form, size: Size) -> List[str]:
+def does_not_fit(form: Form, size: Size) -> List[str]:
+    """The controls of ``form`` that in a window of ``size`` leave what holds them or cover another one, and in
+    the design do not. The designer marks them on the canvas and ``check_form`` of the MCP server tells of them."""
     before, now = _layout.resolve(form), _layout.resolve(form, size)
     groups: Dict[Optional[str], List[Control]] = {}
     for c in form.controls:
@@ -473,6 +475,16 @@ def _crowded(form: Form, size: Size) -> List[str]:
                                                    _inked(form, second, before[second.name])):
                     out[first.name] = out[second.name] = None
     return [c.name for c in form.controls if c.name in out]
+
+
+def misfits(form: Form) -> Dict[Size, List[str]]:
+    """What ``does_not_fit`` in each size of the form that has something so: its own ``sizes``, or the narrow one
+    every form starts with. ``{}`` for a window that keeps its size."""
+    if not form.resizable:
+        return {}
+    checked = [(float(w), float(h)) for w, h in form.sizes[:MOST]] or starting((form.width, form.height))[:1]
+    found = {size: does_not_fit(form, size) for size in checked}
+    return {size: names for size, names in found.items() if names}
 
 
 def _inked(form: Form, c: Control, rect: Rect) -> Rect:

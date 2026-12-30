@@ -12,6 +12,9 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 #: Python literals accepted as a prop default when given as text.
 _LITERAL = re.compile(r"^(-?\d+(\.\d+)?|True|False|None|\".*\"|'.*'|\[.*\]|\(.*\)|\{.*\})$")
+#: What a control of ``form`` can say besides its type, and which of it goes to the control as it is.
+_CONTROL_KEYS = ("type", "name", "props", "events", "x", "y", "width", "height", "parent", "anchor")
+_CONTROL_FIELDS = ("layout", "style", "bind", "rules", "visible", "enabled")
 
 
 def _identifier(name: str, what: str) -> str:
@@ -198,22 +201,28 @@ if __name__ == "__main__":
 
 
 def form(name: str, *, title: str = "", width: float = 480, height: float = 320, theme: str = "Pyzed Dark",
-         controls: Sequence[Mapping[str, Any]] = (), form_events: Sequence[str] = ()) -> Dict[str, Any]:
+         controls: Sequence[Mapping[str, Any]] = (), form_events: Sequence[str] = (),
+         sizes: Sequence[Sequence[float]] = (), resizable: bool = True) -> Dict[str, Any]:
     """A designer form: the ``.pzform`` JSON and its handlers module.
 
     Each control is ``{"type", "name"?, "props"?, "events"?, "x"?, "y"?, "width"?, "height"?,
-    "parent"?, "anchor"?}``; ``type`` is a designer toolbox type (``button``, ``input``, ``label``...),
+    "parent"?, "anchor"?, "layout"?, "style"?, "bind"?, "rules"?, "visible"?, "enabled"?}``; ``type`` is a
+    type of the designer's Insert panel (``button``, ``input``, ``label``...),
     ``events`` a list of event names (wired to ``<control>_<event>``) or a mapping of event to handler
     name, and ``anchor`` a list of edges or a preset of ``pyzed.anchors.PRESETS`` (``"bottom_wide"``).
     Controls without a position are stacked from the top-left corner. ``form_events`` wires the
-    form's own events (``load``, ``close``, ``key``, ``resize``).
+    form's own events (``load``, ``close``, ``key``, ``resize``). ``sizes`` are the other window sizes the
+    designer shows the form in (``[[390, 640]]``). What does not fit in them, or in the narrow one the designer
+    starts with, is in ``warnings``.
     """
     from ..designer import code as code_mod
     from ..designer import components
-    from ..designer.model import Form, identifier
+    from ..designer.model import Form, clean_sizes, identifier
+    from .validate import check_form
 
     form_name = identifier(name) or "Form1"
-    doc = Form(name=form_name, title=title or name, width=width, height=height, theme=theme)
+    doc = Form(name=form_name, title=title or name, width=width, height=height, theme=theme, resizable=resizable,
+               sizes=clean_sizes(sizes))
     handlers: List[str] = []
     warnings: List[str] = []
     y = 16.0
@@ -239,6 +248,14 @@ def form(name: str, *, title: str = "", width: float = 480, height: float = 320,
                 control.anchor = anchors.edges(spec["anchor"])
             except ValueError as err:
                 warnings.append(str(err))
+        for key in _CONTROL_FIELDS:
+            if key in spec:
+                value = spec[key]
+                setattr(control, key, dict(value) if isinstance(value, Mapping) else value)
+        unknown = [key for key in spec if key not in _CONTROL_KEYS + _CONTROL_FIELDS]
+        if unknown:
+            warnings.append(f"{type_}: {', '.join(map(repr, unknown))} ignored; what a control does goes in props, "
+                            f"and the rest is {', '.join(_CONTROL_KEYS[1:] + _CONTROL_FIELDS)}")
         wanted = spec.get("name")
         control = doc.add(control)
         if wanted and control.name != wanted:
@@ -263,8 +280,11 @@ def form(name: str, *, title: str = "", width: float = 480, height: float = 320,
     source = code_mod.new_module(form_name)
     for handler in dict.fromkeys(handlers):
         source, _ = code_mod.ensure_function(source, handler)
+    content = doc.to_json()
+    warnings += [issue["message"] for issue in check_form(content, source)["issues"]
+                 if issue["message"] not in warnings and "has no prop" not in issue["message"]]
     return {
-        "files": {f"{form_name}.pzform": doc.to_json(), f"{form_name}.py": source},
+        "files": {f"{form_name}.pzform": content, f"{form_name}.py": source},
         "warnings": warnings,
         "run": f"pyzed run {form_name}.pzform --reload",
     }
