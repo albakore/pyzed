@@ -196,7 +196,8 @@ def test_an_error_after_waiting_is_noted(app):
     assert entry.error == "ValueError: late" and not entry.running and entry.origin
 
 
-@pytest.mark.parametrize("wait", ["pass", "\n        try:\n            pass\n        except Exception:\n            pass"])
+# Python 3.10 never stops a loop that does nothing but enter a `try`, so that one makes a call.
+@pytest.mark.parametrize("wait", ["pass", "\n        try:\n            int()\n        except Exception:\n            pass"])
 def test_a_handler_that_never_ends_is_stopped(app, monkeypatch, wait):
     app.doc.code = app.doc.code.replace('    values = {}\n    return values["missing"]', f"    while True:{wait}")
     app.toggle_try()
