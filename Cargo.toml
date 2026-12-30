@@ -126,20 +126,20 @@ strip = true
 # `iced_winit::quiet`, the Android handoff) and the community pull requests listed in its PYZED.md.
 # To update it, push to the `pyzed-0.14` branch of albakore/iced and bump `rev` here.
 [patch.crates-io]
-iced = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_core = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_debug = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_futures = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_graphics = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_program = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_renderer = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_runtime = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_selector = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_test = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_tiny_skia = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_wgpu = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_widget = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
-iced_winit = { git = "https://github.com/albakore/iced", rev = "f6e5ed93c132196eff396334664c9cd14440515c" }
+iced = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_core = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_debug = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_futures = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_graphics = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_program = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_renderer = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_runtime = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_selector = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_test = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_tiny_skia = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_wgpu = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_widget = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
+iced_winit = { git = "https://github.com/albakore/iced", rev = "e7a1cc342e77f570aec632c54010705288f80235" }
 
 # Code that runs once (parsing shaders, SVG files and syntax definitions, D-Bus for the tray and
 # the system theme, the clipboard) is optimized for size: the hot paths keep opt-level 3.

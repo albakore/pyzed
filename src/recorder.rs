@@ -23,6 +23,8 @@
 //! - `("snap",)`: draws a frame; the result is its RGBA bytes.
 //! - `("probe",)`: the result is `[(kind, text, x, y, w, h), ...]`, the bounds of the texts,
 //!   inputs, focusable widgets, scrollables and containers of the view (to aim the pointer).
+//! - `("measure",)`: draws a frame after a message that changes nothing and gives the milliseconds
+//!   each phase took: `(python, build, layout, update, draw, render)`.
 //! - `("size",)`: the result is the frame size in pixels, `(width, height)`.
 //!
 //! Creating a renderer (a GPU device and its pipelines) costs more than drawing many frames,
@@ -32,7 +34,10 @@
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll, Wake, Waker};
 use std::time::{Duration, Instant};
 
 use iced::Theme;
@@ -43,8 +48,8 @@ use iced_test::core::widget::{self, Operation};
 use iced_test::core::window;
 use iced_test::core::{Event, Rectangle, Size, SmolStr};
 use iced_test::program::Program;
-use iced_test::runtime::futures::futures::StreamExt;
 use iced_test::runtime::futures::futures::channel::mpsc;
+use iced_test::runtime::futures::futures::{Stream, StreamExt};
 use iced_test::runtime::futures::{Executor, Runtime};
 use iced_test::runtime::{self, Task, UserInterface, task, user_interface};
 use pyo3::exceptions::{PyStopIteration, PyValueError};
@@ -168,6 +173,103 @@ enum Action<M> {
     Runtime(runtime::Action<M>),
 }
 
+/// The tasks that have something to do right now: started or woken and not yet waiting for something
+/// (a timer, a thread) again. A busy machine can take a while to get to them, and the events that
+/// follow must find their work done.
+type Busy = Arc<AtomicUsize>;
+
+/// How long `Driver::settle_for` waits for the busy tasks at most.
+const BUSY_LIMIT: Duration = Duration::from_secs(2);
+
+/// What a task is doing, and who to wake when it can go on.
+enum Doing {
+    /// Queued or running: it counts in [`Busy`].
+    Working,
+    Waiting,
+    Finished,
+}
+
+struct Activity {
+    busy: Busy,
+    doing: Mutex<(Doing, Option<Waker>)>,
+}
+
+impl Activity {
+    fn set(&self, next: Doing) {
+        let mut doing = self.doing.lock().unwrap();
+        if matches!(doing.0, Doing::Finished) {
+            return;
+        }
+        match (&doing.0, &next) {
+            (Doing::Working, Doing::Waiting | Doing::Finished) => {
+                self.busy.fetch_sub(1, Ordering::SeqCst);
+            }
+            (Doing::Waiting, Doing::Working) => {
+                self.busy.fetch_add(1, Ordering::SeqCst);
+            }
+            _ => {}
+        }
+        doing.0 = next;
+    }
+}
+
+impl Wake for Activity {
+    fn wake(self: Arc<Self>) {
+        self.set(Doing::Working);
+        let waker = self.doing.lock().unwrap().1.clone();
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+}
+
+/// A task's stream that counts in [`Busy`] while it has something to do.
+struct Counted<S> {
+    stream: S,
+    activity: Arc<Activity>,
+}
+
+impl<S> Counted<S> {
+    fn new(stream: S, busy: &Busy) -> Self {
+        busy.fetch_add(1, Ordering::SeqCst);
+        Self {
+            stream,
+            activity: Arc::new(Activity {
+                busy: busy.clone(),
+                doing: Mutex::new((Doing::Working, None)),
+            }),
+        }
+    }
+}
+
+impl<S: Stream + Unpin> Stream for Counted<S> {
+    type Item = S::Item;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<S::Item>> {
+        let activity = self.activity.clone();
+        // Waiting from here on, unless something wakes it while it runs; while it runs it counts apart.
+        activity.busy.fetch_add(1, Ordering::SeqCst);
+        activity.set(Doing::Waiting);
+        activity.doing.lock().unwrap().1 = Some(cx.waker().clone());
+        let polled = self
+            .stream
+            .poll_next_unpin(&mut Context::from_waker(&Waker::from(activity.clone())));
+        match polled {
+            Poll::Ready(Some(_)) => activity.set(Doing::Working), // it is polled again
+            Poll::Ready(None) => activity.set(Doing::Finished),
+            Poll::Pending => {}
+        }
+        activity.busy.fetch_sub(1, Ordering::SeqCst);
+        polled
+    }
+}
+
+impl<S> Drop for Counted<S> {
+    fn drop(&mut self) {
+        self.activity.set(Doing::Finished);
+    }
+}
+
 type DriverRuntime<E, M> = Runtime<E, mpsc::Sender<Action<M>>, Action<M>>;
 
 /// What the running app does with the events its widgets don't use (`on_key`, Tab).
@@ -178,6 +280,7 @@ struct Driver<P: Program> {
     state: P::State,
     runtime: DriverRuntime<P::Executor, P::Message>,
     receiver: mpsc::Receiver<Action<P::Message>>,
+    busy: Busy,
     renderer: P::Renderer,
     size: Size,
     window: window::Id,
@@ -208,6 +311,7 @@ impl<P: Program<Theme = Theme> + 'static> Driver<P> {
             state,
             runtime,
             receiver,
+            busy: Busy::default(),
             renderer,
             size,
             window: window::Id::unique(),
@@ -232,31 +336,37 @@ impl<P: Program<Theme = Theme> + 'static> Driver<P> {
 
     fn spawn(&mut self, task: Task<P::Message>) {
         if let Some(stream) = task::into_stream(task) {
-            self.runtime.run(stream.map(Action::Runtime).boxed());
+            let stream = Counted::new(stream.map(Action::Runtime), &self.busy);
+            self.runtime.run(stream.boxed());
         }
     }
 
-    /// Runs what the tasks produced so far (messages, widget operations, the window's id).
-    /// Tasks that finish right away (most of them) land within a few milliseconds.
+    /// Runs what the tasks produced so far (messages, widget operations, the window's id), and
+    /// gives those that work on other threads a few milliseconds.
     fn settle(&mut self, program: &P) {
         self.settle_for(program, 3);
     }
 
-    /// Like `settle`, waiting until nothing came for `quiet` milliseconds in a row (0: only
-    /// what is already there).
+    /// Like `settle`, waiting until no task has anything to do and nothing came for `quiet`
+    /// milliseconds in a row (0: only what is already there).
     fn settle_for(&mut self, program: &P, quiet: u32) {
         let mut idle = 0;
+        let limit = Instant::now() + BUSY_LIMIT;
         loop {
+            // Read before the channel: what a task that is done sent is already there.
+            let busy = self.busy.load(Ordering::SeqCst) > 0 && Instant::now() < limit;
             match self.receiver.try_recv() {
                 Ok(Action::Runtime(action)) => {
                     idle = 0;
                     self.perform(program, action);
                 }
                 _ => {
-                    if idle >= quiet {
+                    if !busy && idle >= quiet {
                         break;
                     }
-                    idle += 1;
+                    if !busy {
+                        idle += 1;
+                    }
                     std::thread::sleep(Duration::from_millis(1));
                 }
             }
@@ -425,6 +535,57 @@ impl<P: Program<Theme = Theme> + 'static> Driver<P> {
         self.update(program, messages);
         self.settle_for(program, quiet);
         rgba
+    }
+
+    /// Handles a message that changes nothing and draws the window, as the event loop does, timing
+    /// each phase: `(python, build, layout, update, draw, render)`.
+    fn measure(&mut self, program: &P, fallback: &Theme, scale: f32) -> [Duration; 6] {
+        let theme = program
+            .theme(&self.state, self.window)
+            .unwrap_or_else(|| fallback.clone());
+        let style = program.style(&self.state, &theme);
+        let started = Instant::now();
+        let view = program.view(&self.state, self.window);
+        let (python, _) = crate::app::VIEW_TIMES.get();
+        let build = started.elapsed() - python;
+        let started = Instant::now();
+        let mut ui = UserInterface::build(
+            view,
+            self.size,
+            self.cache.take().unwrap_or_default(),
+            &mut self.renderer,
+        );
+        let layout = started.elapsed();
+        let started = Instant::now();
+        let mut messages = Vec::new();
+        let _ = ui.update(
+            &[Event::Window(window::Event::RedrawRequested(self.clock))],
+            self.cursor,
+            &mut self.renderer,
+            &mut self.clipboard,
+            &mut messages,
+        );
+        let update = started.elapsed();
+        let started = Instant::now();
+        ui.draw(
+            &mut self.renderer,
+            &theme,
+            &renderer::Style {
+                text_color: style.text_color,
+            },
+            self.cursor,
+        );
+        let draw = started.elapsed();
+        self.cache = Some(ui.into_cache());
+        let physical = Size::new(
+            (self.size.width * scale).round() as u32,
+            (self.size.height * scale).round() as u32,
+        );
+        let started = Instant::now();
+        let _ = self
+            .renderer
+            .screenshot(physical, scale, style.background_color);
+        [python, build, layout, update, draw, started.elapsed()]
     }
 
     fn probe(&mut self, program: &P) -> Vec<(String, String, f32, f32, f32, f32)> {
@@ -729,6 +890,13 @@ fn run_script<P: Program<Theme = Theme> + 'static>(
                 let found = driver.probe(program);
                 out = Python::attach(|py| -> PyResult<Py<PyAny>> {
                     Ok(PyList::new(py, found)?.into_any().unbind())
+                })?;
+            }
+            "measure" => {
+                let times = driver.measure(program, fallback, scale);
+                out = Python::attach(|py| -> PyResult<Py<PyAny>> {
+                    let times = times.map(|t| t.as_secs_f64() * 1000.0);
+                    Ok(PyTuple::new(py, times)?.into_any().unbind())
                 })?;
             }
             "size" => {

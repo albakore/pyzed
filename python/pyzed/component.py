@@ -86,11 +86,9 @@ Components show up in the designer's Insert panel automatically (see ``label``, 
 from __future__ import annotations
 
 import copy
-import functools
 import os
 import re
 import sys
-import types
 import typing
 from contextlib import contextmanager
 from typing import Any, Callable, ClassVar, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
@@ -300,105 +298,14 @@ def _note(name: str, default: Any, index: int, value: Any) -> None:
 
 
 # -- drawing only what changed ----------------------------------------------------------
-class _Uncomparable(Exception):
-    """A value whose changes can't be seen (a NumPy array, a native handle, a huge object)."""
-
-
-class _Identity:
-    __slots__ = ("obj",)
-
-    def __init__(self, obj: Any) -> None:
-        self.obj = obj
-
-    def __hash__(self) -> int:
-        return id(self.obj)
-
-    def __eq__(self, other: object) -> bool:
-        return isinstance(other, _Identity) and other.obj is self.obj
-
-
-_ATOMS = frozenset({str, int, float, bool, bytes, complex, type(None), range})
-_EMPTY_CELL = object()
-#: How many values a snapshot may visit before the component gives up caching.
-_SNAPSHOT_BUDGET = 5000
-
-
-def _ref(value: Any) -> Any:
-    """A key for a value captured by a callback: by value when hashable, else by identity."""
-    if type(value) in _ATOMS:
-        return value
-    try:
-        hash(value)
-    except TypeError:
-        return _Identity(value)
-    return value
-
-
-def _cell(cell: Any) -> Any:
-    try:
-        return _ref(cell.cell_contents)
-    except ValueError:
-        return _EMPTY_CELL
-
-
-def _snapshot(value: Any) -> Any:
-    """A comparable copy of ``value``: equal snapshots mean nothing a render reads changed.
-
-    Containers and plain objects are compared by content, callbacks by their code and the
-    values they captured, widgets by identity (they never change). Raises
-    ``_Uncomparable`` for values whose changes can't be seen.
-    """
-    left = [_SNAPSHOT_BUDGET]
-    active: set = set()
-
-    def snap(v: Any) -> Any:
-        t = type(v)
-        if t in _ATOMS:
-            return v
-        left[0] -= 1
-        if left[0] < 0:
-            raise _Uncomparable
-        if t is list or t is tuple:
-            return (t, tuple([snap(x) for x in v]))
-        if t is dict:
-            return (t, tuple([(snap(k), snap(x)) for k, x in v.items()]))
-        if t is set or t is frozenset:
-            return (t, frozenset([snap(x) for x in v]))
-        if t is _core.Widget or t is type or t is types.ModuleType:
-            return v
-        if t is types.FunctionType:
-            return (t, v.__code__, tuple([_cell(c) for c in v.__closure__ or ()]),
-                    _ref(v.__defaults__), _ref(v.__kwdefaults__))
-        if t is types.MethodType:
-            return (t, _ref(v.__self__), v.__func__)
-        if t is functools.partial:
-            return (t, snap(v.func), tuple([_ref(a) for a in v.args]),
-                    tuple([(k, _ref(a)) for k, a in v.keywords.items()]))
-        hasher = t.__hash__
-        if hasher is not None and hasher is not object.__hash__:
-            try:
-                hash(v)  # compared by value (an enum, a frozen dataclass, a Path...)
-                return v
-            except TypeError:
-                pass  # say, a frozen dataclass holding a list: look inside
-        attrs = getattr(v, "__dict__", None)
-        if type(attrs) is dict and not isinstance(v, type):
-            if id(v) in active:
-                return ("cycle", id(v))
-            active.add(id(v))
-            try:
-                return (t, tuple([(k, snap(x)) for k, x in attrs.items() if not k.startswith("_pyzed")]))
-            finally:
-                active.discard(id(v))
-        if t in (types.BuiltinFunctionType, types.BuiltinMethodType):
-            return _ref(v)
-        raise _Uncomparable
-
-    return snap(value)
-
-
-def _state_of(component: "Component") -> Any:
-    return _snapshot({k: v for k, v in vars(component).items() if not k.startswith("_pyzed")})
+#: Raised for a value whose changes can't be seen (a NumPy array, a native handle, a huge object).
+_Uncomparable = _core.Uncomparable
+#: ``_snapshot(value)``: a comparable copy of ``value``; equal ones mean nothing a render reads changed.
+#: Containers and plain objects are compared by content, callbacks by their code and the values they
+#: captured, widgets by identity (they never change). See ``src/snapshot.rs``.
+_snapshot = _core.snapshot
+#: The snapshot of a component's props and state.
+_state_of = _core.snapshot_state
 
 
 def _token() -> tuple:

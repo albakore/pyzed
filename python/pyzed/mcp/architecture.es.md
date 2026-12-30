@@ -163,6 +163,8 @@ def update(self, message):
   miles de widgets en un `pz.scrollable`.
 - `@pz.memo` para subárboles caros cuyas entradas cambian poco; los datos inmutables (tuplas, dataclasses
   congeladas) abaratan memoizar y comparar.
+- Devuelve `pz.UNCHANGED` en los callbacks del puntero y en `on_key` para las teclas que no son atajos: `on_key`
+  recibe cada letra que se escribe en un campo, y cualquier otro valor reconstruye y redibuja la ventana.
 - Pagina o transmite las consultas grandes; aplica debounce a los buscadores (un contador de generación + un
   `asyncio.sleep` corto en la corrutina).
 - Mide antes de optimizar (`get_guide("performance")`); el renderizador en Rust es rápido, lo que suele costar es

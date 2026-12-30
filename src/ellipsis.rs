@@ -229,6 +229,10 @@ impl Widget<Message, iced::Theme, iced::Renderer> for Capped<'_> {
         self.content.as_widget().diff(tree);
     }
 
+    fn adopt(&self, tree: &mut Tree) -> bool {
+        self.content.as_widget().adopt(tree)
+    }
+
     fn size(&self) -> Size<Length> {
         self.content.as_widget().size()
     }
@@ -403,6 +407,10 @@ impl Widget<Message, iced::Theme, iced::Renderer> for GiveWay<'_> {
 
     fn diff(&self, tree: &mut Tree) {
         self.row.as_widget().diff(tree);
+    }
+
+    fn adopt(&self, tree: &mut Tree) -> bool {
+        self.row.as_widget().adopt(tree)
     }
 
     fn size(&self) -> Size<Length> {

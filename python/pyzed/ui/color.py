@@ -53,7 +53,6 @@ def _clamp(value: float) -> float:
     return min(max(value, 0.0), 1.0)
 
 
-@lru_cache(maxsize=64)
 def _squares(width: float, height: float, size: float, rounded: bool) -> List[Tuple[float, float, float, float]]:
     across, down = math.ceil(width / size), math.ceil(height / size)
     corners = {(0, 0), (across - 1, 0), (0, down - 1), (across - 1, down - 1)} if rounded else ()
@@ -71,6 +70,12 @@ def _nudge(value: float, combo: str, step: float = 0.01) -> float:
 
 def checkerboard(width: float, height: float, size: float = 6, *, radius: float = 0) -> _core.Widget:
     """A light/dark checkerboard, drawn under translucent colors. ``radius`` rounds its corners."""
+    return _checkerboard(width, height, size, radius)
+
+
+@lru_cache(maxsize=64)
+def _checkerboard(width: float, height: float, size: float, radius: float) -> _core.Widget:
+    """The checkerboard of each size, shared by every swatch that shows it (widgets never change)."""
     from .. import draw
 
     return _core.canvas([draw.rect(0, 0, width, height, fill="#e5e5e5", radius=radius),

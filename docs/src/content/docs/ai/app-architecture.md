@@ -171,6 +171,8 @@ def update(self, message):
   of widgets in a `pz.scrollable`.
 - `@pz.memo` for expensive subtrees whose inputs rarely change; immutable data (tuples, frozen dataclasses)
   makes memoization and comparison cheap.
+- Return `pz.UNCHANGED` from pointer callbacks and from `on_key` for keys that are not shortcuts: `on_key` gets
+  every letter typed in a field, and any other return value builds and draws the window again.
 - Paginate or stream big queries; debounce search inputs (a generation counter + a short `asyncio.sleep` in
   the coroutine).
 - Measure before optimizing (`get_guide("performance")`); the Rust renderer is fast, Python work in `view()`

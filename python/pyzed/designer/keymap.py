@@ -515,6 +515,8 @@ class Keymap:
         self._stamp: Optional[float] = None
         self._checked = 0.0
         self._active: Optional[List[Binding]] = None
+        #: The bindings in force of each action (made from ``active`` the first time one is asked for).
+        self._by_action: Optional[Tuple[List[Binding], Dict[str, List[Binding]]]] = None
         self.load()
 
     # -- the file ------------------------------------------------------------------------------------------
@@ -646,7 +648,13 @@ class Keymap:
 
     def bindings_for(self, action: str) -> List[Binding]:
         """The bindings in force for ``action``."""
-        return [b for b in self.active if b.action == action]
+        active = self.active
+        if self._by_action is None or self._by_action[0] is not active:
+            index: Dict[str, List[Binding]] = {}
+            for b in active:
+                index.setdefault(b.action or "", []).append(b)
+            self._by_action = (active, index)
+        return list(self._by_action[1].get(action, ()))
 
     def keys_for(self, action: str) -> Optional[str]:
         """The first keys of ``action`` (for menus and the palette), or ``None``."""
@@ -780,6 +788,8 @@ class Keymap:
 
 
 _KEYMAP: Optional[Keymap] = None
+#: The config folder ``_KEYMAP`` was read from (the same object while the folder does not change).
+_KEYMAP_FOLDER: Optional[Path] = None
 
 
 def keymap_path() -> Path:
@@ -789,10 +799,13 @@ def keymap_path() -> Path:
 
 def get() -> Keymap:
     """The keymap of the current config folder (one per folder), with the base keymap in use."""
-    global _KEYMAP
-    path = keymap_path()
-    if _KEYMAP is None or _KEYMAP.path != path:
-        _KEYMAP = Keymap(path)
+    global _KEYMAP, _KEYMAP_FOLDER
+    folder = config_dir()
+    if _KEYMAP is None or folder is not _KEYMAP_FOLDER:
+        path = keymap_path()
+        if _KEYMAP is None or _KEYMAP.path != path:
+            _KEYMAP = Keymap(path)
+        _KEYMAP_FOLDER = folder
     _KEYMAP.set_base(_BASE)
     return _KEYMAP
 

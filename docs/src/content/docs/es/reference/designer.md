@@ -171,6 +171,14 @@ Form.ancestors(name)
 
 Los contenedores que contienen a `name`, del más cercano al más lejano.
 
+#### `Form.holders`
+
+```python
+Form.holders(control)
+```
+
+Los contenedores que contienen a `control`, del más cercano al más lejano (`ancestors` sin buscarlo por su nombre).
+
 #### `Form.walk`
 
 ```python

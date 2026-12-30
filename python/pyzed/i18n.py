@@ -27,11 +27,12 @@ or add more languages.
 
 from __future__ import annotations
 
+import functools
 import json
 import locale
 import os
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Union
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, Union
 
 PathLike = Union[str, Path]
 
@@ -39,7 +40,12 @@ _catalogs: Dict[str, Dict[str, Any]] = {}
 _language = "en"
 _fallback = "en"
 _listeners: List[Callable[[str], Any]] = []
-_version = 0  # goes up with every text added, so what was drawn with the old ones is drawn again
+_version = 0  # goes up whenever a text can read differently, so what was drawn with the old ones is drawn again
+
+
+def _changed() -> None:
+    global _version
+    _version += 1
 
 
 def normalize(language: str) -> str:
@@ -64,9 +70,8 @@ def _is_plural(value: Mapping[str, Any]) -> bool:
 
 def add(language: str, catalog: Mapping[str, Any]) -> None:
     """Adds (or overrides) texts for ``language``. Nested tables become dotted keys."""
-    global _version
     _catalogs.setdefault(normalize(language), {}).update(_flatten(catalog))
-    _version += 1
+    _changed()
 
 
 def load(folder: PathLike) -> List[str]:
@@ -103,6 +108,7 @@ def set_language(language: str) -> None:
     if language == _language:
         return
     _language = language
+    _changed()
     for listener in list(_listeners):
         listener(language)
 
@@ -111,6 +117,7 @@ def set_fallback(language: str) -> None:
     """The language used when a text is missing in the current one (default ``"en"``)."""
     global _fallback
     _fallback = normalize(language)
+    _changed()
 
 
 def on_change(listener: Callable[[str], Any]) -> Callable[[], None]:
@@ -132,14 +139,19 @@ def system_language(default: str = "en") -> str:
     return normalize(value) if value else default
 
 
-def _chain(language: Optional[str]) -> List[str]:
-    lang = normalize(language) if language else _language
+def _chain(language: Optional[str]) -> Tuple[str, ...]:
+    return _chain_of(normalize(language) if language else _language, _fallback)
+
+
+@functools.lru_cache(maxsize=64)
+def _chain_of(lang: str, fallback: str) -> Tuple[str, ...]:
+    """The languages a text is looked up in: ``lang``, its base language, and the fallback ones."""
     chain = [lang]
     base = lang.split("_")[0]
-    for candidate in (base, _fallback, _fallback.split("_")[0]):
+    for candidate in (base, fallback, fallback.split("_")[0]):
         if candidate not in chain:
             chain.append(candidate)
-    return chain
+    return tuple(chain)
 
 
 def _plural(forms: Mapping[str, Any], count: Any) -> Any:
@@ -168,9 +180,10 @@ def t(key: str, *, language: Optional[str] = None, default: Optional[str] = None
             break
     else:
         text = key if default is None else default
-    if isinstance(text, Mapping):
-        text = _plural(text, values.get("count"))
-    text = str(text)
+    if type(text) is not str:
+        if isinstance(text, Mapping):
+            text = _plural(text, values.get("count"))
+        text = str(text)
     if values:
         try:
             return text.format(**values)

@@ -3,6 +3,8 @@
 import threading
 import time
 
+import pytest
+
 import pyzed as pz
 from pyzed import component as C
 from pyzed import hot_reload, ui
@@ -158,6 +160,68 @@ def test_callbacks_compare_by_code_and_captured_values():
     assert snap(make(1)) != snap(make(2))
     target = object()
     assert snap(make(target)) == snap(make(target))  # compared by identity: the same object
+
+
+def test_containers_of_your_own_compare_by_what_they_hold():
+    class Bag(list):
+        """A list with a name."""
+
+    class Table(dict):
+        pass
+
+    snap = C._snapshot
+    bag = Bag([1, 2])
+    before = snap(bag)
+    assert snap(bag) == before != snap([1, 2])
+    bag.append(3)
+    assert snap(bag) != before
+    before = snap(bag)
+    bag.title = "a"
+    assert snap(bag) != before
+    table = Table(a=[1])
+    before = snap(table)
+    table["a"].append(2)  # changed inside what it holds
+    assert snap(table) != before
+
+    owner = Owner(lambda: Counted(title="a"))
+    owner.view()
+    instance(owner).picked = Bag()
+    first = owner.view()
+    instance(owner).picked.append(1)
+    assert owner.view() is not first
+
+
+def test_snapshots_tell_types_and_captured_values_apart():
+    import enum
+    import functools
+
+    class Mode(enum.Enum):
+        A = 1
+        B = 2
+
+    class Node:
+        def __init__(self, name):
+            self.name, self.me = name, self  # holds itself
+            self._pyzed_cache = object()  # Pyzed's own: not part of what it shows
+
+    snap = C._snapshot
+    assert snap([1, 2]) != snap((1, 2)) and snap({1, 2}) == snap({2, 1})
+    assert snap({"a": 1, "b": 2}) != snap({"a": 1, "b": 3})
+    assert snap(Mode.A) != snap(Mode.B)
+    node = Node("x")
+    before = snap(node)
+    node._pyzed_cache = object()
+    assert snap(node) == before
+    node.name = "y"
+    assert snap(node) != before
+    assert snap(functools.partial(print, 1, sep="-")) == snap(functools.partial(print, 1, sep="-"))
+    assert snap(functools.partial(print, 1, sep="-")) != snap(functools.partial(print, 1, sep="+"))
+    assert snap([].append) != snap([].append)  # methods of two lists
+    endless: list = []
+    endless.append(endless)
+    for value in (threading.Lock(), endless, [[i] for i in range(6000)]):
+        with pytest.raises(C._Uncomparable):
+            snap(value)
 
 
 def test_form_controls_reuse_their_drawing():

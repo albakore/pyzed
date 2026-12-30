@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import gc
 import sys
 from dataclasses import dataclass
-from typing import Any, List, Optional, Sequence, Tuple, Union
+from typing import Any, Iterator, List, Optional, Sequence, Tuple, Union
 
 from . import _core
 from . import _platform
@@ -349,7 +351,9 @@ class App(Window):
     Optional hooks:
         ``on_start()``         runs once; may return a ``Command`` or a coroutine.
         ``on_key(combo)``      receives key presses as Zed-style strings like
-                               ``"ctrl-shift-p"`` or ``"escape"``.
+                               ``"ctrl-shift-p"`` or ``"escape"``. Return ``pz.UNCHANGED``
+                               for the keys that do nothing: typing in a field then
+                               draws the window once per key, not twice.
         ``on_key_up(key)``     receives key releases by name (``"left"``, ``"space"``).
         ``on_file_drop(path)`` receives each file dropped on the window from the system
                                (also ``on_file_hover(path)`` and ``on_file_leave()``).
@@ -495,13 +499,44 @@ def run(app, *, reload: Optional[bool] = None, watch: Sequence[Any] = ()) -> Non
     _platform.prepare()
     _animation._follow_system(background=True)
     try:
-        _core.run(app)
+        with _fewer_collections(freeze=reloader is None):
+            _core.run(app)
     finally:
         if reloader is not None:
             reloader.stop()
         workers = sys.modules.get("pyzed.workers")
         if workers is not None:
             workers.shutdown()
+
+
+#: New objects between two garbage collections while an app runs (Python's default is 700 or 2000).
+_GC_THRESHOLD = 20_000
+
+
+@contextlib.contextmanager
+def _fewer_collections(freeze: bool = True) -> Iterator[None]:
+    """Keeps Python's garbage collector from stopping the app in the middle of an animation or a drag.
+
+    A view makes thousands of widgets that are gone with the next one, without cycles; with the default
+    threshold they start a collection every other frame, and now and then a full one that goes through every
+    module, class and object of the program (20 to 40 ms in the designer). While the app runs the collector
+    starts less often and skips what already existed (``freeze``; hot reload looks for those objects, so not
+    with it). A threshold the program raised or turned off (``gc.set_threshold``, ``gc.disable``) stays.
+    """
+    first, *rest = gc.get_threshold()
+    calm = gc.isenabled() and 0 < first < _GC_THRESHOLD
+    if calm:
+        gc.set_threshold(_GC_THRESHOLD, *rest)
+        if freeze:
+            gc.freeze()
+    try:
+        yield
+    finally:
+        if calm:
+            if gc.get_threshold()[0] == _GC_THRESHOLD:  # the app did not choose another one meanwhile
+                gc.set_threshold(first, *rest)
+            if freeze:
+                gc.unfreeze()
 
 
 def _in_worker_process() -> bool:

@@ -120,8 +120,10 @@ def keep_ratio(start: Rect, rect: Rect, handle: str) -> Rect:
 def control_at(d: "Designer", x: float, y: float, rects: Dict[str, Rect], skip: Set[str]) -> Optional[str]:
     """The front-most control drawn at the form point ``x``, ``y``, leaving out ``skip``."""
     found = None
+    if not d.show_all_hidden:
+        skip = skip | d.canvas_hidden()
     for c, _depth in d.doc.form.walk():
-        if c.name in skip or c.name not in rects or not _components.spec(c.type).visual or not d.on_canvas(c):
+        if c.name in skip or c.name not in rects or not _components.spec(c.type).visual:
             continue
         cx, cy, cw, ch = rects[c.name]
         if cx <= x <= cx + cw and cy <= y <= cy + ch:

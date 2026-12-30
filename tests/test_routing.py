@@ -581,7 +581,13 @@ def test_router_app(tmp_path):
     draw(app.router, app)
     assert app.title() == "Demo"
     assert app.on_key("alt-left") is True and app.router.pathname == "/"
-    assert app.on_key("x") is None
+    assert app.on_key("x") is pz.UNCHANGED  # typing in a page draws it once, not twice
+
+    class Shop(pz.RouterApp):
+        def on_key(self, combo):
+            return super().on_key(combo) or f"key {combo}"
+
+    assert Shop(tmp_path / "app").on_key("x") == "key x"  # the app's own shortcuts come after the router's
     assert app.on_back() is False  # the first page: Android sends the app to the background
 
     class Sub(pz.RouterApp):

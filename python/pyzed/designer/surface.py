@@ -194,8 +194,10 @@ def size_tag(d: "Designer", c: Any, rects: Dict[str, Tuple[float, float, float, 
     rect = rects.get(c.name, c.rect)
     form = d.doc.form
     around = {a.name for a in form.ancestors(c.name)} | {x.name for x in form.descendants(c.name)} | {c.name}
+    if not d.show_all_hidden:
+        around |= d.canvas_hidden()
     others = [rects[o.name] for o in form.controls
-              if o.name in rects and o.name not in around and _components.spec(o.type).visual and d.on_canvas(o)]
+              if o.name in rects and o.name not in around and _components.spec(o.type).visual]
     tag, width = _tag(f"{rect[2]:g} × {rect[3]:g}", t, u)
     x, y = tag_spot(rect, width, others, (form.width, form.height), u)
     return _core.pin(tag, x=x, y=y), y > rect[1]
@@ -227,10 +229,10 @@ def grips(d: "Designer", rects: Optional[Dict[str, Tuple[float, float, float, fl
     rects = rects if rects is not None else d.rects
     u = _canvas.view(doc).unit
     height = GRIP_HEIGHT * u
-    wanted = set()
+    wanted: set = set()
     for c in doc.selected:
         wanted.add(c.name)
-        wanted.update(a.name for a in form.ancestors(c.name))
+        wanted.update(a.name for a in form.holders(c))
     if d.over_form:
         px, py = d.pointer
         for name, (x, y, w, h) in rects.items():
@@ -309,16 +311,16 @@ def form_surface(d: "Designer", t: Theme) -> Any:
     writing = d.text_editor.control
     over = {writing.name, *(c.name for c in form.descendants(writing.name))} if writing is not None else set()
     written: List[Any] = []
-    hidden: set = set()
+    hidden = d.canvas_hidden()
     for c, _depth in form.walk():
         if not _components.spec(c.type).visual:
             continue  # in the tray under the form
-        if d.hidden_on_canvas(c):
-            hidden.add(c.name)
-            if not d.show_all_hidden:
-                continue
+        if c.name in hidden and not d.show_all_hidden:
+            continue
         x, y, cw, ch = rects[c.name]
-        placed = Control(**{**c.__dict__, "width": cw, "height": ch})
+        placed = c  # a copy when it is drawn with anything else than its own values
+        if cw != c.width or ch != c.height or c.name in bound or c.name in animated or c is writing:
+            placed = Control(**{**c.__dict__, "width": cw, "height": ch})
         if c.name in bound:
             placed.props = {**placed.props, **bound[c.name]}
         if c.name in animated:
@@ -372,9 +374,11 @@ def form_surface(d: "Designer", t: Theme) -> Any:
         layers.extend(hit_box(c) for c in shown if c.name in over and c is not writing)
 
     # 4. selection, handles, rubber band
-    selected = [c for c in doc.selected if _components.spec(c.type).visual and d.on_canvas(c)]
+    selected = [c for c in doc.selected if _components.spec(c.type).visual
+                and (d.show_all_hidden or c.name not in hidden)]
+    main = doc.primary
     for c in selected:
-        primary = c is doc.primary
+        primary = c is main
         x, y, cw, ch = rects.get(c.name, c.rect)
         width = (1 if c is writing or not primary else 1.5) * u
         layers.append(_core.pin(_core.container(

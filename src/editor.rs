@@ -245,7 +245,7 @@ impl EditorState {
     }
 
     pub fn reset(&mut self, text: &str) {
-        self.content = text_editor::Content::with_text(text);
+        self.content.set_text(text);
         self.folds.clear();
         self.extra.clear();
         self.history.clear();
@@ -320,7 +320,7 @@ impl EditorState {
         map: impl Fn(text_editor::Position) -> text_editor::Position,
     ) {
         let cursor = self.content.cursor();
-        self.content = text_editor::Content::with_text(&lines.join("\n"));
+        self.content.set_text(&lines.join("\n"));
         self.content.move_to(text_editor::Cursor {
             position: map(cursor.position),
             selection: cursor.selection.map(&map),

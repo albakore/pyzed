@@ -595,6 +595,9 @@ impl highlighter::Highlighter for Highlighter {
     }
 
     fn change_line(&mut self, line: usize) {
+        if line >= self.current_line {
+            return; // not highlighted yet (an undo may change a line far below the visible ones)
+        }
         if self.document.is_some() {
             self.current_line = line;
             return;
