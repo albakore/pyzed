@@ -1,6 +1,6 @@
 ---
 title: "Diseñador visual (pyzed.designer)"
-description: "Referencia de la API de pyzed.designer: ejecuta, abre y crea formularios desde código Python, y registra componentes y plantillas de la caja de herramientas."
+description: "Referencia de la API de pyzed.designer: ejecuta, abre y crea formularios desde código Python, y registra componentes y plantillas."
 sidebar:
   order: 10
 ---
@@ -8,7 +8,7 @@ sidebar:
 <!-- Archivo generado por docs/scripts/gen_api.py. Edita docs/scripts/api_docs_es.py. -->
 
 `pyzed.designer` es el lado en código del [diseñador visual](/pyzed/es/editor/): ejecuta archivos
-`.pzform`, abre formularios como ventanas, crea formularios en código y amplía la caja de herramientas con
+`.pzform`, abre formularios como ventanas, crea formularios en código y amplíal panel Insertar con
 tus propios componentes y plantillas. Los [componentes diseñados](/pyzed/es/editor/component-designer/)
 (`.pzcomp`) también se cargan desde aquí.
 
@@ -535,6 +535,14 @@ Document.add(type_, x, y, width=None, height=None, *, snap=True, parent=None)
 
 Coloca un control nuevo de tipo `type_` (ajustado a la cuadrícula) y lo selecciona.
 
+#### `Document.change_type`
+
+```python
+Document.change_type(name, type_)
+```
+
+Convierte el control `name` en un `type_`: conserva su nombre, su sitio, su estilo, sus hijos y las propiedades y los eventos que tienen los dos tipos. Un control con el tamaño inicial de su tipo toma el del nuevo. Devuelve si cambió.
+
 #### `Document.rects`
 
 ```python
@@ -1058,7 +1066,7 @@ Carga los catálogos de traducción del formulario en `path`: `locales/` junto a
 
 La propiedad que enlaza cada tipo de control y si el usuario la edita (en los dos sentidos): `{tipo: (propiedad, dos_sentidos)}`.
 
-## Caja de herramientas
+## Componentes
 
 ### `Component`
 
@@ -1067,7 +1075,7 @@ La propiedad que enlaza cada tipo de control y si el usuario la edita (en los do
 class Component(type, label, icon, category, render, size=(120, 28), props=(), events=(), description='', visual=True, container=None, child_layout=(), children=(), role=None)
 ```
 
-Una entrada de la caja de herramientas: cómo se ve, se comporta y se configura un control de este `type`.
+Una entrada del panel Insertar: cómo se ve, se comporta y se configura un control de este `type`.
 
 **Métodos y propiedades**
 
@@ -1177,7 +1185,7 @@ Un id estable para widgets con estado interno (editores, campos de texto).
 register(component)
 ```
 
-Añade (o reemplaza) un componente en la caja de herramientas.
+Añade (o reemplaza) un componente en el panel Insertar.
 
 ### `component`
 
@@ -1201,7 +1209,7 @@ Devuelve todos los componentes registrados, en orden de registro.
 categories()
 ```
 
-Devuelve los componentes registrados agrupados por `category` (secciones de la caja de herramientas), en orden de registro.
+Devuelve los componentes registrados agrupados por `category` (secciones del panel Insertar), en orden de registro.
 
 ### `Template`
 
@@ -1260,7 +1268,7 @@ load_component(path)
 
 Importa la clase del componente guardado en `path` (de nuevo, para recoger los cambios).
 
-Definir la clase la registra en la caja de herramientas, reemplazando una versión anterior. Devuelve
+Definir la clase la registra en el panel Insertar, reemplazando una versión anterior. Devuelve
 la clase, o `None` (con el motivo en `errors`) si su código falla al importarse.
 
 ### `import_component`
@@ -1507,7 +1515,7 @@ Fija la descripción del componente, también como docstring de su clase.
 SceneDocument.set_scene(key, value)
 ```
 
-Fija cómo aparece el componente en la caja de herramientas (`label`, `icon`, `category`) o su tamaño.
+Fija cómo aparece el componente en el panel Insertar (`label`, `icon`, `category`) o su tamaño.
 
 #### `SceneDocument.set_binding`
 
@@ -1565,7 +1573,7 @@ class SceneComponent
 Clase base de los componentes creados en el modo componente del diseñador.
 
 `scene` es el archivo `.pzcomp` con el layout, relativo al módulo. La etiqueta, el icono,
-la categoría, la descripción y el tamaño por defecto en la caja de herramientas salen de la escena
+la categoría, la descripción y el tamaño por defecto en el panel Insertar salen de la escena
 salvo que la clase los fije.
 
 **Métodos y propiedades**

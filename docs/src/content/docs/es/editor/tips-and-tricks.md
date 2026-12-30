@@ -7,9 +7,9 @@ sidebar:
 
 ## Colocar y ordenar
 
-- **Dibuja en lugar de soltar**: haz clic en un componente de la caja de herramientas y arrastra un rectángulo en el
+- **Dibuja en lugar de soltar**: haz clic en un componente del panel Insertar y arrastra un rectángulo en el
   formulario. El control toma exactamente ese tamaño, ajustado a la cuadrícula, y te ahorras redimensionarlo.
-- **Añade sin la caja de herramientas**: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>, escribe dos o tres letras,
+- **Añade sin el panel Insertar**: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>, escribe dos o tres letras,
   <kbd>Enter</kbd>. Con el dock izquierdo oculto (<kbd>Ctrl</kbd>+<kbd>B</kbd>) el lienzo tiene todo el ancho.
 - **Elige la referencia de alineación**: tras seleccionar varios controles, haz clic en el que ya está bien. Pasa a
   ser el control principal (borde más grueso), y **Mismo ancho** / **Mismo alto** copian *su* tamaño.
@@ -33,8 +33,8 @@ sidebar:
 
 - **Envuelve, no reconstruyas**: selecciona controles que ya están bien y usa **Group in a row / column / grid /
   panel** en el menú contextual. El contenedor se crea a su alrededor.
-- **Agarra el contenedor, no su hijo**: usa la pestaña sobre su esquina superior izquierda, o su fila en la
-  estructura.
+- **Agarra el contenedor, no su hijo**: usa la pestaña sobre su esquina superior izquierda, o su fila en el
+  panel Capas.
 - **Empuja al final**: un **Espaciador** en una fila flex empuja todo lo que va detrás hasta el otro extremo; dos
   espaciadores centran lo que hay entre ellos.
 - **Columnas iguales**: en una fila flex, da a cada hijo **Crecer** 1; en una grilla, usa **Alto de fila** 0 para
@@ -43,15 +43,15 @@ sidebar:
   dentro se repartan el espacio con **Crecer**. Ejecuta con <kbd>F5</kbd> y cambia el tamaño de la ventana para
   comprobarlo.
 
-## Estructura
+## Capas
 
-- **Oculta mientras trabajas**: el ojo de la estructura oculta un control (un diálogo, una capa encima) para
+- **Oculta mientras trabajas**: el ojo del panel Capas oculta un control (un diálogo, una capa encima) para
   trabajar en lo que hay debajo. Acuérdate de volver a mostrarlo, o hazlo visible desde código
   (`form.panel.show()`).
 - **Bloquea el fondo**: bloquea los paneles grandes y las imágenes para que un arrastre despistado no los mueva
   mientras colocas los controles de encima. Las herramientas de alinear e igualar tamaños también saltan los
   controles bloqueados.
-- **Reordena los hijos de un flex** arrastrando sus filas en la estructura: la línea muestra exactamente dónde caen.
+- **Reordena los hijos de un flex** arrastrando sus filas en el panel Capas: la línea muestra exactamente dónde caen.
 
 ## Código
 
@@ -62,7 +62,7 @@ sidebar:
   el código que menciona `form.button1` en otros sitios no se reescribe.
 - **Deja que el autocompletado te enseñe**: `form.` lista los controles, `form.status.` las propiedades de ese
   control, `event.` los campos del evento, y el panel de documentación muestra la descripción de cada propiedad.
-- **Inserta llamadas a miembros**: en un componente diseñado colocado, abre su flecha en la estructura y haz clic
+- **Inserta llamadas a miembros**: en un componente diseñado colocado, abre su flecha en el panel Capas y haz clic
   en un método para escribir `form.card.rate()` en el cursor.
 - **Comparte lógica entre controles**: los manejadores son funciones normales, así que pon la parte común en una
   función auxiliar al principio del archivo y llámala desde cada manejador; `event.sender` dice qué control lanzó

@@ -109,7 +109,7 @@ flowchart LR
 | `src/` | Rust core (PyO3 + Iced): the widget tree, the renderer bridge, the runtime and the code editor |
 | `python/pyzed/` | Python package: `App`, themes, icons, `pz.Component`, CLI |
 | `python/pyzed/ui/` | The ready-made components (`ui.button`, `ui.select`, `ui.table`…), plain functions returning widgets |
-| `python/pyzed/designer/` | The visual editor: form model, toolbox registry, document commands, runtime, panels |
+| `python/pyzed/designer/` | The visual editor: form model, component registry, document commands, runtime, panels |
 | `tests/` | pytest suite (off-screen, no GPU) |
 | `examples/` | runnable examples and the tutorials' code |
 | `docs/` | this site, with its generator scripts in `docs/scripts/` |
@@ -164,7 +164,7 @@ Commits must be authored by you: do not add `Co-authored-by` trailers or generat
 ## Where to go next
 
 - [Adding a component to the editor](/pyzed/contributing/adding-components/): from a `pyzed.ui` function to
-  a toolbox entry with properties, events and tests, with a worked example.
+  a designer entry with properties, events and tests, with a worked example.
 - [Documenting a component](/pyzed/contributing/documenting-components/): docstrings, API reference,
   component library, screenshots, translations and the changelog.
 - [Editing the documentation](/pyzed/contributing/docs/): how this site is organized and built.

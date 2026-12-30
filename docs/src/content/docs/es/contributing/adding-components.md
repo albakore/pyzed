@@ -1,6 +1,6 @@
 ---
 title: Añadir un componente al editor
-description: "Añade un componente a Pyzed paso a paso: la función de pyzed.ui y su widget en Rust, la entrada en la caja de herramientas, eventos y tests."
+description: "Añade un componente a Pyzed paso a paso: la función de pyzed.ui y su widget en Rust, la entrada en el diseñador, eventos y tests."
 sidebar:
   order: 2
 ---
@@ -21,7 +21,7 @@ la aplicación en ejecución (activo), así que lo que diseñas es exactamente l
 flowchart LR
     UI["función de pyzed.ui<br/>(ui/*.py)"] --> SPEC["designer.Component<br/>+ Prop, eventos"]
     SPEC -->|register| REG["registro<br/>categories()"]
-    REG --> TB["Caja de herramientas<br/>(panels.toolbox)"]
+    REG --> TB["Panel Insertar<br/>(insert_panel.py)"]
     TB -->|arrastrar / Document.add| CV["Lienzo<br/>RenderContext (inerte)"]
     CV --> PG["Propiedades<br/>editores según Prop.kind"]
     CV -->|Document.save| PZ[".pzform<br/>props + events"]
@@ -34,7 +34,7 @@ flowchart LR
 | --- | --- | --- |
 | Widget | `python/pyzed/ui/` | Una función normal devuelve un `Widget` construido con `pyzed._core` (Rust). |
 | Entrada de la caja | `designer/components.py` | `Component(...)` describe el tipo, la etiqueta, el icono, la categoría, el tamaño, las propiedades y los eventos; `register()` lo añade. |
-| Caja de herramientas | `designer/panels.py` | `toolbox()` lista `categories()` con el `icon` y el `label` de cada entrada (traducido con `tr`) y su `description` como tooltip. |
+| Panel Insertar | `designer/insert_panel.py` | Dibuja cada entrada de `categories()` con su propio `render`, sobre su `label` (traducido con `tr`) y con su `description` como tooltip. |
 | Lienzo | `designer/surface.py` | Dibuja cada control con `components.render(control, RenderContext(...))`; los callbacks son inertes. |
 | Propiedades | `designer/panels.py` | Un editor por cada `Prop`, elegido por su `kind` y agrupado por su `group`. |
 | Guardado | `designer/model.py` | `Control.to_dict()` escribe `type`, la geometría, `props` y `events` en el JSON del `.pzform`. |
@@ -45,7 +45,7 @@ flowchart LR
 Esta guía añade un componente **integrado** en Pyzed. Para usar un control solo en tu aplicación no hace
 falta ningún cambio en el repositorio: llama a `designer.register(...)` desde tu código (mira el
 [ejemplo completo](#ejemplo-completo-un-control-rating)), escribe una clase
-[`pz.Component`](/pyzed/es/guides/components/) (se une a la caja de herramientas sola) o dibuja uno en el
+[`pz.Component`](/pyzed/es/guides/components/) (se une solo al panel Insertar) o dibuja uno en el
 [diseñador de componentes](/pyzed/es/editor/component-designer/).
 :::
 
@@ -139,7 +139,7 @@ Recompila con `maturin develop --release`, ejecuta `cargo fmt` y `cargo clippy -
 primitiva nueva en una función de `pyzed.ui` como antes. [Cómo funciona](/pyzed/es/guides/how-it-works/)
 explica el puente con más detalle.
 
-## 2. La entrada de la caja de herramientas
+## 2. La entrada en el diseñador
 
 Los controles integrados viven en `python/pyzed/designer/components.py`: una función de dibujo y una entrada
 en la tupla que se registra al final del módulo.
@@ -186,20 +186,24 @@ Component(
 ),
 ```
 
-Añádelo a la tupla `for _component in (...)`, junto a los controles de su categoría; la caja de herramientas
+Añádelo a la tupla `for _component in (...)`, junto a los controles de su categoría; el panel Insertar
 muestra las categorías, y los componentes dentro de ellas, en el orden de registro.
+
+En `designer/insert_panel.py`, dos tablas ayudan a elegirlo: `SAMPLES` tiene el tamaño y las propiedades con que se
+dibuja, cuando las normales dicen poco, y `WORDS`, los nombres con que se le conoce en otras herramientas e idiomas,
+para el buscador.
 
 | Campo | Significado |
 | --- | --- |
 | `type` | Id estable que se guarda en los `.pzform` y con el que se nombran los controles nuevos (`rating1`, `rating2`…). **No lo cambies nunca** después de publicarlo: los formularios antiguos dejarían de cargar (`KeyError: unknown component type`). |
-| `label` | Nombre en la caja de herramientas y arriba del panel de propiedades. |
-| `icon` | Un icono de [Lucide](https://lucide.dev), para la caja de herramientas y la estructura (`pyzed icons` los lista). |
+| `label` | Nombre en el panel Insertar y arriba del panel de propiedades. |
+| `icon` | Un icono de [Lucide](https://lucide.dev), para los paneles Insertar y Capas (`pyzed icons` los lista). |
 | `category` | Sección de la caja: `Common`, `Display`, `Containers`, `Layout`, `Navigation`, `Components` o una nueva. |
 | `render` | `render(control, ctx) -> Widget`, como arriba. |
 | `size` | `(ancho, alto)` por defecto al soltarlo en el formulario. |
 | `props` | Las propiedades del panel de propiedades, en orden (ver abajo). |
 | `events` | Los eventos propios del control. El primero es el **evento por defecto**, que se abre con doble clic en el control. |
-| `description` | Una frase; es el tooltip de la caja de herramientas y el subtítulo del panel de propiedades. |
+| `description` | Una frase; es el tooltip del panel Insertar y el subtítulo del panel de propiedades. |
 | `visual` | `False` para controles que no dibujan nada en ejecución (como `timer`): no reciben eventos del ratón. |
 | `container` | `"free"`, `"flex"` o `"grid"` cuando se pueden soltar otros controles dentro (mira `designer/layout.py`). |
 | `child_layout` | Opciones de layout para los controles nuevos de este tipo, como `(("grow", 1),)` en el espaciador. |
@@ -335,7 +339,7 @@ Ejecuta `pytest tests/test_designer.py -q` mientras trabajas y todos los tests a
 ## Ejemplo completo: un control Rating
 
 Este es el ejemplo completo, en un solo archivo que puedes ejecutar sin tocar el repositorio: crea la función
-de `ui`, registra la entrada de la caja de herramientas, crea un formulario con `Document`, conecta el evento,
+de `ui`, registra la entrada del diseñador, crea un formulario con `Document`, conecta el evento,
 ejecuta el formulario y hace capturas. (En un pull request, cada pieza va al archivo indicado en los pasos de
 arriba).
 
@@ -435,7 +439,7 @@ interactiva, importa `rating` antes de abrir el editor o ejecutar el formulario:
 import rating  # noqa: F401
 from pyzed import designer
 
-designer.design("review.pzform")   # el editor, con Rating en la caja de herramientas
+designer.design("review.pzform")   # el editor, con Rating en el panel Insertar
 # designer.run("review.pzform")    # o ejecuta el formulario
 ```
 

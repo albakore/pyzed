@@ -97,7 +97,7 @@ ui.audio.Knob(value=self.wave, options=["Sine", "Tri", "Saw", "Square"], caption
 | `disabled` | `False` | La atenúa e ignora el puntero. |
 
 Evento: `on_change` (`event.value` es el nuevo valor). En Pyzed Design la perilla está en el grupo
-**Audio** de la caja de herramientas.
+**Audio** del panel Insertar.
 
 <Aside type="tip">
 Conectar una perilla al motor de audio es una línea: `on_change=lambda e: engine.set(node, "cutoff", e.value)`.

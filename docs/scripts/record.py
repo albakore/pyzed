@@ -842,24 +842,45 @@ def _designer(path=None):
     return app
 
 
-#: Where things are in a 1280x800 designer window (logical pixels), for the pointer the clips draw.
-DESIGNER_SIZE = (1280, 800)
+#: The designer's window in the clips (logical pixels): wide enough for a new form at its size between the docks.
+DESIGNER_SIZE = (1360, 850)
+#: Where the search of the Insert panel is, and where what it lists starts.
+INSERT_SEARCH, INSERT_TOP = (170.0, 84.0), 133.0
 
 
-@clip("designer-place-controls", "Placing controls from the toolbox",
-      "Pyzed Design: a button, a text box and a check box dragged from the toolbox onto an empty form.",
+def insert_tile(app, type_: str) -> tuple[float, float]:
+    """Where the picture of ``type_`` is in the Insert panel, with its search or without it."""
+    from pyzed.designer import components, insert_panel, side_bar, spacing
+
+    room = app.layout.sizes["left"] - 2 * spacing.GUTTER + insert_panel.GAP
+    columns = max(int(room // insert_panel.TILE), 2)
+    line = insert_panel.PICTURE + insert_panel.NAME + insert_panel.GAP
+    title = 0.0 if app.toolbox_query else 29.0
+    groups = [app.found_components()] if app.toolbox_query else list(components.categories().values())
+    y = INSERT_TOP
+    for specs in groups:
+        names = [spec.type for spec in specs]
+        if type_ in names:
+            row, column = divmod(names.index(type_), columns)
+            return (side_bar.width(app) + spacing.GUTTER + (column + 0.5) * room / columns - insert_panel.GAP / 2,
+                    y + title + (row + 0.5) * line)
+        y += title + -(-len(names) // columns) * line
+    raise KeyError(type_)
+
+
+@clip("designer-place-controls", "Placing controls from the Insert panel",
+      "Pyzed Design: a button, a text box and a check box dragged from the Insert panel onto an empty form.",
       fps=24, poster=0.98, tags=["designer"], anim=True, width=960)
 def designer_place_clip(c: Clip):
     work = Path(tempfile.mkdtemp(prefix="pyzed-record-"))
     app = _designer(work / "form1.pzform")
     size = DESIGNER_SIZE
     origin = _form_origin(app)
-    rows = {"label": 204, "button": 255, "input": 281, "checkbox": 333}
     pointer = (640.0, 600.0)
     yield Frame(app, size, pointer, hold=10)
     drops = [("label", (24, 20)), ("input", (24, 56)), ("checkbox", (24, 104)), ("button", (24, 146))]
     for type_, (fx, fy) in drops:
-        start = (70.0, float(rows.get(type_, 255)))
+        start = insert_tile(app, type_)
         for p in glide(pointer, start, 12):
             pointer = p
             yield Frame(app, size, pointer)
@@ -898,11 +919,12 @@ def designer_tabs_clip(c: Clip):
     second.form.name = "settings"
     second.add("switch", 24, 24)
     second.add("slider", 24, 70)
+    second.select([])
     app.doc = second
     size = DESIGNER_SIZE
     app.window_size, app.window_position = size, (0.0, 0.0)
     tabs = app.dock_windows
-    pointer = (700.0, 500.0)
+    pointer = (720.0, 520.0)
 
     def drag(place, key, start, end, row=None):
         nonlocal pointer
@@ -924,20 +946,21 @@ def designer_tabs_clip(c: Clip):
         yield Frame(app, size, pointer, hold=14)
 
     yield Frame(app, size, pointer, hold=12)
-    yield from drag("right", "events", (1098.0, 49.0), (640.0, 420.0))  # next to the forms
-    yield from drag("main", "1", (528.0, 48.0), (110.0, 470.0))  # a form into the left dock
-    yield from drag("main", "events", (480.0, 48.0), (1047.0, 49.0), row=("right", 1))  # back between two panels
-    yield from drag("left", "0", (90.0, 49.0), (432.0, 48.0), row=("main", 1))  # the form back among the forms
+    yield from drag("right", "events", (1174.0, 49.0), (700.0, 440.0))  # next to the forms
+    yield from drag("main", "1", (580.0, 48.0), (150.0, 500.0))  # a form into the left dock
+    yield from drag("main", "events", (526.0, 48.0), (1122.0, 49.0), row=("right", 1))  # back between two panels
+    yield from drag("left", "0", (132.0, 49.0), (536.0, 48.0), row=("main", 1))  # the form back among the forms
     yield Frame(app, size, pointer, hold=c.fps)
 
 
-@clip("designer-timer-outline", "A timer in the tray and the Outline",
+@clip("designer-timer-outline", "A timer in the tray and the Layers panel",
       "Pyzed Design: a Timer dragged onto the login form lands in the tray under it, not on the form; then the "
-      "Outline selects a control and the form's timer, listed under Non-visual.",
+      "Layers panel selects a control and the form's timer, listed under Non-visual.",
       fps=20, poster=0.97, tags=["designer"], anim=True, width=960)
 def designer_timer_outline_clip(c: Clip):
+    from pyzed.designer import layers_panel
+
     app = _designer(EXAMPLES / "designer" / "login.pzform")
-    app.left_ratio = 0.4  # room in the Outline for every control and the Non-visual list
     app.doc.select(None)
     app._selection_changed()
     size = DESIGNER_SIZE
@@ -953,8 +976,12 @@ def designer_timer_outline_clip(c: Clip):
                 app.pointer_moved(p[0] - origin[0], p[1] - origin[1])
             yield Frame(app, size, pointer, pressed=pressed)
 
-    def outline_click(name, y):
-        yield from move((90.0, y))
+    def layers_click(name):
+        row = 1 + layers_panel.names(app).index(name)  # after the form's own
+        y = 104.0 + (row + 0.5) * layers_panel.ROW
+        if name == "ticker":  # under the "Non-visual" title
+            y += 30.0
+        yield from move((170.0, y))
         app.window_moved(*pointer)
         app.press_outline(name)
         yield Frame(app, size, pointer, pressed=True, hold=3)
@@ -962,14 +989,14 @@ def designer_timer_outline_clip(c: Clip):
         yield Frame(app, size, pointer, hold=c.fps)
 
     yield Frame(app, size, pointer, hold=10)
-    # find the Timer in the toolbox and drag it onto the form: it goes to the tray
-    yield from move((110.0, 117.0), 10)
+    # find the Timer in the Insert panel and drag it onto the form: it goes to the tray
+    yield from move(INSERT_SEARCH, 10)
     typed = ""
-    for ch in "tim":
+    for ch in "timer":
         typed += ch
         app.set_toolbox_query(typed)
         yield Frame(app, size, pointer, hold=2)
-    yield from move((60.0, 203.0), 8)
+    yield from move(insert_tile(app, "timer"), 8)
     app.window_moved(*pointer)
     app.press_tool("timer")
     yield Frame(app, size, pointer, pressed=True, hold=3)
@@ -979,19 +1006,24 @@ def designer_timer_outline_clip(c: Clip):
     app.toasts.clear()
     yield Frame(app, size, pointer, hold=int(c.fps * 1.6))
     app.set_toolbox_query("")
-    # the Outline: a control, then the form's own timer under Non-visual
-    yield from outline_click("email", 561.0)
-    yield from outline_click("ticker", 703.0)
+    # the Layers panel: a control, then the form's own timer under Non-visual
+    yield from move((28.0, 112.0), 12)
+    app.toggle_panel("layers")
+    yield Frame(app, size, pointer, pressed=True, hold=3)
+    yield Frame(app, size, pointer, hold=6)
+    yield from layers_click("email")
+    yield from layers_click("ticker")
     yield Frame(app, size, pointer, hold=c.fps)
 
 
 def _form_origin(app, size=None) -> tuple[float, float]:
     """Where the form's top-left corner is in a window of ``size``: the canvas centers the form with its size
     grip and its tray between the docks, under the toolbar and over the status bar."""
-    from pyzed.designer import components, surface
+    from pyzed.designer import components, side_bar, surface
 
     width, height = size or DESIGNER_SIZE
     sizes = {dock: app.layout.sizes[dock] if app.layout.panels_in(dock, app) else 0.0 for dock in ("left", "right")}
+    sizes["left"] += side_bar.width(app)
     form = app.doc.form
     ox, oy = surface.form_origin(app)
     tray = [c.name for c in form.controls if not components.spec(c.type).visual]
@@ -1031,7 +1063,7 @@ def shader_graph_clip(c: Clip):
     out.x, out.y = 540.0, 40.0
     doc.zoom, doc.pan = 0.78, (30.0, 130.0)
     doc.fit_pending = False
-    canvas = (240.0, 101.0)  # the canvas's top-left corner in the window
+    canvas = (296.0, 101.0)  # the canvas's top-left corner in the window
 
     def to_window(x, y):
         vx, vy = doc.to_view(x, y)
@@ -1046,7 +1078,7 @@ def shader_graph_clip(c: Clip):
         ed.set_query(type_[:4])
         tick()
         yield Frame(app, size, pointer, hold=6)
-        start = (70.0, 176.0)  # the first match under the sidebar's search
+        start = (126.0, 176.0)  # the first match under the sidebar's search
         for p in glide(pointer, start, 12):
             pointer = p
             tick()

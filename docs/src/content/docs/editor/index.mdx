@@ -71,7 +71,7 @@ environment:
 
 ```mermaid
 flowchart LR
-    TB[Toolbox] -->|drag or click| CV[Canvas]
+    TB[Insert] -->|drag or click| CV[Canvas]
     CV -->|select| PR[Properties]
     CV -->|double-click| EV[Events]
     EV --> CE[Code editor]
@@ -83,7 +83,7 @@ flowchart LR
     RUN -. prints, events, errors .-> CO[Console]
 ```
 
-1. **Place** controls from the toolbox: drag them onto the form, or click one and then click (or drag a rectangle)
+1. **Place** controls from the Insert panel: drag them onto the form, or click one and then click (or drag a rectangle)
    on the form.
 2. **Arrange** them with the mouse, the keyboard, the smart guides, the alignment tools or a
    [layout container](/pyzed/editor/layouts/).
@@ -122,7 +122,7 @@ flowchart LR
 <NavCards
 	min="13rem"
 	items={[
-		{ title: 'Toolbox and canvas', text: 'Place, select, move, snap, align, the outline.', href: '/pyzed/editor/toolbox-and-canvas/', icon: 'pencil' },
+		{ title: 'Controls and canvas', text: 'Place, select, move, snap, align and the layers.', href: '/pyzed/editor/toolbox-and-canvas/', icon: 'pencil' },
 		{ title: 'Properties', text: 'Every section of the property grid.', href: '/pyzed/editor/properties/', icon: 'setting' },
 		{ title: 'Layouts', text: 'Panels, rows, columns, grids and anchors.', href: '/pyzed/editor/layouts/', icon: 'list-format' },
 		{ title: 'Styles and themes', text: 'Colors, fonts, gradients and the form style.', href: '/pyzed/editor/styles-and-themes/', icon: 'moon' },

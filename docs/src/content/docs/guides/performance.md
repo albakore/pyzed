@@ -53,7 +53,7 @@ their UI fast: start drawing as soon as possible, and don't redo work nobody ask
   when one of them changes.
 - **So are form controls.** A form made in Pyzed Design, running or on the designer's canvas,
   only builds again the controls whose properties changed. The designer does the same with its
-  console, outline and toolbox: its view went from 21 ms to 4.5 ms with an 85-control form and
+  console, layers and components: its view went from 21 ms to 4.5 ms with an 85-control form and
   400 log lines.
 - **Covered windows rest.** A window hidden whole behind others (on X11 and macOS) or minimized
   draws nothing, animations included, and is drawn once when it shows again.

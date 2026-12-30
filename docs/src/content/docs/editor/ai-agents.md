@@ -109,7 +109,7 @@ empties the queue. A run that stops with an error or waits for a sign-in leaves 
 
 Each message carries a short note of where you are (the project and its environment, the open document with its
 controls and code, the selected controls, the handler in the code editor), so "align these" or "validate this
-field" refer to what you are looking at. Pyzed Agent also starts out knowing the toolbox (every type with its
+field" refer to what you are looking at. Pyzed Agent also starts out knowing the controls (every type with its
 props and events), the themes, the `pz.ui` components and Pyzed's best practices, so it builds right away instead
 of looking them up first.
 
@@ -144,7 +144,7 @@ Type <kbd>/</kbd> at the start of the message:
 | Tool | Does |
 | --- | --- |
 | `get_document` | Reads the open form or component: settings, every control with its rect, props, events and style, the selection and the code. |
-| `add_controls`, `add_control`, `update_control`, `remove_controls` | Place a whole layout in one step, or one control; change, move into a container, rename and delete controls. Types and props are checked against the toolbox. |
+| `add_controls`, `add_control`, `update_control`, `remove_controls` | Place a whole layout in one step, or one control; change, move into a container, rename and delete controls. Types and props are checked against the real ones. |
 | `set_form`, `select_controls` | Change the form's title, size, theme or style; select controls so you see them. |
 | `wire_event`, `set_handler`, `set_code` | Connect events and write one handler or the whole module (it must parse). |
 | `new_document`, `save_document` | Create a new form or component next to the open one and open it in a tab; save. |
@@ -218,7 +218,7 @@ panel with the start of the request written for you: finish the sentence and pre
 
 The agent creates `customer.pzform` and `customer.py`, opens them, places and aligns the controls, wires the
 buttons and writes the handlers. With a component it creates the `.pzcomp` and its class, which then shows up
-in the toolbox like any [component](/pyzed/editor/component-designer/).
+in the Insert panel like any [component](/pyzed/editor/component-designer/).
 
 ## Inline assist
 

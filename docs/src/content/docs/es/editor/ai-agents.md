@@ -112,7 +112,7 @@ cola esperando.
 
 Cada mensaje lleva una nota breve de dónde estás (el proyecto y su entorno, el documento abierto con sus controles y
 su código, los controles seleccionados, el manejador del editor de código), así que "alinea estos" o "valida este
-campo" se refieren a lo que tienes delante. Pyzed Agent además empieza sabiendo la caja de herramientas (cada tipo
+campo" se refieren a lo que tienes delante. Pyzed Agent además empieza sabiendo los controles (cada tipo
 con sus props y eventos), los temas, los componentes de `pz.ui` y las buenas prácticas de Pyzed, así que construye
 enseguida en lugar de buscarlos primero.
 
@@ -148,7 +148,7 @@ Escribe <kbd>/</kbd> al principio del mensaje:
 | Herramienta | Hace |
 | --- | --- |
 | `get_document` | Lee el formulario o componente abierto: ajustes, cada control con su rect, props, eventos y estilo, la selección y el código. |
-| `add_controls`, `add_control`, `update_control`, `remove_controls` | Coloca un diseño entero de una vez, o un control; cambia, mueve a un contenedor, renombra y borra controles. Tipos y props se comprueban contra la caja de herramientas. |
+| `add_controls`, `add_control`, `update_control`, `remove_controls` | Coloca un diseño entero de una vez, o un control; cambia, mueve a un contenedor, renombra y borra controles. Tipos y props se comprueban contra los reales. |
 | `set_form`, `select_controls` | Cambia el título, tamaño, tema o estilo del formulario; selecciona controles para que los veas. |
 | `wire_event`, `set_handler`, `set_code` | Conecta eventos y escribe un manejador o el módulo entero (debe ser Python válido). |
 | `new_document`, `save_document` | Crea un formulario o componente junto al abierto y lo abre en una pestaña; guarda. |
@@ -222,8 +222,7 @@ los dos abren el panel con el principio de la petición ya escrito: termina la f
 > Guardar valida el correo y muestra un aviso.
 
 El agente crea `customer.pzform` y `customer.py`, los abre, coloca y alinea los controles, conecta los botones y
-escribe los manejadores. Con un componente crea el `.pzcomp` y su clase, que luego aparece en la caja de
-herramientas como cualquier [componente](/pyzed/es/editor/component-designer/).
+escribe los manejadores. Con un componente crea el `.pzcomp` y su clase, que luego aparece en el panel Insertar como cualquier [componente](/pyzed/es/editor/component-designer/).
 
 ## Asistente en línea
 

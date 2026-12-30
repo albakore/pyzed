@@ -324,6 +324,7 @@ pub enum Kind {
     },
     Board {
         child: Py<Widget>,
+        floating: Option<Py<Widget>>,
         props: crate::board::BoardProps,
     },
     Hover {
@@ -1592,6 +1593,10 @@ pub fn scrub(
 /// of its content, made to fit (a thumbnail): it takes no input. `marquee` ``(x, y, width, height)`` draws a
 /// rectangle over everything (what a dragged selection covers), outside the content too.
 ///
+/// `floating` is a widget that goes next to a part of the content, `floating_at` ``(x, y, width, height)``: over
+/// it, or under it where there is no room. It follows it at its own size whatever the zoom, and hides while that
+/// part is out of sight. `floating_gap` ``(over, under)`` is the space left between them.
+///
 /// Events:
 /// - `on_zoom(zoom)`: The zoom changed by the wheel, a pinch or a fit.
 /// - `on_move(x, y)`: The pointer moved, in the content's coordinates (also outside it, and outside
@@ -1602,7 +1607,7 @@ pub fn scrub(
 #[pyfunction]
 #[pyo3(signature = (content, *, id="board", zoom=1.0, fit=0, fit_area=None, fit_max=1.0, min_zoom=0.1,
     max_zoom=8.0, margin=32.0, inert=false, scrollbar_color=None, marquee=None,
-    marquee_color=None, on_zoom=None, on_move=None, on_press=None,
+    marquee_color=None, floating=None, floating_at=None, floating_gap=(10.0, 10.0), on_zoom=None, on_move=None, on_press=None,
     on_right_press=None, on_release=None))]
 #[allow(clippy::too_many_arguments)]
 pub fn board(
@@ -1620,6 +1625,9 @@ pub fn board(
     scrollbar_color: Any<'_>,
     marquee: Option<(f32, f32, f32, f32)>,
     marquee_color: Any<'_>,
+    floating: Any<'_>,
+    floating_at: Option<(f32, f32, f32, f32)>,
+    floating_gap: (f32, f32),
     on_zoom: Any<'_>,
     on_move: Any<'_>,
     on_press: Any<'_>,
@@ -1637,6 +1645,7 @@ pub fn board(
         py,
         Kind::Board {
             child: child(content)?,
+            floating: floating.as_ref().map(child).transpose()?,
             props: crate::board::BoardProps {
                 id: id.to_string(),
                 zoom,
@@ -1660,6 +1669,12 @@ pub fn board(
                         ),
                         marquee_color,
                     )
+                }),
+                anchor: floating.as_ref().and(floating_at).map(|(x, y, w, h)| {
+                    crate::board::Anchor {
+                        area: iced::Rectangle::new(iced::Point::new(x, y), iced::Size::new(w, h)),
+                        gap: floating_gap,
+                    }
                 }),
                 on_zoom: PyMsg::maybe(&on_zoom),
                 on_move: PyMsg::maybe(&on_move),

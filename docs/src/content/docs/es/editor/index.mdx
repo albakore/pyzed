@@ -71,7 +71,7 @@ Python:
 
 ```mermaid
 flowchart LR
-    TB[Herramientas] -->|arrastrar o clic| CV[Lienzo]
+    TB[Insertar] -->|arrastrar o clic| CV[Lienzo]
     CV -->|seleccionar| PR[Propiedades]
     CV -->|doble clic| EV[Eventos]
     EV --> CE[Editor de código]
@@ -83,7 +83,7 @@ flowchart LR
     RUN -. prints, eventos, errores .-> CO[Consola]
 ```
 
-1. **Coloca** controles desde las herramientas: arrástralos al formulario, o haz clic en uno y luego clic (o arrastra
+1. **Coloca** controles desde el panel Insertar: arrástralos al formulario, o haz clic en uno y luego clic (o arrastra
    un rectángulo) en el formulario.
 2. **Ordénalos** con el ratón, el teclado, las guías inteligentes, las herramientas de alineación o un
    [contenedor de disposición](/pyzed/es/editor/layouts/).
@@ -122,7 +122,7 @@ flowchart LR
 <NavCards
 	min="13rem"
 	items={[
-		{ title: 'Herramientas y lienzo', text: 'Colocar, seleccionar, mover, ajustar, alinear y la estructura.', href: '/pyzed/es/editor/toolbox-and-canvas/', icon: 'pencil' },
+		{ title: 'Controles y lienzo', text: 'Colocar, seleccionar, mover, ajustar, alinear y las capas.', href: '/pyzed/es/editor/toolbox-and-canvas/', icon: 'pencil' },
 		{ title: 'Propiedades', text: 'Cada sección de la grilla de propiedades.', href: '/pyzed/es/editor/properties/', icon: 'setting' },
 		{ title: 'Disposición', text: 'Paneles, filas, columnas, grillas y anclajes.', href: '/pyzed/es/editor/layouts/', icon: 'list-format' },
 		{ title: 'Estilos y temas', text: 'Colores, fuentes, degradados y el estilo del formulario.', href: '/pyzed/es/editor/styles-and-themes/', icon: 'moon' },

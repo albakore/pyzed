@@ -10,7 +10,7 @@ MQTT, un PLC en la red de la fábrica, una banda de pulso, las impresoras y alta
 Cada uno es un [servicio](/pyzed/es/guides/services/): le das manejadores, se conecta en un hilo
 propio y sus eventos llegan a tus manejadores en el hilo de la app, así que pueden cambiar el
 estado de la app en el momento. En [Pyzed Design](/pyzed/es/editor/non-visual-components/) son
-los componentes de la categoría **IoT** de la caja de herramientas.
+los componentes de la categoría **IoT** del panel Insertar.
 
 ![El ejemplo del panel MQTT: los sensores se actualizan a medida que llegan los mensajes](/pyzed/media/iot/dashboard.webp)
 
@@ -211,7 +211,7 @@ permiso al usuario la primera vez.
 
 ![Añadir un cliente MQTT y un puerto serie desde la categoría IoT: van a la bandeja bajo el formulario, y un doble clic abre el manejador del mensaje](/pyzed/media/iot/tray.webp)
 
-Busca **IoT** en la caja de herramientas (o escribe `mqtt`, `serial`, `modbus`...) y haz clic en
+Busca **IoT** en el panel Insertar (o escribe `mqtt`, `serial`, `modbus`...) y haz clic en
 un componente: va a la bandeja bajo el formulario. Sus propiedades son las del servicio (el
 broker, los temas, el puerto, las líneas de lectura...), **Conectar al abrir** lo conecta cuando
 se abre el formulario y **Reconectar (ms)** lo recupera tras un corte. Un doble clic abre el

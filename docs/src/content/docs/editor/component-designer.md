@@ -18,7 +18,7 @@ class, so drawing it and writing it by hand are the same thing, and you can swit
 
 ## Creating one
 
-Press **New component…** at the end of the toolbox or in the ☰ menu (Ctrl+Shift+N), or **New…** (Ctrl+N, the first toolbar button) and pick the **Component** card. Give it
+Press **New component…** at the end of the Insert panel or in the ☰ menu (Ctrl+Shift+N), or **New…** (Ctrl+N, the first toolbar button) and pick the **Component** card. Give it
 a name and a folder; **Inherits from** can start it from another component (see [Inheritance](#inheritance)).
 **Create component** saves both files and opens it. You can also open a `.pzcomp` file:
 
@@ -47,7 +47,7 @@ A component is two files next to each other:
 
 | File | What it holds |
 | --- | --- |
-| `rating.pzcomp` | The layout: the controls placed on it, its size, how it shows in the toolbox and its bindings (JSON). |
+| `rating.pzcomp` | The layout: the controls placed on it, its size, how it shows in the Insert panel and its bindings (JSON). |
 | `rating.py` | The class: its properties, custom events and methods. |
 
 ```python
@@ -83,8 +83,8 @@ With nothing selected, the Properties tab shows the component itself, in collaps
 
 | Section | Fields |
 | --- | --- |
-| **Class** | **Name** (the Python class name, CamelCase), **Description** (the class docstring, shown as the toolbox tooltip) and **Inherits** (a designed component to extend, see [Inheritance](#inheritance)). |
-| **Toolbox** | **Label**, **Icon** (a Lucide name, or pick it from the [icon dialog](/pyzed/editor/properties/#the-icon-dialog)) and **Category**: how the component shows in the toolbox of forms and other components. |
+| **Class** | **Name** (the Python class name, CamelCase), **Description** (the class docstring, shown as the tooltip in the Insert panel) and **Inherits** (a designed component to extend, see [Inheritance](#inheritance)). |
+| **Insert panel** | **Label**, **Icon** (a Lucide name, or pick it from the [icon dialog](/pyzed/editor/properties/#the-icon-dialog)) and **Category**: how the component shows in the Insert panel of forms and other components. |
 | **Layout** | **Width**, **Height**, **Background** (transparent when empty) and **Grid size** of the design surface. |
 | **Inherited** | Only with a base: what comes from each base class, read only. |
 | **Properties** | A row per property (type icon, name and value), and **Public** / **Private** buttons to add one. |
@@ -227,7 +227,7 @@ A component is made to be reused with different values, so its view lets you try
 
 ## Members
 
-Under the Outline, a component's view adds **Members**: what its class brings, read from the code as you write it.
+Under the layers, a component's view adds **Members**: what its class brings, read from the code as you write it.
 
 | Group | What it lists | Click to |
 | --- | --- | --- |
@@ -240,7 +240,7 @@ The **+** of each group adds a property, a method or an event.
 
 ## The script link
 
-The first row of the Outline (the component, or the form in a Form view) shows a **script** icon like Godot's: the
+The first row of the Layers panel (the component, or the form in a Form view) shows a **script** icon like Godot's: the
 `.py` the document is tied to. Click it to open the whole file (<kbd>F7</kbd>). It is muted while there is no code
 yet. A designed component placed on a form or inside another component has its own script icon on its row, which
 opens its class. Components written only in code (a `pz.Component` without a `.pzcomp`) have none: their code makes
@@ -248,7 +248,7 @@ everything, so there is nothing to link.
 
 ## Nesting components
 
-Saved components appear in the toolbox under their category, in forms and in other components. The designer
+Saved components appear in the Insert panel under their category, in forms and in other components. The designer
 finds every `.pzcomp` of the project when it starts, and reloads a component when you save it. Place a `Rating`
 inside a `ProfileCard`, bind its `value` to the card's `score`, and forward its event:
 
@@ -269,15 +269,15 @@ class ProfileCard(SceneComponent, scene="profile_card.pzcomp"):
 
 ![Two cards on a form](../../../../screenshots/designer-component-run.png)
 
-### Child components in the outline
+### Child components in the Layers panel
 
 A child component is an attribute of its parent, and its properties and methods are reachable from it:
 `self.stars.value`, `self.stars.pick(5)`. From a form it works the same way: `form.ada.rate(5)`.
 
-In the **Outline**, the arrow next to a placed component lists its public properties and methods. Click one to
+In the **Layers** panel, the arrow next to a placed component lists its public properties and methods. Click one to
 insert it in the code editor at the cursor (`self.stars.pick()` in a component, `form.ada.rate()` in a form):
 
-![The outline lists the properties and methods of a placed component](../../../../screenshots/designer-component-outline.png)
+![The Layers panel lists the properties and methods of a placed component](../../../../screenshots/designer-component-outline.png)
 
 A property that a designed component changes itself, such as `self.score` above, keeps its value until the
 parent passes a different one, like an exported variable in Godot. A form handler can set it too:

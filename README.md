@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/albakore/pyzed/main/docs/public/media/designer-place-controls.webp" alt="Dragging a button, a text box and a check box from the toolbox onto a form in Pyzed Design" width="100%">
+  <img src="https://raw.githubusercontent.com/albakore/pyzed/main/docs/public/media/designer-place-controls.webp" alt="Dragging a button, a text box and a check box from the Insert panel onto a form in Pyzed Design" width="100%">
 </p>
 
 ## What is Pyzed

@@ -22,6 +22,7 @@ os.environ["PYZED_CONFIG_DIR"] = tempfile.mkdtemp(prefix="pyzed-shots-")
 
 import pyzed as pz  # noqa: E402
 from pyzed import designer  # noqa: E402
+from pyzed.designer import trust  # noqa: E402
 
 pz.ui.base.KEY_STYLE = "words"
 
@@ -41,6 +42,7 @@ def login():
 
 def save(app, name, size=SIZE):
     app.toasts.clear()
+    app.window_size = size
     app.screenshot(OUT / f"editor-{name}.png", size=size, scale=SCALE)
     print("wrote", f"editor-{name}.png")
 
@@ -193,7 +195,28 @@ def outline():
     app.doc.form["remember"].locked = True
     app.doc.select("remember")
     app._selection_changed()
+    app.layout.show("layers")
     save(app, "outline")
+
+
+@shot
+def insert():
+    app = login()
+    app.doc.select(None)
+    app._selection_changed()
+    app.layout.toggle("right")
+    app.layout.sizes["left"] = 330.0
+    save(app, "insert", size=(1000, 640))
+
+
+@shot
+def quick_bar():
+    app = login()
+    app.layout.toggle("right")
+    app.doc.select("sign_in")
+    app._selection_changed()
+    app.toggle_quick_menu("prop:variant")
+    save(app, "quick-bar", size=(1000, 640))
 
 
 @shot
@@ -226,13 +249,15 @@ def project_picker():
         (folder / name / "ui").mkdir(parents=True)
         (folder / name / ".venv").mkdir()
         (folder / name / "pyproject.toml").write_text(f'[project]\nname = "{name}"\nversion = "0.1.0"\n'
+                                                       'dependencies = ["pyzed-ui"]\n'
                                                        '[tool.pyzed]\nui = "ui"\n')
     app = login()
     for name in ("weather", "notes", "shop"):
+        trust.trust(folder / name)
         app.projects.open(str(folder / name))
     app.projects.close_project(folder / "weather")
     app.picker_projects.open()
-    save(app, "project-picker", size=(1100, 420))
+    save(app, "project-picker", size=(1360, 560))
 
 
 @shot

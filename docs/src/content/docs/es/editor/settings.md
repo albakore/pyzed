@@ -127,7 +127,7 @@ ajustar sin tocar su código. Mientras un proyecto elige su propio
 renderizador, Ejecutar arranca siempre el formulario en su propio proceso, porque la ventana del diseñador ya tiene
 el suyo.
 
-## Apariencia
+## General
 
 | Ajuste | Qué hace |
 | --- | --- |
@@ -135,6 +135,7 @@ el suyo.
 | **Idioma** | *Idioma del sistema*, English o Español: el idioma de los menús y paneles. |
 | **Barra de herramientas** | Muestra u oculta la barra de herramientas. |
 | **Barra de estado** | Muestra u oculta la barra de estado. |
+| **Barra lateral** | Cómo se eligen los paneles del dock izquierdo: una columna de iconos con su nombre, solo los iconos, o pestañas sobre el dock. |
 | **Ventana de bienvenida** | Abre la [ventana de bienvenida](/pyzed/es/editor/examples/) al iniciar (activada por defecto). |
 | **Marco de ventana propio** | Activado por defecto: Pyzed Design dibuja su propia barra de título y botones de ventana, con el estilo de tu sistema. Desactívalo para usar el marco del sistema (se aplica la próxima vez que se abre). |
 | **Marco de la vista previa** | El marco de ventana que el lienzo muestra alrededor del formulario: el de este sistema, macOS, Windows 11, GNOME, Ubuntu o KDE Plasma. |
@@ -163,7 +164,8 @@ nombre suele decir *Mono* o *Code*). Para la interfaz se ve mejor una fuente con
 | **Mostrar la cuadrícula** | La cuadrícula de puntos del lienzo (también <kbd>G</kbd>). |
 | **Ajustar a la cuadrícula** | Redondea posiciones y tamaños a la cuadrícula. |
 | **Guías inteligentes** | Alinea con otros controles al arrastrar. |
-| **Ojo de la estructura** | **Oculto al ejecutar** (lo normal): el ojo apaga Visible; el control tampoco se ve en el lienzo, salvo mientras está seleccionado. **Oculto solo en el editor**: el ojo lo oculta solo en el lienzo y al ejecutar el formulario se sigue viendo. |
+| **Barra rápida** | Lo que más se usa, junto al control seleccionado; ver [La barra rápida](/pyzed/es/editor/toolbox-and-canvas/#la-barra-rápida). |
+| **Ojo de las capas** | **Oculto al ejecutar** (lo normal): el ojo apaga Visible; el control tampoco se ve en el lienzo, salvo mientras está seleccionado. **Oculto solo en el editor**: el ojo lo oculta solo en el lienzo y al ejecutar el formulario se sigue viendo. |
 | **Mostrar todos los controles ocultos** | Dibuja atenuados todos los controles con Visible apagado. Apagado (lo normal), un control oculto solo aparece mientras él o algo dentro de él está seleccionado. |
 | **Cuadrícula de los formularios nuevos** | El paso de cuadrícula (2 a 64) que reciben los formularios y componentes que creas. Luego cada formulario conserva el suyo en Propiedades. |
 

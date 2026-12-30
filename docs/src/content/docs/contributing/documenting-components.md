@@ -48,7 +48,7 @@ falls back to them. The repository's style:
   converts both to Markdown (an inline code span and a fenced `python` block).
 - No `Args:`/`Returns:` sections: parameters are described in `api_docs_*.py` (below), so the docstring
   stays short.
-- Designer `Prop`s have no docstring: the `description` of the `Component` (one sentence) is the toolbox
+- Designer `Prop`s have no docstring: the `description` of the `Component` (one sentence) is the Insert panel's
   tooltip and the subtitle in the property grid.
 
 ```python
@@ -251,7 +251,7 @@ and reference it from the page with a relative path:
 
 The large screenshots of the editor (`docs/screenshots/`) are made by `examples/screenshots.py`. Its
 `designer-components.png` places **every registered component** on one form, so regenerate it when you add
-one to the toolbox:
+one to the Insert panel:
 
 ```bash
 python examples/screenshots.py
@@ -272,8 +272,8 @@ Besides the generated pages, update the hand-written ones the component affects:
 - The **Components** guide page of its family (`components/forms.md`, `components/controls.md`…): add it to
   the example and to the *Component / Purpose* table.
 - The list of built-in controls in [Visual designer → Components](/pyzed/guides/designer/#components) and the
-  [Toolbox and canvas](/pyzed/editor/toolbox-and-canvas/) page of the Pyzed Design manual, when it joins the
-  toolbox.
+  [Controls and canvas](/pyzed/editor/toolbox-and-canvas/) page of the Pyzed Design manual, when it joins the
+  Insert panel.
 - The [Pyzed Design](/pyzed/editor/) manual, if the control adds editor behavior (a new property editor, a new kind of
   container).
 
@@ -304,7 +304,7 @@ under `## [Unreleased]` in `CHANGELOG.md`, in the section it belongs to:
 
 ### Features
 
-- **Rating**: a row of stars in `pyzed.ui` (`ui.rating`) and in the designer's toolbox, with a `change` event.
+- **Rating**: a row of stars in `pyzed.ui` (`ui.rating`) and in the designer's Insert panel, with a `change` event.
 ```
 
 Notes written under `[Unreleased]` are kept and merged when the release is cut. The site's

@@ -68,7 +68,7 @@ comandos; los más usados están también en la barra de herramientas.
 | Agrupar / Desagrupar | <kbd>Ctrl</kbd>+<kbd>G</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> |
 | Agrupar en una fila / en una columna / en una cuadrícula | |
 | Añadir auto layout | <kbd>Shift</kbd>+<kbd>A</kbd> |
-| Renombrar | <kbd>F2</kbd>, en el lienzo; ver [La estructura](/pyzed/es/editor/toolbox-and-canvas/#la-estructura) |
+| Renombrar | <kbd>F2</kbd>, en el lienzo; ver [El panel Capas](/pyzed/es/editor/toolbox-and-canvas/#el-panel-capas) |
 | Traer adelante / Enviar atrás | <kbd>Ctrl</kbd>+<kbd>]</kbd> / <kbd>Ctrl</kbd>+<kbd>[</kbd>; ver [Orden z](/pyzed/es/editor/toolbox-and-canvas/#orden-z) |
 | Traer al frente / Enviar al fondo | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>]</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>[</kbd> |
 | Editar orden de tabulación | también en la barra de herramientas; ver [Orden de tabulación](/pyzed/es/editor/toolbox-and-canvas/#orden-de-tabulación) |
@@ -86,6 +86,7 @@ comandos; los más usados están también en la barra de herramientas.
 | Zoom al 100 % / Ajustar a la ventana / Zoom a la selección | <kbd>Ctrl</kbd>+<kbd>0</kbd> / <kbd>Shift</kbd>+<kbd>1</kbd> / <kbd>Shift</kbd>+<kbd>2</kbd> | El formulario a su tamaño, entero, o lo que está seleccionado. |
 | Cuadrícula | <kbd>G</kbd> | Muestra u oculta la cuadrícula de puntos. |
 | Ajustar a la cuadrícula, Guías inteligentes | | Activan o desactivan el snap y las guías de alineación. |
+| Barra rápida | | La barra con lo que más se usa junto al control seleccionado; ver [La barra rápida](/pyzed/es/editor/toolbox-and-canvas/#la-barra-rápida). |
 | Mostrar todos los controles ocultos | | Dibuja atenuados en el lienzo todos los controles ocultos. Apagado, uno oculto solo aparece mientras está seleccionado. |
 | **Vista previa ›** Con tema…, con idioma… | | Muestra el lienzo (y la próxima ejecución) con otro tema o idioma sin cambiar el formulario (marcada mientras está activa). Consulta [Vista previa con otro tema o idioma](/pyzed/es/editor/data-binding/#vista-previa-con-otro-tema-o-idioma). |
 | Vista previa del marco de ventana… | | Muestra el formulario en el lienzo con el marco de ventana de otra plataforma: macOS, Windows 11, GNOME, Ubuntu o KDE Plasma (marcada mientras no es el de este sistema). |
@@ -136,7 +137,7 @@ Bajo las pestañas de documentos, en grupos de izquierda a derecha:
 **Abrir** y **Guardar** están en el menú ☰ y en <kbd>Ctrl</kbd>+<kbd>O</kbd> y <kbd>Ctrl</kbd>+<kbd>S</kbd>. Cada botón
 tiene un tooltip con su atajo, y las herramientas de edición se desplazan de lado cuando la ventana es estrecha (**Imán**, **Guías** y
 **Cuadrícula** pasan a ser iconos para dejarles sitio). Ocúltala con **Ver → Interfaz → Barra de herramientas**. Ver
-[Herramientas y lienzo](/pyzed/es/editor/toolbox-and-canvas/#alinear-distribuir-e-igualar-tamaños).
+[Controles y lienzo](/pyzed/es/editor/toolbox-and-canvas/#alinear-distribuir-e-igualar-tamaños).
 
 ## Paleta de comandos
 
@@ -153,7 +154,7 @@ cerrar. También llega a los comandos que no tienen menú, como los de Editar.
 
 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> es la paleta de componentes: una lista con búsqueda difusa de todos
 los componentes con su categoría. <kbd>Enter</kbd> añade el resaltado, centrado en el formulario, y lo selecciona.
-Desde un contenedor (su **+** en la estructura, o **Add inside…**), lo añade dentro de ese contenedor.
+Desde un contenedor (su **+** en el panel Capas, o **Add inside…**), lo añade dentro de ese contenedor.
 
 ## Diálogo de atajos de teclado
 
@@ -164,12 +165,14 @@ buscador. Ver la [tabla completa](/pyzed/es/editor/keyboard-shortcuts/).
 
 ## Paneles y docks
 
-Ocho paneles viven en cuatro docks alrededor del lienzo:
+Los paneles viven en cuatro docks alrededor del lienzo:
 
 | Panel | Dock por defecto | Muestra |
 | --- | --- | --- |
-| **Herramientas** | Izquierdo | La caja de herramientas y la estructura. |
+| **Insertar** | Izquierdo | Todo lo que puedes colocar, con su dibujo. |
+| **Capas** | Izquierdo | Lo que hay en el formulario, en árbol. |
 | **Proyecto** | Izquierdo | Los archivos del proyecto. |
+| **Buscar** | Izquierdo | [Buscar en el proyecto](/pyzed/es/editor/code-editor/#buscar-en-el-proyecto). |
 | **Dependencias** | Izquierdo | Dependencias, ruff y ty (solo con un proyecto abierto). |
 | **Propiedades** | Derecho | La grilla de propiedades. |
 | **Eventos** | Derecho | Los eventos de la selección. |
@@ -177,13 +180,16 @@ Ocho paneles viven en cuatro docks alrededor del lienzo:
 | **Código** | Inferior | El editor de código (solo mientras hay un manejador o el archivo abierto). |
 | **Consola** | Inferior | La consola (cuando tiene algo que mostrar). |
 
-Cada dock muestra una pestaña a la vez. Al final de la barra de pestañas:
+Los paneles del dock izquierdo se eligen en la **barra lateral**, la columna de iconos en el borde de la ventana: pulsa
+uno para ver su panel y púlsalo otra vez para cerrar el dock. El clic derecho en un icono abre su menú, igual que el
+**⋯** junto al título del panel. Los demás docks tienen pestañas y muestran una a la vez. Al final de la barra de
+pestañas:
 
 - el **botón del dock** abre un menú para **Mover *panel* a** el dock izquierdo, derecho, inferior o superior, al
   **Centro** (junto a las pestañas de formularios), a una **Ventana nueva**, u **Ocultar el panel**;
 - la **×** oculta el dock (vuelve a mostrarlo con su atajo o con el menú Ver).
 
-Cualquier pestaña va a cualquier sitio: arrastra la pestaña de un panel o de un formulario para reordenarla, sobre otra
+Cualquier pestaña va a cualquier sitio, y también un icono de la barra lateral: arrastra la pestaña de un panel o de un formulario para reordenarla, sobre otra
 fila o sobre un dock o el centro para moverla allí, o fuera de la ventana para que flote en una ventana propia; suelta
 más pestañas sobre una ventana para apilarlas. El sitio de destino se ilumina mientras arrastras. En una ventana
 propia, el botón del dock ofrece **Devolver todo a los paneles laterales** y la **×** hace lo mismo.
@@ -198,8 +204,10 @@ Guardar la distribución como…** los conserva como una distribución de trabaj
 ```mermaid
 flowchart LR
     subgraph Izquierdo
-        Herramientas
+        Insertar
+        Capas
         Proyecto
+        Buscar
         Dependencias
     end
     subgraph Centro
@@ -220,7 +228,7 @@ flowchart LR
 :::tip
 En una pantalla ancha, mueve **Eventos** al dock izquierdo (o al superior) para ver Propiedades y Eventos a la vez;
 en una pequeña, oculta el dock izquierdo con <kbd>Ctrl</kbd>+<kbd>B</kbd> mientras programas y usa
-<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> para añadir controles sin la caja de herramientas.
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> para añadir controles sin el panel Insertar.
 :::
 
 ## Notificaciones

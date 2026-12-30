@@ -227,7 +227,7 @@ A **≠** next to a name says the controls have different values there. The fiel
 
 ## The form
 
-Click an empty spot of the canvas, or the first row of the outline, to edit the form itself.
+Click an empty spot of the canvas, or the first row of the Layers panel, to edit the form itself.
 
 | Section | Field | Meaning |
 | --- | --- | --- |

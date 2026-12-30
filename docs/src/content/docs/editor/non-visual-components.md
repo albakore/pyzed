@@ -8,13 +8,13 @@ sidebar:
 Some parts of an app have **properties and events but nothing to show**: a timer that ticks, a folder you watch,
 a command running in the background. Visual Basic and Qt Designer kept them in a **tray under the form**, and Pyzed
 Design does the same. They are not drawn on the form, neither while you design nor when it runs: they only appear
-in the tray and in the **Outline**, where they belong to the form.
+in the tray and in the **Layers** panel, where they belong to the form.
 
-![Adding a Timer, a File watcher and a Web request from the toolbox: each one goes to the tray under the form, and a double click opens its tick handler](/pyzed/media/services/tray.webp)
+![Adding a Timer, a File watcher and a Web request from the Insert panel: each one goes to the tray under the form, and a double click opens its tick handler](/pyzed/media/services/tray.webp)
 
 ## Adding one
 
-1. Find it in the toolbox, under **Components**, **System** or **IoT** (or type its name in **Search components…**).
+1. Find it in the Insert panel, under **Components**, **System** or **IoT** (or type its name in its search).
    The IoT ones talk to devices: serial ports, MQTT, WebSockets, Modbus, Bluetooth LE and the local network
    (see [IoT and devices](/pyzed/guides/iot/)).
 2. **Click it**: it goes straight to the tray, selected, with its properties on the right. Dragging it onto the
@@ -28,7 +28,7 @@ in the tray and in the **Outline**, where they belong to the form.
 | Double-click a chip | Opens the handler of its main event. |
 | Right-click a chip | View code, Help, Cut, Copy, Duplicate, Enable or Disable, Delete. |
 
-In the **Outline**, non-visual components are listed after the controls, under **Non-visual**. They have no
+In the **Layers** panel, non-visual components are listed after the controls, under **Non-visual**. They have no
 position, size, style or animations: only their own properties and **Enabled** (a disabled component raises no
 events). Copy, paste, undo and rename work as with any control, and renaming one renames its handlers.
 

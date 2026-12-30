@@ -399,7 +399,7 @@
   {
    "slug": "contributing/adding-components",
    "title": "Adding a component to the editor",
-   "description": "Add a component to Pyzed step by step: a pyzed.ui function and its Rust widget, a toolbox entry with properties and events, saved forms and tests.",
+   "description": "Add a component to Pyzed step by step: a pyzed.ui function and its Rust widget, a designer entry with properties and events, saved forms and tests.",
    "path": "docs/src/content/docs/contributing/adding-components.md"
   },
   {
@@ -704,8 +704,8 @@
   },
   {
    "slug": "editor/toolbox-and-canvas",
-   "title": "Toolbox and canvas",
-   "description": "Place, select, move, resize and arrange controls in Pyzed Design: snapping, smart guides, alignment, z-order and the outline of your form.",
+   "title": "Controls and canvas",
+   "description": "Place, select, move, resize and arrange controls in Pyzed Design: the Insert panel, the quick bar, snapping, smart guides, alignment, z-order and the layers of your form.",
    "path": "docs/src/content/docs/editor/toolbox-and-canvas.mdx"
   },
   {
@@ -1911,7 +1911,7 @@
   {
    "slug": "reference/designer",
    "title": "Visual designer (pyzed.designer)",
-   "description": "API reference for pyzed.designer: run, open and build forms from Python code, and register toolbox components and templates.",
+   "description": "API reference for pyzed.designer: run, open and build forms from Python code, and register components and templates.",
    "path": "docs/src/content/docs/reference/designer.md"
   },
   {
@@ -3721,7 +3721,7 @@
     }
    },
    "pyzed.Component": {
-    "desc": "Base class for custom components, like React components: annotated class attributes are props, other attributes are state kept between renders, `render()` returns widgets and `events` declares custom events raised with `self.emit(name, value)`. Calling the class returns a widget. Components appear in the designer's toolbox. See [Custom components](/pyzed/guides/components/).",
+    "desc": "Base class for custom components, like React components: annotated class attributes are props, other attributes are state kept between renders, `render()` returns widgets and `events` declares custom events raised with `self.emit(name, value)`. Calling the class returns a widget. Components appear in the designer's Insert panel. See [Custom components](/pyzed/guides/components/).",
     "example": "\n            class Rating(pz.Component):\n                value: int = 0\n                events = {\"change\": \"A star was picked.\"}\n\n                def render(self):\n                    return pz.row([pz.text(\"★\").on(click=lambda i=i: self.emit(\"change\", i)) for i in range(1, 6)])\n\n            Rating(value=3, on_change=lambda e: print(e.value))\n        ",
     "params": {
      "args": "Props, in declaration order (or the children, when the class has a `children` prop).",

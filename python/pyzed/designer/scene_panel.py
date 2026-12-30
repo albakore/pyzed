@@ -159,11 +159,11 @@ def component_rows(d: "Designer", t: Theme) -> List[Any]:
                                    mono=True, theme=t), t, tip="The Python class name (CamelCase)."),
             field(tr("Description"), ui.input(scene.description, lambda v: _guard(d, lambda: doc.set_description(v)),
                                           placeholder=tr("What it is for"), theme=t), t,
-                  tip="The docstring of the class; the toolbox shows it as a tooltip."),
+                  tip="The docstring of the class; the Insert panel shows it as a tooltip."),
             field(tr("Inherits"), _base_picker(d, t), t,
                   tip="A designed component to extend: this one gets its controls, properties, events and methods."),
         ]), icon="braces"),
-        ui.AccordionSection("toolbox", tr("Toolbox"), _stack([
+        ui.AccordionSection("toolbox", tr("Insert panel"), _stack([
             field(tr("Shown as"), ui.input(scene.label, scene_setter("label"), placeholder=_spaced(scene.name),
                                     theme=t), t),
             field(tr("Icon"), _icon_editor(d, scene.icon, scene_setter("icon"), t, placeholder="component", size="md"),
