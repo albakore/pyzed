@@ -4048,6 +4048,7 @@ dependencies = [
  "tauri-winrt-notification",
  "tray-icon",
  "two-face",
+ "unicode-segmentation",
  "winit",
  "zbus",
  "zip",

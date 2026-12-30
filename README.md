@@ -144,7 +144,7 @@ More in [Create a project](https://albakore.github.io/pyzed/getting-started/new-
 ## Pyzed Design
 
 A visual designer made with Pyzed, with Zed's interface: drag components onto a grid with anchors, edit their
-properties and styles, double-click to write the code of each event and press **F5** to run it.
+properties and styles, write their texts in place, press Enter to write the code of each event and **F5** to run it.
 
 <table>
 <tr>

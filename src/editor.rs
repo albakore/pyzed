@@ -35,6 +35,7 @@ use crate::app::Message;
 use crate::editor_widgets::{self, Boxes, Caret, EditorInput, Minimap};
 use crate::highlighter::{self, Highlighter};
 use crate::sticky::{Probe, StickyLeft};
+use crate::text_edit::Marked;
 use crate::widget::EditorProps;
 
 type Paragraph = <iced::Renderer as core_text::Renderer>::Paragraph;
@@ -1251,7 +1252,8 @@ pub fn view<'a>(state: &'a EditorState, props: &EditorProps) -> Element<'a, Mess
             lines * props.line_height + 2.0 * PAD_Y + bar + padding.top + padding.bottom,
         );
     }
-    container(responsive(move |size| body(state, &props, size)))
+    let hint = Hint::new(props.placeholder.as_deref());
+    container(responsive(move |size| body(state, &props, &hint, size)))
         .padding(padding)
         .width(width)
         .height(height)
@@ -1260,6 +1262,29 @@ pub fn view<'a>(state: &'a EditorState, props: &EditorProps) -> Element<'a, Mess
             ..Default::default()
         })
         .into()
+}
+
+/// What an empty editor shows.
+enum Hint {
+    None,
+    Text(String),
+    /// Written on the canvas of the designer: it goes where the placeholder does.
+    Written(Arc<crate::text_edit::Props>, String, String),
+}
+
+impl Hint {
+    fn new(placeholder: Option<&str>) -> Self {
+        let Some(text) = placeholder else {
+            return Self::None;
+        };
+        match crate::text_edit::marked(text) {
+            Marked::No => Self::Text(text.to_owned()),
+            Marked::Again(text) | Marked::Spot(_, text) => Self::Text(text),
+            Marked::Here(edit, before, after) => {
+                Self::Written(edit, before.to_owned(), after.to_owned())
+            }
+        }
+    }
 }
 
 /// The line comment prefix of a language (by file extension or name).
@@ -1766,7 +1791,12 @@ fn bracket_boxes(
         .collect()
 }
 
-fn body<'a>(state: &'a EditorState, props: &Arc<EditorProps>, size: Size) -> Element<'a, Message> {
+fn body<'a>(
+    state: &'a EditorState,
+    props: &Arc<EditorProps>,
+    hint: &Hint,
+    size: Size,
+) -> Element<'a, Message> {
     let lh = props.line_height;
     let line_count = state.content.line_count().max(1);
     // The minimap sits left of the vertical scrollbar, so it reserves the bar's width too.
@@ -2169,8 +2199,33 @@ fn body<'a>(state: &'a EditorState, props: &Arc<EditorProps>, size: Size) -> Ele
             }
             out
         });
-    if let Some(p) = &props.placeholder {
-        editor = editor.placeholder(p.clone());
+    let mut in_place = None;
+    match hint {
+        Hint::None => {}
+        Hint::Text(text) => editor = editor.placeholder(text.clone()),
+        Hint::Written(edit, before, after) => {
+            let format = iced::advanced::widget::text::Format {
+                width: Length::Fill,
+                size: Some(Pixels(props.size)),
+                font: Some(props.font),
+                line_height: LineHeight::Absolute(Pixels(lh)),
+                wrapping: Wrapping::WordOrGlyph,
+                ..Default::default()
+            };
+            let edit = Arc::clone(edit);
+            let field =
+                crate::text_edit::Field::new(edit, (before, after), format, placeholder_color);
+            in_place = Some(
+                container(field)
+                    .padding(Padding {
+                        top: PAD_Y,
+                        bottom: PAD_Y,
+                        left: PAD_LEFT,
+                        right: PAD_RIGHT,
+                    })
+                    .into(),
+            );
+        }
     }
     let editor = editor.highlight_with::<Highlighter>(highlight, highlighter::Highlight::to_format);
 
@@ -2226,6 +2281,7 @@ fn body<'a>(state: &'a EditorState, props: &Arc<EditorProps>, size: Size) -> Ele
         }
     }
     layers.push(editor.into());
+    layers.extend(in_place);
 
     // Visible whitespace: a copy of the text where only spaces and tabs are drawn.
     if let (Some(color), None) = (props.whitespace, wrap_width) {

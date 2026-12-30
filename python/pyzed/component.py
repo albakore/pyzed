@@ -310,8 +310,8 @@ _state_of = _core.snapshot_state
 
 def _token() -> tuple:
     """What every drawing depends on: theme, language, window size, styles and code."""
-    return (id(_theme.current()), _i18n.language(), _style._viewport, _style._screen, _style._named_version,
-            _style._rules_version, _hot_reload.generation)
+    return (id(_theme.current()), _i18n.language(), _i18n._version, _style._viewport, _style._screen,
+            _style._named_version, _style._rules_version, _hot_reload.generation)
 
 
 class _Drawn(typing.NamedTuple):

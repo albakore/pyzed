@@ -221,7 +221,7 @@ def editor_for(d: "Designer", prop: Prop, value: Any, on_change: Callable[[Any],
         return list_editor(value, on_change, t)
     if kind == "rows" and key not in d.text_editors:
         return rows_editor(value, on_change, t)
-    if kind in ("multiline", "list", "rows"):
+    if kind in ("multiline", "list", "rows") or _has_lines(prop, value):
         return text_area(d, key, value, on_change, t)
     if kind == "color":
         return prop_color_editor(d, value, on_change, key, t)
@@ -282,6 +282,11 @@ def path_editor(d: "Designer", prop: Prop, value: Any, on_change: Callable[[Any]
 
 
 TALL_KINDS = ("multiline", "list", "rows", "typed")
+
+
+def _has_lines(prop: Prop, value: Any) -> bool:
+    """Whether a text that takes one line in the panel has several (written on the canvas with Shift+Enter)."""
+    return prop.kind == "text" and "\n" in str(value or "")
 
 
 def typed_editor(d: "Designer", prop: Prop, value: Any, on_change: Callable[[Any], Any], key: str, t: Theme) -> Any:
@@ -608,7 +613,7 @@ def control_properties(d: "Designer", t: Theme) -> List[Any]:
             value = c.props.get(prop.name, prop.default)
             key = f"{c.name}.{prop.name}"
             rows.append(prop_row(prop.title, editor_for(d, prop, value, d.prop_setter(c.name, prop), key, t), t,
-                                 tip=_help.prop_doc(c.type, prop.name) or None, tall=prop.kind in TALL_KINDS,
+                                 tip=_help.prop_doc(c.type, prop.name) or None, tall=prop.kind in TALL_KINDS or _has_lines(prop, value),
                                  end=_text_toggle(d, prop, key, t), state=prop_state(d, c, prop)))
         if group == "Data":
             rows.extend(data)
@@ -957,7 +962,7 @@ def events(d: "Designer", t: Theme) -> Any:
             theme=t)
 
     builtin = [row(e) for e in doc.events_of(target) if e not in custom]
-    builtin.append(_core.container(ui.label(tr("Double-click an event, or a control on the form, to write its code."),
+    builtin.append(_core.container(ui.label(tr("Double-click an event, or press Enter on a control, to write its code."),
                                             size="xs", color="text_muted", theme=t), padding=(6, 0)))
     sections = [("events:builtin", tr("Built-in events"), _core.column(builtin, width="fill",
                                                                        spacing=spacing.ROW_GAP))]

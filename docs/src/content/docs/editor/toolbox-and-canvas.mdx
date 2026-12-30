@@ -138,13 +138,54 @@ control when the canvas moves and goes away while you drag.
 
 | Selection | The bar has |
 | --- | --- |
-| **One control** | Its type (press it to **turn it into** another one), its main choices (a button's variant, a heading's level), its color and its icon; the code of its main event, duplicate, ask the agent to change it, delete and **⋯** (the [context menu](#the-context-menu)). A container also has **+** to add something inside. |
+| **One control** | Its type (press it to **turn it into** another one), its main choices (a button's variant, a heading's level), its color and its icon; **writing its text**, the code of its main event (the lightning), duplicate, ask the agent to change it, delete and **⋯** (the [context menu](#the-context-menu)). A container also has **+** to add something inside. |
 | **Several controls** | Align, distribute (three or more), group in a row, in a column or in a panel, duplicate, ask the agent and delete. |
 
 **Turn into** keeps the control's name, place, size, style, events and the properties both types have: a drop-down
 becomes a radio group with the same options, a text box becomes a text area with the same placeholder.
 
 To work without it, turn off **View → Canvas → Quick bar**.
+
+## Writing on the canvas
+
+Double-click a text to write it in place: what a label, a button or a check box says, the title of a card, the hint of
+an empty text box, or the title bar over the form. It keeps its font, size and color while you write, and a label or
+a button grows with it until it meets the edge of what holds it.
+
+<Media clip="designer-write-text" alt="On the login form, a double click on the title writes a new one, Tab goes to the next text, and the button grows with its new text, turns italic and is translated" caption="Double-click a text to write it; Tab goes on to the next one." />
+
+In a control with several texts, the double click writes the one under the pointer: a tab, an option of a radio group,
+a step, a cell of a table, an item of a tree or of a timeline, the title or the message of a callout. Markdown shows its
+source while you write it.
+
+| Keys | While you write |
+| --- | --- |
+| <kbd>Enter</kbd>, or a click outside | Ends and keeps the text. In a text area and in Markdown <kbd>Enter</kbd> starts a line, and <kbd>Ctrl</kbd>+<kbd>Enter</kbd> ends. |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Starts a line in a label, a heading, a callout or an empty state. |
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Goes on to the next text, or to the one before: in the same control or in the next one. |
+| <kbd>Ctrl</kbd>+<kbd>B</kbd>, <kbd>Ctrl</kbd>+<kbd>I</kbd> | Bold, italic. |
+| <kbd>Esc</kbd> | Leaves the text as it was. |
+
+<kbd>Ctrl</kbd>+<kbd>Enter</kbd> with a control selected starts writing without the mouse, and so do **Edit text** in the
+[context menu](#the-context-menu) and the cursor button of the quick bar. What you write is one undo step, and it is the
+same property you see in the [Properties panel](/pyzed/editor/properties/).
+
+A control that shows no text (a slider, an image) opens the [code of its main event](/pyzed/editor/events/#faster-ways-in)
+with the double click, and a component of yours opens in its tab.
+
+### The bar of the text
+
+While you write, the quick bar is the one of the text:
+
+![The bar over a text being written: font, size, bold, italic, color, alignment, translation and data](../../../../screenshots/editor-text-bar.png)
+
+- **Font, size, bold, italic and color** of the control, and the **alignment** of a label or a heading. In a control
+  with several texts, the first menu goes from one to another.
+- **Translate** (the two letters) moves the text to the [translation files](/pyzed/editor/data-binding/#translatable-texts)
+  of the form and saves its key in its place, so you never write `@keys` by hand. The same menu then lists the
+  languages: pick one and write the text in it, with the form shown in that language, or **Add a language…**.
+- **Show data instead of this text** (the cylinder) [binds](/pyzed/editor/data-binding/) the text to a field of
+  `form.data`.
 
 ## Moving and resizing
 
@@ -278,6 +319,7 @@ Right-click a control on the canvas, its row in the Layers panel or a container'
 
 | Entry | Does |
 | --- | --- |
+| **Edit text** | [Writes the text](#writing-on-the-canvas) of the control on the canvas (controls that show one). |
 | **View code** | Opens the handler of the control's main event (or opens a designed component in its own tab). |
 | **Help** | Opens the control's page in the [reference](/pyzed/editor/reference/) (<kbd>Shift</kbd>+<kbd>F1</kbd>). |
 | **Add inside…** | Containers only: the Add control list, adding inside this container. |

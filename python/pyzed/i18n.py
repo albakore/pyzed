@@ -40,13 +40,12 @@ _catalogs: Dict[str, Dict[str, Any]] = {}
 _language = "en"
 _fallback = "en"
 _listeners: List[Callable[[str], Any]] = []
-#: Replaced whenever a text can read differently: what was looked up before is out of date.
-_state = object()
+_version = 0  # goes up whenever a text can read differently, so what was drawn with the old ones is drawn again
 
 
 def _changed() -> None:
-    global _state
-    _state = object()
+    global _version
+    _version += 1
 
 
 def normalize(language: str) -> str:

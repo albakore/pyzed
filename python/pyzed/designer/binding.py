@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Sequence, Tuple, Union
 
 from .. import i18n
+from . import catalogs
 
 #: The property each control type binds, and whether the user changes it (two-way).
 BIND_PROPS: Dict[str, Tuple[str, bool]] = {
@@ -262,14 +263,7 @@ def translate(value: Any, language: Optional[str] = None) -> Any:
 def load_texts(path: Optional[Union[str, Path]]) -> list:
     """Loads the translation catalogs of the form at ``path``: ``locales/`` next to it and in the folders
     above, up to the project root. Returns the languages found."""
-    if path is None:
-        return []
     found: list = []
-    folder = Path(path).resolve().parent
-    for candidate in (folder, *folder.parents):
-        locales = candidate / "locales"
-        if locales.is_dir():
-            found += [lang for lang in i18n.load(locales) if lang not in found]
-        if (candidate / "pyproject.toml").exists() or (candidate / ".git").exists():
-            break
+    for folder in catalogs.folders(Path(path) if path is not None else None):
+        found += [lang for lang in i18n.load(folder) if lang not in found]
     return found

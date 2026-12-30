@@ -17,7 +17,7 @@ The editor shows either **one handler** or the **whole code file**:
 
 | Mode | How to get there | Title |
 | --- | --- | --- |
-| One handler | Double-click a control or an event, <kbd>Enter</kbd> on a selected control, **View code**, a method in the [Component panel](/pyzed/editor/component-designer/#the-component-panel). | `login.py › sign_in_click()` |
+| One handler | <kbd>Enter</kbd> on a selected control, a double click on an event, **View code**, a method in the [Component panel](/pyzed/editor/component-designer/#the-component-panel). | `login.py › sign_in_click()` |
 | Whole file | <kbd>F7</kbd>, **Edit code file** (toolbar, ☰ menu, palette), or **Whole file** in the header. | `login.py` |
 | A project file | A click on a text file in the [Project tab](/pyzed/editor/projects/#files), or <kbd>Ctrl</kbd>+<kbd>P</kbd>. | `src/shop/cart.py` |
 

@@ -17,6 +17,7 @@ exactly what runs. Add your own with ``register``::
 
 from __future__ import annotations
 
+import re
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -292,7 +293,7 @@ class Component:
 
     @property
     def default_event(self) -> Optional[str]:
-        """The event opened by double-clicking the control in the designer."""
+        """The event whose code the designer opens for the control (Enter, View code)."""
         events = self.all_events
         return events[0] if events else None
 
@@ -963,8 +964,8 @@ def _table(c: Control, ctx: RenderContext) -> Any:
     lines = _lines(p["data"])
     if not lines:
         return _core.space()
-    header = [h.strip() for h in lines[0].split(",")]
-    rows = [dict(zip(header, (v.strip() for v in line.split(",")))) for line in lines[1:]]
+    header = _fields(lines[0])
+    rows = [dict(zip(header, _fields(line))) for line in lines[1:]]
     selected = p["selected"]
     on_row = ctx.on(c, "change", "selected")
     live = ctx.live and c.enabled
@@ -994,7 +995,8 @@ def _table(c: Control, ctx: RenderContext) -> Any:
 
 
 def _fields(line: str) -> List[str]:
-    return [part.strip() for part in line.split(",")]
+    """The parts of a line between its commas; ``\\,`` is a comma that is part of the text."""
+    return [part.strip().replace("\\,", ",") for part in re.split(r"(?<!\\),", line)]
 
 
 def _toggle_group(c: Control, ctx: RenderContext) -> Any:
@@ -1223,7 +1225,7 @@ def _tag_input(c: Control, ctx: RenderContext) -> Any:
 
 def _stepper(c: Control, ctx: RenderContext) -> Any:
     p = c.props
-    steps = [tuple(_fields(line)[:2]) if "," in line else line for line in _lines(p["steps"])]
+    steps = [parts[0] if len(parts) == 1 else tuple(parts[:2]) for parts in map(_fields, _lines(p["steps"]))]
     return _fill(ui.stepper(steps, int(_num(p["current"])), ctx.on(c, "change", "current") if c.enabled else None,
                             vertical=bool(p["vertical"]), linear=bool(p["linear"]), tint=p["tint"],
                             theme=ctx.theme), c, align_y="start" if p["vertical"] else "center")

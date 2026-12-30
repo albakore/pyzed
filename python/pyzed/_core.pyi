@@ -1247,6 +1247,32 @@ def split(first: Any, second: Any, *, ratio: Any = ..., on_resize: Any = ..., ve
 def stack(children: Any = ..., *, width: Any = ..., height: Any = ...) -> Any: ...
 def svg(source: Any, *, width: Any = ..., height: Any = ..., color: Any = ..., content_fit: Any = ..., opacity: Any = ..., rotation: Any = ...) -> Any: ...
 def text(content: Any, *, size: Any = ..., color: Any = ..., font: Any = ..., weight: Any = ..., italic: Any = ..., line_height: Any = ..., align_x: Any = ..., align_y: Any = ..., width: Any = ..., height: Any = ..., wrap: Any = ..., ellipsis: Any = ..., selectable: Any = ..., selection_color: Any = ...) -> Any: ...
+def text_edit(content: Any, value: Any, *, id: Any = ..., lines: Any = ..., tight: Any = ..., color: Any = ..., selection_color: Any = ..., caret_color: Any = ..., cover: Any = ..., on_change: Any = ..., on_submit: Any = ..., on_cancel: Any = ..., on_blur: Any = ..., on_next: Any = ..., on_room: Any = ...) -> Any:
+    """Edits a text of `content` in its place, as it is drawn: the same font, size, color and
+    wrapping, with a caret and a selection.
+
+    Build `content` with `value` between the characters U+FDD0 and U+FDD1: the first text that has
+    them is the one edited (when none has, the text goes under `content`, over the color `cover`).
+    It has the keyboard from the start, with all its text selected, and nothing else in `content`
+    takes the pointer. What is typed is kept under `id`, whatever changes in `content` meanwhile:
+    another `id` starts again from `value`.
+
+    Enter ends the edit and Escape gives it up. `lines` ``"one"`` has no line breaks, ``"shift"``
+    starts a line with Shift+Enter, and ``"enter"`` with Enter (Ctrl+Enter ends it then). `color`
+    is for a text that takes the place of another (the placeholder of an empty input), and
+    `selection_color` is the text's own, see-through, unless it is given. With `tight`
+    only the text takes the pointer, and not the whole `content` (a panel edited by its title).
+
+    Events:
+    - `on_change(text)`: Callable that receives the new text on every keystroke.
+    - `on_submit()`: Enter.
+    - `on_cancel()`: Escape.
+    - `on_blur()`: A press outside `content`.
+    - `on_next(back)`: Tab (`back` is true with Shift).
+    - `on_room(width, height)`: How much wider (on one line) and taller the text is than the room it
+      has, to make room for it; negative when there is some left. Sent as either changes.
+    """
+    ...
 def text_input(value: Any, *, placeholder: Any = ..., on_input: Any = ..., on_submit: Any = ..., id: Any = ..., size: Any = ..., font: Any = ..., padding: Any = ..., width: Any = ..., secure: Any = ..., icon: Any = ..., icon_size: Any = ..., bg: Any = ..., border_color: Any = ..., hover_border_color: Any = ..., focus_border_color: Any = ..., border_width: Any = ..., radius: Any = ..., color: Any = ..., placeholder_color: Any = ..., selection_color: Any = ..., icon_color: Any = ..., align_x: Any = ..., draft: Any = ...) -> Any:
     """A controlled text field: it shows `value` and notifies you of changes through `on_input`. For
     the themed field use `ui.input`.
@@ -1258,6 +1284,17 @@ def text_input(value: Any, *, placeholder: Any = ..., on_input: Any = ..., on_su
     Events:
     - `on_input(text)`: Callable that receives the new text on every keystroke.
     - `on_submit()`: Message or callable sent when Enter is pressed.
+    """
+    ...
+def text_pick(content: Any, at: Any, *, id: Any = ..., on_pick: Any = ...) -> Any:
+    """Tells which of the texts of `content` is the closest to a point, to edit it with `text_edit`.
+
+    Each text to choose from goes in `content` as U+FDD0, its key, U+FDD2, the text and U+FDD1; it is
+    drawn without all that. `at` is the point ``(x, y)`` in `content`. It is told once for each `id`,
+    as soon as `content` is laid out.
+
+    Events:
+    - `on_pick(key)`: Callable that receives the key of the text, or ``""`` when none is drawn.
     """
     ...
 def toggler(checked: Any, label: Any = ..., *, on_toggle: Any = ..., size: Any = ..., text_size: Any = ..., accent: Any = ..., bg: Any = ..., border_color: Any = ..., knob_color: Any = ..., color: Any = ...) -> Any: ...

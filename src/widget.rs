@@ -75,6 +75,16 @@ pub struct TextProps {
     pub selection_color: Option<Color>,
 }
 
+impl TextProps {
+    /// The same text with other words.
+    pub fn with(&self, content: String) -> Self {
+        Self {
+            content,
+            ..self.clone()
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ButtonStyle {
     pub base: BoxStyle,
@@ -316,6 +326,16 @@ pub enum Kind {
         child: Py<Widget>,
         rtl: bool,
     },
+    TextEdit {
+        child: Py<Widget>,
+        props: Arc<crate::text_edit::Props>,
+    },
+    TextPick {
+        child: Py<Widget>,
+        id: String,
+        at: iced::Point,
+        on_pick: Option<PyMsg>,
+    },
     Scrub {
         child: Py<Widget>,
         on_scrub: Option<PyMsg>,
@@ -547,6 +567,8 @@ impl Widget {
             Kind::Opaque { .. } => "opaque",
             Kind::Direction { rtl: true, .. } => "direction rtl",
             Kind::Direction { rtl: false, .. } => "direction ltr",
+            Kind::TextEdit { .. } => "text_edit",
+            Kind::TextPick { .. } => "text_pick",
             Kind::Scrub { .. } => "scrub",
             Kind::Board { .. } => "board",
             Kind::Hover { .. } => "hover",
@@ -684,6 +706,8 @@ impl Widget {
             | Kind::FocusGroup { child, .. }
             | Kind::Seeker { child, .. }
             | Kind::Direction { child, .. }
+            | Kind::TextEdit { child, .. }
+            | Kind::TextPick { child, .. }
             | Kind::Draggable { child, .. }
             | Kind::DragHandle { child, .. }
             | Kind::Droppable { child, .. } => {
@@ -1547,6 +1571,109 @@ pub fn parse_direction(py: Python<'_>, direction: &str) -> PyResult<bool> {
     }
 }
 
+/// Edits a text of `content` in its place, as it is drawn: the same font, size, color and
+/// wrapping, with a caret and a selection.
+///
+/// Build `content` with `value` between the characters U+FDD0 and U+FDD1: the first text that has
+/// them is the one edited (when none has, the text goes under `content`, over the color `cover`).
+/// It has the keyboard from the start, with all its text selected, and nothing else in `content`
+/// takes the pointer. What is typed is kept under `id`, whatever changes in `content` meanwhile:
+/// another `id` starts again from `value`.
+///
+/// Enter ends the edit and Escape gives it up. `lines` ``"one"`` has no line breaks, ``"shift"``
+/// starts a line with Shift+Enter, and ``"enter"`` with Enter (Ctrl+Enter ends it then). `color`
+/// is for a text that takes the place of another (the placeholder of an empty input), and
+/// `selection_color` is the text's own, see-through, unless it is given. With `tight`
+/// only the text takes the pointer, and not the whole `content` (a panel edited by its title).
+///
+/// Events:
+/// - `on_change(text)`: Callable that receives the new text on every keystroke.
+/// - `on_submit()`: Enter.
+/// - `on_cancel()`: Escape.
+/// - `on_blur()`: A press outside `content`.
+/// - `on_next(back)`: Tab (`back` is true with Shift).
+/// - `on_room(width, height)`: How much wider (on one line) and taller the text is than the room it
+///   has, to make room for it; negative when there is some left. Sent as either changes.
+#[pyfunction]
+#[pyo3(signature = (content, value, *, id="text", lines="shift", tight=false, color=None,
+    selection_color=None, caret_color=None, cover=None, on_change=None, on_submit=None,
+    on_cancel=None, on_blur=None, on_next=None, on_room=None))]
+#[allow(clippy::too_many_arguments)]
+pub fn text_edit(
+    py: Python<'_>,
+    content: &Bound<'_, PyAny>,
+    value: &str,
+    id: &str,
+    lines: &str,
+    tight: bool,
+    color: Any<'_>,
+    selection_color: Any<'_>,
+    caret_color: Any<'_>,
+    cover: Any<'_>,
+    on_change: Any<'_>,
+    on_submit: Any<'_>,
+    on_cancel: Any<'_>,
+    on_blur: Any<'_>,
+    on_next: Any<'_>,
+    on_room: Any<'_>,
+) -> PyResult<Py<Widget>> {
+    let Some(lines) = crate::text_edit::Lines::parse(lines) else {
+        return Err(PyValueError::new_err(format!(
+            "lines must be 'one', 'shift' or 'enter', not {lines:?}"
+        )));
+    };
+    new(
+        py,
+        Kind::TextEdit {
+            child: child(content)?,
+            props: Arc::new(crate::text_edit::Props {
+                id: id.to_owned(),
+                value: value.to_owned(),
+                lines,
+                on_change: PyMsg::maybe(&on_change),
+                on_submit: PyMsg::maybe(&on_submit),
+                on_cancel: PyMsg::maybe(&on_cancel),
+                on_blur: PyMsg::maybe(&on_blur),
+                on_next: PyMsg::maybe(&on_next),
+                on_room: PyMsg::maybe(&on_room),
+                tight,
+                color: style::opt_color(&color)?,
+                selection_color: style::opt_color(&selection_color)?,
+                caret_color: style::opt_color(&caret_color)?,
+                cover: style::opt_color(&cover)?.unwrap_or(Color::from_rgb(0.15, 0.15, 0.17)),
+            }),
+        },
+    )
+}
+
+/// Tells which of the texts of `content` is the closest to a point, to edit it with `text_edit`.
+///
+/// Each text to choose from goes in `content` as U+FDD0, its key, U+FDD2, the text and U+FDD1; it is
+/// drawn without all that. `at` is the point ``(x, y)`` in `content`. It is told once for each `id`,
+/// as soon as `content` is laid out.
+///
+/// Events:
+/// - `on_pick(key)`: Callable that receives the key of the text, or ``""`` when none is drawn.
+#[pyfunction]
+#[pyo3(signature = (content, at, *, id="pick", on_pick=None))]
+pub fn text_pick(
+    py: Python<'_>,
+    content: &Bound<'_, PyAny>,
+    at: (f32, f32),
+    id: &str,
+    on_pick: Any<'_>,
+) -> PyResult<Py<Widget>> {
+    new(
+        py,
+        Kind::TextPick {
+            child: child(content)?,
+            id: id.to_owned(),
+            at: iced::Point::new(at.0, at.1),
+            on_pick: PyMsg::maybe(&on_pick),
+        },
+    )
+}
+
 /// Lets the mouse change a number field by dragging over it, like Figma's.
 ///
 /// Pressing the left button over `content` and moving sideways calls `on_scrub(dx)` with the
@@ -2360,6 +2487,8 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(stack, m)?)?;
     m.add_function(wrap_pyfunction!(opaque, m)?)?;
     m.add_function(wrap_pyfunction!(direction, m)?)?;
+    m.add_function(wrap_pyfunction!(text_edit, m)?)?;
+    m.add_function(wrap_pyfunction!(text_pick, m)?)?;
     m.add_function(wrap_pyfunction!(scrub, m)?)?;
     m.add_function(wrap_pyfunction!(board, m)?)?;
     m.add_function(wrap_pyfunction!(hover, m)?)?;

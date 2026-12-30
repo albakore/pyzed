@@ -196,7 +196,7 @@ where
                 if !editing && cursor.is_over(bounds) && cursor.is_over(*viewport) =>
             {
                 let at = cursor.position().unwrap_or_default();
-                let now = Instant::now();
+                let now = crate::recorder::now();
                 shell.capture_event();
                 if matches!(state.last_click, Some(time) if now.duration_since(time) <= DOUBLE_CLICK)
                 {

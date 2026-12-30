@@ -132,7 +132,7 @@ def test_designer_menus_code_panel_and_color_picker_are_translated(tmp_path):
     i18n.set_language("es")
     app.open_context_menu("nav1")
     labels = [item.label for item in app._context_items() if item != ui.SEPARATOR]
-    assert labels[0] == "Ver código" and "Bloquear" in labels and "Eliminar" in labels
+    assert labels[:2] == ["Editar texto", "Ver código"] and "Bloquear" in labels and "Eliminar" in labels
     assert pz.t("pyzed.color.gradient") == "Degradado"
     assert ui.ColorPicker(pz.Gradient(["#000", "#fff"])) is not None
     assert app.window_title().endswith("— Pyzed Design")

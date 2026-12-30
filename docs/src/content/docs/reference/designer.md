@@ -500,6 +500,14 @@ Document.redo()
 
 Redoes one undone step; returns `False` if there was nothing to redo.
 
+#### `Document.rewind`
+
+```python
+Document.rewind(snapshot)
+```
+
+Goes back to `snapshot` (a `history.snapshot` from before some edits) without leaving a step to redo them; returns `False` if nothing was edited.
+
 #### `Document.selected`
 
 ```python
@@ -829,6 +837,14 @@ Document.clear_style(name)
 
 Removes every style property of a control (or of the form's global style).
 
+#### `Document.set_text`
+
+```python
+Document.set_text(name, values, rect=None, group=None)
+```
+
+Sets the properties `values` of control `name` and the place `(x, y, width, height)` it takes with them (or, without a name, the form's attributes), as one undo step with the other edits of `group`: a text written on the canvas.
+
 #### `Document.set_field`
 
 ```python
@@ -1101,7 +1117,7 @@ An entry of the Insert panel: how a control of this `type` looks, behaves and is
 Component.default_event  # property
 ```
 
-The event opened by double-clicking the control in the designer.
+The event whose code the designer opens for the control (Enter, View code).
 
 #### `Component.all_events`
 
@@ -1787,6 +1803,14 @@ History.merge(mark)
 ```
 
 Makes every step recorded since `mark` (`steps` before a batch of edits) a single undo step.
+
+#### `History.rewind`
+
+```python
+History.rewind(snapshot)
+```
+
+Goes back to `snapshot` (what `snapshot` was before some edits) and forgets the edits, as if they had not been made; `None` when there were none.
 
 #### `History.reset`
 

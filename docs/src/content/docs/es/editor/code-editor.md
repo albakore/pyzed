@@ -17,7 +17,7 @@ El editor muestra **un manejador** o **el archivo de código entero**:
 
 | Modo | Cómo llegar | Título |
 | --- | --- | --- |
-| Un manejador | Doble clic en un control o en un evento, <kbd>Enter</kbd> con un control seleccionado, **View code**, un método del [panel Component](/pyzed/es/editor/component-designer/#el-panel-component). | `login.py › sign_in_click()` |
+| Un manejador | <kbd>Enter</kbd> con un control seleccionado, doble clic en un evento, **View code**, un método del [panel Component](/pyzed/es/editor/component-designer/#el-panel-component). | `login.py › sign_in_click()` |
 | Archivo entero | <kbd>F7</kbd>, **Editar el código** (barra de herramientas, menú ☰, paleta), o **Whole file** en la cabecera. | `login.py` |
 | Un archivo del proyecto | Un clic en un archivo de texto de la [pestaña Proyecto](/pyzed/es/editor/projects/#archivos), o <kbd>Ctrl</kbd>+<kbd>P</kbd>. | `src/shop/cart.py` |
 

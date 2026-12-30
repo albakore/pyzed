@@ -59,6 +59,8 @@ calamine = { version = "0.41", default-features = false }
 rust_xlsxwriter = { version = "0.104", default-features = false }
 # Reading the parts of .xlsx files that calamine skips (column widths, frozen panes, validation).
 zip = { version = "9", default-features = false, features = ["deflate"] }
+# The characters and words the caret of a text edited in its place moves by.
+unicode-segmentation = "1"
 
 # Audio devices and MIDI on each system's low-latency API. On Linux they link ALSA, whose
 # development files a checkout may not have, so there they come with the `alsa` feature (CI and

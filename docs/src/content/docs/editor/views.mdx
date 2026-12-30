@@ -36,7 +36,7 @@ flowchart LR
     F -->|"place it"| C
     F -->|"Shader control"| S
     C -->|"Shader control"| S
-    F & C -->|"double-click a control"| K[Code editor]
+    F & C -->|"Enter on a control"| K[Code editor]
 ```
 
 ## Form view
@@ -94,8 +94,8 @@ Start with [The Shader view](/pyzed/editor/shader-view/) in this manual, or go s
 
 <Media src={codeShot} alt="The code editor in the bottom dock with a handler open" caption="The Code panel: completion, diagnostics and code lens from ty and ruff." />
 
-- Opens in the **bottom dock** when you double-click a control or an event, press <kbd>F7</kbd> for the whole file, or
-  click a file in the Project panel. Each file is a tab of the Code panel.
+- Opens in the **bottom dock** when you press <kbd>Enter</kbd> on a control or double-click an event, press <kbd>F7</kbd> for the
+  whole file, or click a file in the Project panel. Each file is a tab of the Code panel.
 - Completion, diagnostics, code lens, folding, a minimap, multiple cursors, find and replace, and key bindings you can
   change.
 

@@ -73,6 +73,7 @@ en el lienzo para recuperar sus atajos.
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Deshacer |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Rehacer |
 | <kbd>Enter</kbd> | Abrir el código del evento principal del control seleccionado |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | [Escribir su texto](/pyzed/es/editor/toolbox-and-canvas/#escribir-en-el-lienzo) en el lienzo |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Seleccionar el contenedor que tiene la selección |
 | <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>←</kbd> | Seleccionar el control siguiente o anterior de su lado |
 | <kbd>F2</kbd> | Renombrar el control seleccionado en el panel Capas |
@@ -80,6 +81,18 @@ en el lienzo para recuperar sus atajos.
 | <kbd>Shift</kbd>+<kbd>1</kbd>, <kbd>Shift</kbd>+<kbd>2</kbd> | Ajustar el formulario a la ventana, zoom a la selección |
 | <kbd>G</kbd> | Mostrar u ocultar la cuadrícula |
 | <kbd>Esc</kbd> | Cancelar un arrastre, cerrar un menú, salir del modo [orden de tabulación](/pyzed/es/editor/toolbox-and-canvas/#orden-de-tabulación), soltar la herramienta de colocar o seleccionar el contenedor de la selección (el formulario, si no hay) |
+
+### Escribir un texto
+
+Mientras se [escribe un texto en el lienzo](/pyzed/es/editor/toolbox-and-canvas/#escribir-en-el-lienzo):
+
+| Teclas | Acción |
+| --- | --- |
+| <kbd>Enter</kbd> | Terminar y conservarlo (una línea nueva en un área de texto y en Markdown, donde termina <kbd>Ctrl</kbd>+<kbd>Enter</kbd>) |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Una línea nueva en una etiqueta, un título, un aviso o un estado vacío |
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Pasar al texto siguiente, o al anterior |
+| <kbd>Ctrl</kbd>+<kbd>B</kbd>, <kbd>Ctrl</kbd>+<kbd>I</kbd> | Negrita, cursiva |
+| <kbd>Esc</kbd> | Dejarlo como estaba |
 
 ## Ratón
 
@@ -97,7 +110,8 @@ en el lienzo para recuperar sus atajos.
 | Rueda en el lienzo | Mover el lienzo (<kbd>Shift</kbd>: de lado) |
 | <kbd>Ctrl</kbd>+rueda en el lienzo | Zoom alrededor del puntero |
 | <kbd>Espacio</kbd>+arrastrar, o arrastrar con el botón central | Mover el lienzo |
-| Doble clic en un control | Abrir el código de su evento principal, o un componente diseñado en su pestaña |
+| Doble clic en un texto de un control | Escribirlo en el lienzo |
+| Doble clic en un control sin texto | Abrir el código de su evento principal, o un componente diseñado en su pestaña |
 | Clic derecho | Menú contextual |
 | Arrastrar un número de lado (Propiedades) | Bajarlo o subirlo; doble clic para escribirlo |
 | Arrastrar desde el panel Insertar | Colocar un control donde lo sueltas |
