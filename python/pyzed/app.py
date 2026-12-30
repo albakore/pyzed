@@ -333,6 +333,9 @@ class Window:
     def __pyzed_palette__(self):
         return self.resolved_theme().palette()
 
+    def __pyzed_closed__(self) -> None:
+        """The window is gone, however it was closed (``on_close`` only hears of the user's button)."""
+
 
 class App(Window):
     """Base class for Pyzed applications (the Elm architecture, like Iced).

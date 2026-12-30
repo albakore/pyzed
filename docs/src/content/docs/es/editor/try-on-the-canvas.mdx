@@ -1,0 +1,80 @@
+---
+title: Probar en el lienzo
+description: "Ejecuta un formulario o un componente en su sitio, en el lienzo de Pyzed Design, con F6: escribe, pulsa y cambia su tamaño, y mira debajo cada evento, lo que cambió tu código y sus errores."
+sidebar:
+  order: 7.8
+---
+
+import Media from '../../../../components/Media.astro';
+
+**Probar** (<kbd>F6</kbd>, o el selector **Diseño | Probar** al principio de la barra de herramientas) pone en marcha lo
+que estás dibujando en su mismo sitio, con su código y sin abrir una ventana. Escribe, pulsa, abre sus listas;
+<kbd>Esc</kbd> o **Diseño** vuelve al diseño.
+
+<Media clip="designer-try" alt="El selector de la barra pone en marcha el formulario de inicio de sesión: se escribe un correo, se pulsa el botón, los eventos aparecen en la franja bajo el lienzo y Esc vuelve al diseño" caption="El formulario funciona en su sitio, y cada evento muestra lo que hizo tu código." />
+
+Nada de lo que haces mientras pruebas cambia el diseño: lo que escribes, lo que cambia tu código y el tamaño que le
+das son de la copia que está en marcha, y se van con ella.
+
+## Los eventos
+
+La franja bajo el lienzo tiene una línea por evento:
+
+| Columna | Qué dice |
+| --- | --- |
+| Evento | El control y su evento: `sign_in.click`. Uno que se repite (escribir, un temporizador, cambiar de tamaño) se queda en una sola línea con su cuenta: `×12`. |
+| Código | La función que ejecutó, o *sin código* si nadie lo atiende. |
+| Resultado | El valor del evento, las propiedades que cambió tu código (`status.text = "Hola"`), lo último que imprimió, o su error en rojo. Una rueda gira mientras una función `async` sigue trabajando. |
+
+**Pulsa una línea para ir a su código**: a la función, que se crea si el evento no tenía, o a la línea exacta de un
+error. Deja el ratón quieto encima para leer todo lo que pasó cuando no cabe. Las contraseñas se muestran como puntos.
+
+![El formulario de inicio de sesión mientras se prueba: la franja muestra sus eventos, y en rojo el error de la función de su botón](../../../../../screenshots/editor-try-error.png)
+
+El botón del bicho de la barra de herramientas muestra u oculta la franja, y la línea que la separa del lienzo le da
+más sitio. Lo que imprime el formulario y sus errores están también en la
+[consola](/pyzed/es/editor/console-and-running/).
+
+## Mientras está en marcha
+
+- **Sigue diseñando y escribiendo.** Cambia una propiedad, o el código, y el formulario en marcha lo tiene al momento,
+  con lo que habías escrito en él. Si el código nuevo tiene un error, el formulario sigue con el último que funcionaba y
+  la barra lo avisa: pulsa el mensaje para ir a la línea.
+- **Empezar otra vez** (↺) lo pone en marcha desde el principio, con su evento `load` y las animaciones de cuando
+  aparece.
+- **Otro tamaño**: arrastra su esquina para ver cómo responden los anclajes y las disposiciones, o usa el botón de
+  maximizar de su barra de título. Un doble clic en la esquina le devuelve el tamaño del diseño.
+- **Su botón de cerrar** lanza el evento `close` del formulario, como en una ventana, y vuelve al diseño.
+- **Los temporizadores y los demás [componentes no visuales](/pyzed/es/editor/non-visual-components/)** funcionan, y la
+  bandeja tiene una luz en los que están en marcha.
+- **El teclado es para el formulario**: sus atajos y su evento `key` van primero. En un formulario que lee las teclas,
+  <kbd>Esc</kbd> es una de ellas; vuelve con <kbd>F6</kbd>, <kbd>Shift</kbd>+<kbd>F5</kbd> o el selector.
+
+## Código que tarda demasiado
+
+Una función que no termina nunca no congela Pyzed Design: a los 10 segundos se detiene, y su línea lo dice. La que dejó la
+ventana sin responder un momento lleva un caracol con sus segundos. Para un trabajo largo, escribe la función con
+`async def` o usa una [Tarea en segundo plano](/pyzed/es/editor/non-visual-components/).
+
+Cerrar la app desde el código (`pz.Command.exit()`, `sys.exit()`) también vuelve al diseño.
+
+## Componentes
+
+Un [componente](/pyzed/es/editor/component-designer/) se prueba igual: su clase funciona con los valores de **Probar
+valores** del panel, y la franja tiene además los eventos propios que lanza, con su valor.
+
+<Media clip="designer-try-component" alt="Una tarjeta de perfil se pone en marcha; al pulsar sus estrellas cambia la puntuación y lanza el evento rated, que aparece en la franja" caption="Un componente con sus propios eventos, antes de usarlo en ningún sitio." />
+
+## Probar o Ejecutar
+
+| | Probar (<kbd>F6</kbd>) | Ejecutar (<kbd>F5</kbd>) |
+| --- | --- | --- |
+| Dónde | En su sitio, en el lienzo | En una ventana propia |
+| Lo que editas | Está al momento | Está al guardar |
+| Paquetes del proyecto | Los que tiene Pyzed Design | Todos: fuera del entorno del proyecto usa `uv run` |
+| Sirve para | Comprobar un evento, una disposición o una animación mientras los haces | Ver la app como la verán sus usuarios |
+
+Si el formulario importa un paquete que Pyzed Design no tiene, el mensaje lo dice: usa
+[Ejecutar](/pyzed/es/editor/console-and-running/). Un proyecto en
+[modo restringido](/pyzed/es/editor/projects/#modo-restringido) pide confiar en él primero, porque probar un formulario
+ejecuta su código.

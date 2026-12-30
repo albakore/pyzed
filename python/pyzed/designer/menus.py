@@ -70,7 +70,7 @@ MENUS = {
             "group", "ungroup", LINE, "group_row", "group_column", "group_grid", "auto_layout", LINE,
             "bring_forward", "send_backward", "bring_to_front", "send_to_back", LINE, "tab_order")),
         Sub("run", "Run", "play", (
-            "run", "stop", "run_script", LINE, "build_app", LINE, "set_startup", "use_as_startup", LINE, "code_file"),
+            "run", "try", "stop", "run_script", LINE, "build_app", LINE, "set_startup", "use_as_startup", LINE, "code_file"),
             width=340), LINE,
         "settings", "open_keymap",
     ),

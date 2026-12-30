@@ -1,0 +1,77 @@
+---
+title: Try on the canvas
+description: "Run a form or a component in its place on the canvas of Pyzed Design with F6: type, click and resize it, and see each event, what your code changed and its errors below."
+sidebar:
+  order: 7.8
+---
+
+import Media from '../../../components/Media.astro';
+
+**Try** (<kbd>F6</kbd>, or the **Design | Try** switch at the start of the toolbar) runs what you are drawing right
+where it is, with its code and without opening a window. Type in it, click, open its lists; <kbd>Esc</kbd> or
+**Design** goes back to the design.
+
+<Media clip="designer-try" alt="The switch of the toolbar turns the login form on: an email is typed, the button is pressed, the events appear in the strip under the canvas, and Esc goes back to the design" caption="The form works in its place, and each event shows what your code did." />
+
+Nothing you do while you try it changes the design: what you type, what your code changes and the size you give it
+are of the copy that is running, and go away with it.
+
+## The events
+
+The strip under the canvas has a line for each event:
+
+| Column | What it says |
+| --- | --- |
+| Event | The control and its event: `sign_in.click`. One that repeats (typing, a timer, resizing) stays in one line with its count: `×12`. |
+| Code | The function it ran, or *no code* when nobody handles it. |
+| Result | The value of the event, the properties your code changed (`status.text = "Hello"`), the last thing it printed, or its error in red. A spinner turns while an `async` function goes on. |
+
+**Press a line to go to its code**: to the function, which is made if the event had none, or to the very line of an
+error. Rest the pointer on it to read all that happened when it does not fit. The passwords are shown as dots.
+
+![The login form being tried: the strip shows its events, and in red the error of the function of its button](../../../../screenshots/editor-try-error.png)
+
+The bug button of the toolbar shows or hides the strip, and the line between it and the canvas gives it more room.
+What the form prints and its errors are in the [console](/pyzed/editor/console-and-running/) too.
+
+## While it runs
+
+- **Go on designing and writing.** Change a property, or the code, and the running form has it at once, with what
+  you had typed in it. If the new code has an error, the form goes on with the last one that worked and the toolbar
+  says so: press the message to go to the line.
+- **Start again** (↺) runs it from the beginning, with its `load` event and the animations of when it appears.
+- **Another size**: drag its corner to see how the anchors and layouts answer, or use the maximize button of its title
+  bar. A double click on the corner gives it back the size of the design.
+- **Its close button** raises the form's `close` event, as in a window, and goes back to the design.
+- **Timers and other [non-visual components](/pyzed/editor/non-visual-components/)** work, and the tray has a light on
+  the ones that are running.
+- **The keyboard is for the form**: its shortcuts and its `key` event come first. In a form that reads the keys,
+  <kbd>Esc</kbd> is one of them; go back with <kbd>F6</kbd>, <kbd>Shift</kbd>+<kbd>F5</kbd> or the switch.
+
+## Code that takes too long
+
+A function that never ends does not freeze Pyzed Design: after 10 seconds it is stopped, and its line says so. One that
+kept the window from answering for a moment is marked with a snail and its seconds. For work that takes long, write the function with
+`async def` or use a [Background worker](/pyzed/editor/non-visual-components/).
+
+Closing the app from the code (`pz.Command.exit()`, `sys.exit()`) goes back to the design, too.
+
+## Components
+
+A [component](/pyzed/editor/component-designer/) is tried the same way: its class runs with the **Try values** of the
+panel, and the strip also has the custom events it raises, with their value.
+
+<Media clip="designer-try-component" alt="A profile card is turned on; pressing its stars changes the score and raises the rated event, which shows in the strip" caption="A component with its own events, before using it anywhere." />
+
+## Try or Run
+
+| | Try (<kbd>F6</kbd>) | Run (<kbd>F5</kbd>) |
+| --- | --- | --- |
+| Where | In its place, on the canvas | In a window of its own |
+| What you edit | Is there at once | Is there when you save |
+| Packages of the project | The ones Pyzed Design has | All of them: outside of the project's environment it uses `uv run` |
+| Good for | Checking an event, a layout or an animation as you make it | Seeing the app as its users will |
+
+If the form imports a package that Pyzed Design does not have, the message says so: use
+[Run](/pyzed/editor/console-and-running/). A project in
+[restricted mode](/pyzed/editor/projects/#restricted-mode) asks to trust it first, since trying a form runs its code.

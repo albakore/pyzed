@@ -41,6 +41,7 @@ These work anywhere, even while you type in the code editor.
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd> | [Inline assist](/pyzed/editor/ai-agents/#inline-assist) in the code editor |
 | <kbd>F5</kbd> | Run |
 | <kbd>Shift</kbd>+<kbd>F5</kbd> | Stop |
+| <kbd>F6</kbd> | [Try on the canvas](/pyzed/editor/try-on-the-canvas/), and back to the design (<kbd>Esc</kbd> too) |
 | <kbd>F7</kbd> | Edit code file |
 | <kbd>F1</kbd> | Keyboard shortcuts |
 | <kbd>Shift</kbd>+<kbd>F1</kbd> | [Reference](/pyzed/editor/reference/) of the selected control or of the name under the cursor |

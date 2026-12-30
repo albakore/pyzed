@@ -245,6 +245,20 @@ def test_long_texts_share_the_row_and_short_ones_stay_whole():
     assert abs(red - blue) <= 12 and red > 60 and 8 < green < 20
 
 
+def test_a_text_cut_in_a_row_changes_with_its_text():
+    shown = ["|" * 60]
+
+    def view():
+        text = pz.container(pz.text(shown[-1], ellipsis=True, color="#ffffff", size=14), clip=True)
+        line = pz.container(pz.row([text, _box("#ff0000", width=20, height=20)]), width=120)
+        change = pz.button(pz.space(width=100, height=40), lambda: shown.append("M" * 60))
+        return pz.container(pz.column([line, change]), width="fill", height="fill", bg="#000000")
+
+    at = _pixels(view, ("snap",), ("move", 50, 40), ("down", "left"), ("up", "left"), ("snap",))
+    before, after = ([at(shot, x, 10) for x in range(80)] for shot in (0, 1))
+    assert len(shown) == 2 and before != after
+
+
 NARROW = {
     "badge": lambda: ui.badge(LONG),
     "bar chart": lambda: ui.bar_chart([1, 2, 3], labels=["a", "b", LONG], width=200, height=80),

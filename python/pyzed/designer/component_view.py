@@ -6,9 +6,10 @@ reusable piece whose class says what it can do, so its view adds:
 * **Try values**: the component's properties with a value to try, in the inspector (the
   property grid with nothing selected). Changing one redraws the canvas through the
   bindings, without running any logic, and is never saved: the defaults stay in the code.
-* **Design / Live**: the canvas toolbar switches between placing controls (Design, the
-  bindings drawn with the tried values) and the component as its code renders it (Live:
-  its class runs, ``setup``, handlers and all, with the tried values as props).
+* **Design / Try**: the canvas toolbar switches between placing controls (Design, the
+  bindings drawn with the tried values) and the component as its code renders it (Try:
+  its class runs, ``setup``, handlers and all, with the tried values as props). Forms
+  have the same switch (``try_mode``).
 * **Members**: what the class brings, under the Outline: variables (public props and
   private state), methods, custom events and the other classes of its module. A click
   opens it in the inspector or the code editor.
@@ -22,7 +23,6 @@ only in code show none: their code makes everything, there is nothing to link.
 from __future__ import annotations
 
 import ast
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
@@ -32,6 +32,7 @@ from ..icons import icon as _icon
 from ..theme import Theme, alpha
 from . import scene_code, spacing
 from . import type_editor as _type_editor
+from .event_log import EventLog
 from .locale import tr
 from .scene import SceneDocument
 
@@ -49,10 +50,10 @@ class ViewState:
 
     #: Values being tried, as Python source, by property name (missing: its default).
     tries: Dict[str, str] = field(default_factory=dict)
-    #: Whether the canvas shows the component running (Live) instead of the controls to edit (Design).
+    #: Whether the canvas shows the component running (Try) instead of the controls to edit (Design).
     live: bool = False
-    #: Custom events the live component raised, newest last.
-    log: List[str] = field(default_factory=list)
+    #: What happened in the live component.
+    events: EventLog = field(default_factory=EventLog)
     #: Bumped by Restart: the live instance starts again from ``setup``.
     run: int = 0
     #: ``(key, class or None, error)`` of the last class compiled for Live.
@@ -200,11 +201,11 @@ def try_section(d: "Designer", t: Theme, type_context: Callable[..., Any]) -> An
                                icon="flask-conical")
 
 
-# -- the canvas: Design or Live --------------------------------------------------------------
+# -- the canvas: Design or Try --------------------------------------------------------------
 
 
 def set_live(d: "Designer", live: bool) -> Any:
-    """Switches the canvas between editing the controls (Design) and running the component (Live)."""
+    """Switches the canvas between editing the controls (Design) and running the component (Try)."""
     if not is_component(d):
         return None
     if live and not d.trust.allow(lambda: set_live(d, True)):
@@ -212,6 +213,9 @@ def set_live(d: "Designer", live: bool) -> Any:
     st = state(d.doc)
     st.live = live
     if live:  # nothing to place or select while it runs: the inspector shows the values to try
+        st.events.leave = lambda: set_live(d, False)
+        st.events.used = d.focus_canvas
+        st.events.restart()
         d.agent.saw_code(d.doc)
         d.select_form()
     return None
@@ -221,14 +225,7 @@ def restart(d: "Designer") -> None:
     """Runs the live component again from ``setup`` (its state starts over)."""
     st = state(d.doc)
     st.run += 1
-    st.log.clear()
-
-
-def mode_switch(d: "Designer", t: Theme) -> Any:
-    """The Design | Live switch at the start of a component's toolbar."""
-    live = state(d.doc).live
-    return ui.segmented([tr("Design"), tr("Live")], tr("Live") if live else tr("Design"),
-                        lambda v: set_live(d, v == tr("Live")), size="sm", theme=t)
+    st.events.restart()
 
 
 def _compiled(d: "Designer") -> Tuple[Optional[type], str]:
@@ -245,58 +242,57 @@ def _compiled(d: "Designer") -> Tuple[Optional[type], str]:
     return st.compiled[1], st.compiled[2]
 
 
-def _record(doc: SceneDocument, name: str, event: Any) -> None:
-    log = state(doc).log
-    log.append(f"{time.strftime('%H:%M:%S')}  {name}  {getattr(event, 'value', event)!r}")
-    del log[:-30]
-
-
 def live_surface(d: "Designer", t: Theme) -> Any:
-    """The canvas in Live mode: the component as its code renders it, at its design size, with the tried
-    values as props, and the custom events it raises under it."""
+    """The canvas with the component as its code renders it, at its design size, with the tried values as props."""
     doc = d.doc
     assert isinstance(doc, SceneDocument)
     st = state(doc)
     scene = doc.scene
     cls, error = _compiled(d)
     if cls is None:
-        body = ui.callout(tr("The component code has an error"), error, tint="error", theme=t)
+        body = _core.container(ui.callout(tr("The component code has an error"), error, tint="error", theme=t),
+                               padding=8)
     else:
-        handlers = {f"on_{name}": (lambda e, name=name: _record(doc, name, e)) for name in cls.__events__}
+        handlers = {f"on_{name}": (lambda e, name=name: _raised(doc, name, e)) for name in cls.__events__
+                    if name not in ("mount", "unmount")}
         props = {k: v for k, v in values(doc, public_only=True).items() if k in cls.__props__}
         try:
             body = cls(key=("pyzed-live", id(doc), st.run), **props, **handlers)
+            _watch(st, cls, ("pyzed-live", id(doc), st.run))
         except Exception as err:  # noqa: BLE001 - e.g. a prop of the wrong type
-            body = ui.callout(tr("Cannot render {name}", name=scene.name), f"{type(err).__name__}: {err}",
-                              tint="error", theme=t)
+            body = _core.container(ui.callout(tr("Cannot render {name}", name=scene.name),
+                                              f"{type(err).__name__}: {err}", tint="error", theme=t), padding=8)
     from . import surface
     from .runtime import theme_for
 
     ft = theme_for(scene, d.preview_theme)
     stage = _core.container(body, width=scene.width, height=scene.height, clip=True, bg=ft.background,
                             color=ft.text)
-    chrome = _core.container(_core.row([
+    bar = _core.container(_core.row([
         _icon("play", size=12, color=t.success),
-        ui.label(f"{tr('Live')} · {scene.name}", size="sm", color="success", theme=t, wrap=False),
-        _core.space(width="fill"),
-        ui.icon_button("rotate-ccw", lambda: restart(d), size="xs", tooltip=tr("Restart from setup()"), theme=t),
-    ], spacing=6, align="center"), width=scene.width, height=30, padding=(0, 6, 0, 10), align_y="center",
-        bg=alpha(t.success, 0.12))
-    frame = _core.container(_core.container(_core.column([chrome, stage]), border_color=t.success, border_width=1,
-                                            radius=t.radius, clip=True),
-                            padding=3, radius=t.radius + 3, border_color=alpha(t.shadow, 0.5), border_width=3)
-    lines = [ui.label(line, size="xs", mono=True, theme=t) for line in reversed(st.log)] or [
-        ui.label(tr("Custom events raised by the component show up here."), size="xs", color="text_muted", theme=t)]
-    log = _core.container(_core.column([
-        _core.row([_icon("zap", size=12, color=t.icon_muted),
-                   ui.label(tr("Events"), size="xs", color="text_muted", theme=t)], spacing=6, align="center"),
-        *lines[:8],
-    ], spacing=3), width=scene.width + 8, padding=(8, 10), bg=alpha(t.panel, 0.6), radius=t.radius,
-        border_color=t.border_variant, border_width=1)
-    hint = ui.label(tr("Change the values in the inspector: the component runs with them."), size="xs",
-                    color="text_muted", theme=t)
-    content = _core.column([frame, log, hint], spacing=10)
-    return surface.board(d, content, t)
+        ui.label(f"{tr('Component')} · {scene.name}", size="sm", color="success", theme=t, wrap=False),
+    ], spacing=6, align="center"), width=scene.width, height=surface.CHROME_HEIGHT, padding=(0, 10),
+        align_y="center", bg=alpha(t.success, 0.12), clip=True)
+    # as tall as in the design, whose corner is under it: it stays where it was
+    content = _core.column([surface.framed(bar, stage, t, t.success), _core.space(height=16)])
+    fresh = _core.presence(content, id=f"pyzed-try:{id(doc)}", key=str(st.run), enter=[], exit=[])
+    return surface.board(d, fresh, t, on_press=lambda _x, _y: d.focus_canvas())
+
+
+def _raised(doc: SceneDocument, name: str, event: Any) -> None:
+    """The component raised its own event ``name``: what uses it would run its code here."""
+    state(doc).events.note(doc.scene.name, name, getattr(event, "value", event)).type = "component"
+
+
+def _watch(st: ViewState, cls: type, key: Any) -> None:
+    """Notes the events of the controls of the component that was just rendered (a ``SceneComponent``)."""
+    from ..component import _passes
+
+    if _passes:
+        current = _passes[-1]
+        instance = current.store.get(current.path + (cls.__qualname__, "key", key))
+        if instance is not None:
+            instance.__dict__["_pyzed_events"] = st.events
 
 
 # -- the Members panel -----------------------------------------------------------------------

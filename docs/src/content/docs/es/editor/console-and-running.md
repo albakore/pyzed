@@ -5,6 +5,9 @@ sidebar:
   order: 8
 ---
 
+Para comprobar algo mientras lo dibujas, sin abrir una ventana, usa [Probar](/pyzed/es/editor/try-on-the-canvas/)
+(<kbd>F6</kbd>). Esta página trata de ejecutar el formulario como lo verán sus usuarios, y de la consola.
+
 ## Ejecutar y Detener
 
 **Ejecutar** (<kbd>F5</kbd>, el botón verde de la barra de título, el menú ☰ o la consola) abre el documento en una
@@ -53,7 +56,7 @@ que hace el formulario en ejecución sin salir del editor:
 
 | Línea | Viene de |
 | --- | --- |
-| ▶ `login started` / ■ `login stopped` | Una ejecución que empieza y termina (con `(uv run)` cuando corre en su propio proceso). |
+| ▶ `login started` / ■ `login stopped` | Una ejecución que empieza y termina (con `(uv run)` cuando corre en su propio proceso, y `(en el lienzo)` cuando se prueba ahí). |
 | Evento (acento, icono de rayo) | Cada evento que atiende el formulario, con su valor y el manejador al que llama: `sign_in.click → sign_in_click()`. `tick`, `mouse_enter` y `mouse_leave` se omiten para no inundarla. |
 | Salida | Lo que los manejadores imprimen con `print`. |
 | Salida de error (amarillo) | Lo que escriben en `stderr`. |

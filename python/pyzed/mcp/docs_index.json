@@ -709,6 +709,12 @@
    "path": "docs/src/content/docs/editor/toolbox-and-canvas.mdx"
   },
   {
+   "slug": "editor/try-on-the-canvas",
+   "title": "Try on the canvas",
+   "description": "Run a form or a component in its place on the canvas of Pyzed Design with F6: type, click and resize it, and see each event, what your code changed and its errors below.",
+   "path": "docs/src/content/docs/editor/try-on-the-canvas.mdx"
+  },
+  {
    "slug": "editor/views",
    "title": "Views and documents",
    "description": "The four kinds of document in Pyzed Design and the view each one opens in: the Form view for windows, the Component view for reusable pieces, the Shader view for GPU effects and the code editor for Python.",

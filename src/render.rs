@@ -595,7 +595,9 @@ fn build_presence<'a>(
         if entry.key != props.key {
             let old_key = std::mem::replace(&mut entry.key, props.key.clone());
             let old = std::mem::replace(&mut entry.current, props.child.clone_ref(py));
-            entry.leaving = Some((old, old_key, entry.exit.clone(), now));
+            // With no exit animation it is gone at once: nothing would ask for the frame without it.
+            entry.leaving =
+                (!entry.exit.anims.is_empty()).then(|| (old, old_key, entry.exit.clone(), now));
         } else {
             entry.current = props.child.clone_ref(py);
         }

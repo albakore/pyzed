@@ -30,7 +30,7 @@ from . import components as _components
 from . import layout as _layout
 from . import styling
 from .model import Control
-from .runtime import ControlProxy, Event, remember_instance, theme_for
+from .runtime import ControlProxy, Event, contain, remember_instance, theme_for
 
 #: Component types being rendered right now (a scene that contains itself draws a placeholder).
 _rendering: list = []
@@ -226,19 +226,43 @@ class SceneComponent(Component):
     # -- events ------------------------------------------------------------------------
     def _dispatch(self, control: Control, event: str, value: Any = None) -> Any:
         name = control.events.get(event)
+        events = self.__dict__.get("_pyzed_events")  # the log of what is being tried in Pyzed Design
+        if events is not None:
+            events.used()
         if not name:
+            if events is not None and event not in _components.COMMON_EVENTS:
+                events.note(control.name, event, value, control=control)
             return None
         method = getattr(type(self), name, None)
         if method is None:
             self.__dict__["_pyzed_error"] = f"{control.name}.{event}: method {name}() not found"
             return None
+        raised = Event(ControlProxy(control, self), event, value)  # type: ignore[arg-type]
         try:
-            return method(self, Event(ControlProxy(control, self), event, value))  # type: ignore[arg-type]
+            if events is not None:
+                entry = events.note(control.name, event, value, control=control, handler=name)
+                return contain(events.leave, events.run(entry, lambda: method(self, raised), self._pyzed_state))
+            return method(self, raised)
+        except SystemExit:
+            if events is None:
+                raise
+            return events.leave()
         except Exception:  # noqa: BLE001 - a bug in a handler must not kill the app
             self.__dict__["_pyzed_error"] = f"{control.name}.{event}: " + \
                 traceback.format_exc(limit=-1).strip().splitlines()[-1]
             traceback.print_exc()
             return None
+
+    def _pyzed_state(self) -> Dict[Tuple[str, str], Any]:
+        """What the component holds now (its controls and its variables), to tell what a handler changed."""
+        from .event_log import control_state
+
+        out: Dict[Tuple[str, str], Any] = {}
+        for control in self._controls().values():
+            out.update(control_state(control))
+        for name in (*self.__props__, *self.__state__):
+            out[("self", name)] = getattr(self, name, None)
+        return out
 
     def _bind(self, controls: Dict[str, Control], model: Any) -> None:
         names = {**{n: getattr(self, n) for n in self.__props__}, **{n: getattr(self, n) for n in self.__state__}}

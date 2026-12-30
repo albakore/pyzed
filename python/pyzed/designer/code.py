@@ -20,7 +20,7 @@ import sys
 import textwrap
 from pathlib import Path
 from types import ModuleType
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, Iterable, List, Optional, Set, Tuple, Union
 
 from .indentation import keeps_indentation
 
@@ -150,6 +150,13 @@ def load_module(path: Union[str, Path]) -> ModuleType:
     ``__pycache__`` entry (same size, same second) can never hide an edit.
     """
     path = Path(path).resolve()
+    return load_source(path.read_text(encoding="utf-8"), path)
+
+
+def load_source(source: str, path: Union[str, Path]) -> ModuleType:
+    """Runs ``source`` as the handlers file at ``path`` (which may not be saved yet, or say something else) and
+    returns its module. It can import what is next to the file."""
+    path = Path(path).resolve()
     module = ModuleType(f"pyzed_form_{path.stem}_{next(_counter)}")
     module.__file__ = str(path)
     sys.modules[module.__name__] = module  # dataclasses and typing look the module up while it runs
@@ -158,11 +165,76 @@ def load_module(path: Union[str, Path]) -> ModuleType:
     if added:
         sys.path.insert(0, folder)
     try:
-        exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), module.__dict__)  # noqa: S102
+        exec(compile(source, str(path), "exec"), module.__dict__)  # noqa: S102
     finally:
         if added:
             sys.path.remove(folder)
     return module
+
+
+class Imports:
+    """What a form imports from its project while it runs in the designer.
+
+    Between ``open`` and ``close`` its folder can be imported from, also by an ``import`` inside of a handler, as
+    in ``pyzed run``. The modules that came from the project go away with it, so the next run starts with those files
+    as they are then instead of the ones of the first time.
+    """
+
+    #: The folders that are in ``sys.path`` because of this class, and how many running forms need each.
+    _uses: Dict[str, int] = {}
+
+    def __init__(self, folder: Union[str, Path], roots: Iterable[Path] = ()) -> None:
+        self.folder = str(Path(folder).resolve())
+        self._roots = [Path(self.folder), *(Path(r).resolve() for r in roots)]
+        self._before: Optional[Set[str]] = None
+        self._counted = False
+
+    def open(self) -> "Imports":
+        """The form starts."""
+        if self._before is None:
+            self._before = set(sys.modules)
+            self._counted = self.folder in self._uses or self.folder not in sys.path
+            if self._counted:
+                self._uses[self.folder] = self._uses.get(self.folder, 0) + 1
+                if self.folder not in sys.path:
+                    sys.path.insert(0, self.folder)
+        return self
+
+    def close(self) -> None:
+        """The form ended."""
+        if self._before is None:
+            return
+        before, self._before = self._before, None
+        if self._counted:
+            self._uses[self.folder] -= 1
+            if not self._uses[self.folder]:
+                del self._uses[self.folder]
+                if self.folder in sys.path:
+                    sys.path.remove(self.folder)
+        for name in [n for n in sys.modules if n not in before and self._ours(n)]:
+            module = sys.modules.pop(name)
+            parent, _, child = name.rpartition(".")
+            if getattr(sys.modules.get(parent), child, None) is module:
+                delattr(sys.modules[parent], child)  # or ``from parent import child`` would still find it
+
+    def _ours(self, name: str) -> bool:
+        from .. import component as _component
+
+        module = sys.modules[name]
+        if name.startswith("pyzed_form_") or any(c.__module__ == name for c in _component._REGISTRY.values()):
+            return False  # a form's own code, or the class of a component: the designer loads those again itself
+        file = getattr(module, "__file__", None)
+        try:
+            places = [file] if file else list(getattr(module, "__path__", ()))
+            paths = [Path(p).resolve() for p in places]
+        except (TypeError, OSError, ValueError):
+            return False
+        return any(p.is_relative_to(r) and not _INSTALLED.intersection(p.relative_to(r).parts)
+                   for p in paths for r in self._roots)
+
+
+#: Folders of a project with the packages of others.
+_INSTALLED = frozenset({"site-packages", "dist-packages", ".venv", "venv", "node_modules"})
 
 
 def handlers(module: Optional[ModuleType]) -> Dict[str, object]:

@@ -132,6 +132,7 @@ const topics = [
 				label: 'Run, files and AI',
 				translations: { es: 'Ejecutar, archivos e IA' },
 				items: [
+					{ slug: 'editor/try-on-the-canvas' },
 					{ slug: 'editor/console-and-running' },
 					{ slug: 'editor/exporting' },
 					{ slug: 'editor/files-and-scripting' },

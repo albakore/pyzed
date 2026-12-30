@@ -5,6 +5,9 @@ sidebar:
   order: 8
 ---
 
+To check something as you draw it, without a window, use [Try](/pyzed/editor/try-on-the-canvas/) (<kbd>F6</kbd>). This
+page is about running the form as its users will see it, and about the console.
+
 ## Run and Stop
 
 **Run** (<kbd>F5</kbd>, the green button in the title bar, the ☰ menu or the console) opens the document in a new
@@ -52,7 +55,7 @@ the running form does, without leaving the editor:
 
 | Line | Comes from |
 | --- | --- |
-| ▶ `login started` / ■ `login stopped` | A run starting and ending (with `(uv run)` when it runs in its own process). |
+| ▶ `login started` / ■ `login stopped` | A run starting and ending (with `(uv run)` when it runs in its own process, and `(on the canvas)` when it is tried there). |
 | Event (accent, lightning icon) | Each event the form handles, with its value and the handler it calls: `sign_in.click → sign_in_click()`. `tick`, `mouse_enter` and `mouse_leave` are left out so they do not flood it. |
 | Output | Whatever the handlers `print`. |
 | Error output (yellow) | What they write to `stderr`. |

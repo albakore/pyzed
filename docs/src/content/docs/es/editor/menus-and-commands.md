@@ -46,6 +46,7 @@ Una fila con **›** abre otro menú a su lado cuando el puntero llega a ella.
 | --- | --- | --- |
 | Ejecutar | <kbd>F5</kbd> | [Ejecuta](/pyzed/es/editor/console-and-running/) el formulario o muestra la vista previa del componente. |
 | Detener | <kbd>Shift</kbd>+<kbd>F5</kbd> | Cierra el formulario en ejecución. |
+| Probar en el lienzo | <kbd>F6</kbd> | Hace que el formulario o el componente [funcione en su sitio](/pyzed/es/editor/try-on-the-canvas/); otra vez, vuelve al diseño. |
 | Ejecutar el script del proyecto | | Inicia el `[tool.pyzed] script` del proyecto con `uv run` (ver [Bienvenida y ejemplos](/pyzed/es/editor/examples/#ejecutarlo)). |
 | Compilar la aplicación para este equipo | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> | Compila la app para este sistema con las últimas opciones de exportación. |
 | Elegir el archivo de inicio… | | Elige el formulario o script desde el que inicia la app (ver [El archivo de inicio](/pyzed/es/editor/projects/#el-archivo-de-inicio)). |

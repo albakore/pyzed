@@ -39,7 +39,7 @@ sidebar:
 - **Equal columns**: in a flex row, give each child **Grow** 1; in a grid, use **Row height** 0 so the rows share
   the height.
 - **Make it resizable**: anchor the main container on all four sides and let flex containers inside share the
-  space with **Grow**. Run with <kbd>F5</kbd> and resize the window to check.
+  space with **Grow**. Press <kbd>F6</kbd> and drag the corner of the form to check.
 
 ## Layers
 
@@ -68,14 +68,16 @@ sidebar:
 
 ## Running
 
+- **F6 to check one thing**: [Try](/pyzed/editor/try-on-the-canvas/) makes the form work in its place. Leave it on while you
+  write the code of an event: each change is in the running form at once, with what you had typed in it.
 - **F5 runs what you see**: inside the project's environment, Run uses the current document, unsaved changes
   included. Keep the window open and press <kbd>Ctrl</kbd>+<kbd>S</kbd> to update it in place, keeping what you typed
   into it.
 - **Read the console, not the terminal**: events show their values (`email.change ('ada@') → email_change()`), and
   errors show the full traceback starting at your handler. Filter it by a control's name to follow just that one.
 - **Turn off event logging** (Settings → Running) when a timer or a slider floods the console.
-- **Preview components alone**: open a `.pzcomp` and press <kbd>F5</kbd>; the preview lists every custom event the
-  component raises, with its value.
+- **Preview components alone**: open a `.pzcomp` and press <kbd>F6</kbd> (on the canvas) or <kbd>F5</kbd> (in a window); both list
+  every custom event the component raises, with its value.
 
 ## Layout of the editor
 

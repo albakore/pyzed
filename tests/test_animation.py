@@ -6,6 +6,7 @@ import math
 import pytest
 
 import pyzed as pz
+from pyzed import _core
 from pyzed import animation as anim
 from pyzed import style as pzstyle
 from test_layout import _png_column
@@ -359,6 +360,30 @@ def test_presence_shows_the_current_content(tmp_path):
     pz.screenshot(app, out, size=(60, 40), scale=1)
     red, green = _png_column(out, 30)[20][:2]
     assert green > 240 and red < 20
+
+
+def test_with_no_exit_animation_the_old_content_goes_at_once():
+    class Demo(pz.App):
+        page = 0
+
+        def turn(self):
+            self.page = 1
+
+        def view(self):
+            width, color = ((60, "#ff0000"), (20, "#00ff00"))[self.page]
+            box = pz.button(pz.space(width=width, height=30), self.turn, bg=color, padding=0, radius=0)
+            return pz.container(pz.presence(box, key=self.page, enter=None, exit=None, id="t"), width="fill",
+                                height="fill", bg="#000000")
+
+    shots = []
+
+    def script():
+        for step in (("move", 10, 10), ("down", "left"), ("up", "left"), ("snap",)):
+            shots.append((yield step))
+
+    _core.record(Demo(), script(), size=(80, 40), scale=1.0)
+    row = [tuple(shots[-1][(10 * 80 + x) * 4:][:3]) for x in range(80)]
+    assert row[10][1] > 200 and row[50] == (0, 0, 0)
 
 
 def test_window_transitions():

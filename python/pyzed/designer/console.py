@@ -35,11 +35,12 @@ class ConsoleController:
         self.selection = ui.LogSelection()
         self.running: Optional[str] = None  # name of the form whose output is captured
         self.pinned = False  # opened from the View menu: shown even with nothing in it
+        self.behind = False  # it keeps what is said without coming to the front (the canvas has its own events)
 
     @property
     def visible(self) -> bool:
         """Whether the Console panel has a reason to be shown."""
-        return self.pinned or self.running is not None or bool(self.log.entries)
+        return self.pinned or not self.behind and (self.running is not None or bool(self.log.entries))
 
     @staticmethod
     def _wake() -> None:
@@ -51,9 +52,11 @@ class ConsoleController:
                 pass
 
     # -- sessions ---------------------------------------------------------------
-    def start(self, name: str, how: str = "") -> None:
-        """Begins capturing for a run of ``name``."""
+    def start(self, name: str, how: str = "", *, behind: bool = False) -> None:
+        """Begins capturing for a run of ``name``. With ``behind`` the panel does not show itself, though it can be
+        opened to read what there is."""
         self.stop(quiet=True)
+        self.behind = behind and not self.visible
         self.running = name
         self.log.write("info", f"▶ {name} started{f' ({how})' if how else ''}")
         logs.event("run", "Started %s%s", name, f" ({how})" if how else "")
@@ -118,8 +121,10 @@ class ConsoleController:
         process = d.projects.process
         process_alive = process is not None and process.poll() is None
         exporting = d.exporter.running  # a build's output (File → Export app…)
-        if not preview_open and not process_alive and not exporting:
+        if not preview_open and not process_alive and not exporting and not d.trials:
             self.stop()
+
+    ended = poll  # something that ran has just ended: so does the session, unless there is more
 
 
 def view(d: "Designer", t: Theme) -> Any:
