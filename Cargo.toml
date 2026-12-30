@@ -39,7 +39,7 @@ iced_graphics = { version = "0.14", default-features = false }
 # Named directly to skip the rebuild after callbacks that return `pz.UNCHANGED` (see the fork note at the end).
 iced_winit = "0.14"
 # Checks `pz.shader` code, so mistakes raise in Python instead of crashing the GPU.
-naga = { version = "30", features = ["wgsl-in"] }
+naga = { version = "31", features = ["wgsl-in"] }
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
 two-face = { version = "0.5", default-features = false, features = ["syntect-default-fancy"] }
 elsa = "1.11"
@@ -56,7 +56,7 @@ hound = "3.5"
 rtrb = "0.4"
 # Spreadsheets (pz.Workbook): reading .xlsx/.xls/.ods files and writing .xlsx files.
 calamine = { version = "0.41", default-features = false }
-rust_xlsxwriter = { version = "0.104", default-features = false }
+rust_xlsxwriter = { version = "0.107", default-features = false }
 # Reading the parts of .xlsx files that calamine skips (column widths, frozen panes, validation).
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # The characters and words the caret of a text edited in its place moves by.
@@ -70,7 +70,7 @@ unicode-segmentation = "1"
 # initial-exec TLS the whole library needs static TLS, which runs out on Linux ARM ("cannot
 # allocate memory in static TLS block").
 [target.'cfg(not(target_os = "android"))'.dependencies]
-mimalloc = { version = "0.1", default-features = false, features = ["local_dynamic_tls"] }
+mimalloc = { version = "3.7", default-features = false, features = ["local_dynamic_tls"] }
 # Native file dialogs (Command.pick_files) and images on the clipboard (Command.paste_image).
 rfd = "0.17"
 arboard = { version = "3.7", features = ["wayland-data-control"] }
@@ -89,7 +89,7 @@ tray-icon = { version = "0.24", default-features = false }
 # Desktop notifications (pz.notify): toasts on Windows, the Notification Center on macOS. Linux
 # speaks D-Bus through zbus, below.
 [target.'cfg(target_os = "windows")'.dependencies]
-tauri-winrt-notification = "0.8"
+tauri-winrt-notification = "0.9"
 [target.'cfg(target_os = "macos")'.dependencies]
 mac-notification-sys = "0.6"
 
