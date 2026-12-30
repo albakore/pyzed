@@ -55,11 +55,11 @@ instalado, `"command": "pyzed", "args": ["mcp"]` también sirve.
 
 | Grupo | Herramientas | Para |
 | --- | --- | --- |
-| Aprender | `get_guide`, `list_guides`, `list_docs`, `read_docs` | Leer cómo funciona Pyzed, sus reglas, las [reglas de diseño](/pyzed/es/ai/design/) y de [arquitectura](/pyzed/es/ai/app-architecture/) para apps profesionales, el recetario de ejemplos ejecutables, temas como juegos o shaders y cualquier página de esta documentación (en inglés o español). |
+| Aprender | `get_guide`, `list_guides`, `list_docs`, `read_docs` | Leer cómo funciona Pyzed, sus reglas, las [reglas de diseño](/pyzed/es/ai/design/) y de [arquitectura](/pyzed/es/ai/app-architecture/) para apps profesionales, el recetario de ejemplos ejecutables, temas como juegos, shaders o cómo funciona Pyzed Design, y cualquier página de esta documentación (en inglés o español). |
 | Consultar | `list_components`, `describe_component`, `search_reference`, `read_reference`, `search_icons`, `list_themes`, `editor_keymap` | Obtener firmas exactas, parámetros, nombres de iconos, tokens de color y atajos en vez de adivinarlos. |
 | Reutilizar | `list_examples`, `read_example` | Leer los ejemplos, los [Bloques](/pyzed/es/blocks/) (`read_example("blocks/settings")`), juegos, showcase e integraciones con backend. |
 | Generar | `new_app`, `new_component`, `new_form` | Partir de esqueletos correctos: una app, un `pz.Component`, un formulario del diseñador. |
-| Comprobar | `validate_code`, `validate_form` | Detectar nombres que no existen, argumentos mal escritos, efectos en `view()` y formularios rotos antes de ejecutar. |
+| Comprobar | `validate_code`, `validate_form` | Detectar nombres que no existen, argumentos mal escritos, efectos en `view()`, formularios rotos y lo que no cabe en ellos en una ventana estrecha, antes de ejecutar. |
 | Revisar | `review_design` | Comprobar el código con las reglas de diseño: tokens del tema en lugar de colores hex, las escalas de espaciado y tipografía, tooltips, etiquetas, estados vacíos, una acción principal por vista. |
 | Ver | `screenshot` | Renderizar la app o un componente sin pantalla y recibir un PNG, en su tema o en otro (`theme="Pyzed Light"`). |
 | Planificar | `plan_app` | Encontrar los bloques, ejemplos, componentes y guías que necesita una app, y los pasos para construirla. |
@@ -76,6 +76,8 @@ clientes que admiten recursos pueden adjuntar `pyzed://best-practices`, `pyzed:/
 - *"Valida con validate_code y mira una captura antes de responder."*: el agente cierra el ciclo.
 - *"Sigue las reglas de diseño y pasa review_design; revísalo en Pyzed Light y Pyzed Dark."*: pantallas
   profesionales, no solo pantallas que funcionan.
+- *"El formulario tiene que funcionar en una ventana estrecha: arregla lo que nombre validate_form y míralo a
+  390 × 640."*: anclajes en vez de campos cortados por la derecha.
 - *"Parte del bloque de dashboard."*: una pantalla probada es mejor base que un archivo vacío.
 - *"Consulta describe_component de ui.table antes de usarlo."*: para componentes con muchos parámetros.
 

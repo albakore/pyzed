@@ -68,7 +68,7 @@ flowchart LR
   leer con `read_example("blocks/dashboard")` y adaptar, en vez de partir de un archivo vacío.
 - **Las reglas de un diseñador y un ingeniero profesionales.** Las [reglas de diseño](/pyzed/es/ai/design/)
   (jerarquía, espaciado, tipografía, tokens del tema, estados, feedback, accesibilidad) y las
-  [reglas de arquitectura](/pyzed/es/ai/app-architecture/) (capas, estado, efectos, tests) vienen con el servidor
+  [reglas de arquitectura](/pyzed/es/ai/app-architecture/) (capas, estado, efectos, seguridad, tests) vienen con el servidor
   MCP, y `review_design` comprueba el código con ellas.
 
 ## Qué puede hacer un agente con Pyzed
@@ -77,7 +77,7 @@ flowchart LR
 | --- | --- |
 | *"Haz un temporizador Pomodoro con barra de progreso"* | Lee las buenas prácticas, consulta `ui.progress`, escribe la app, la valida y mira una captura. Mira el [ejemplo completo](/pyzed/es/ai/prompting/#un-ejemplo-completo). |
 | *"Haz un componente de valoración reutilizable"* | Genera un `pz.Component` con props, estado y eventos que también aparece en el panel Insertar de Pyzed Design. |
-| *"Crea un formulario de clientes con validación"* | Genera un `.pzform` y su módulo de handlers, y comprueba ambos con `validate_form`. |
+| *"Crea un formulario de clientes con validación"* | Genera un `.pzform` y su módulo de handlers, comprueba ambos con `validate_form` y ancla lo que no cabe en una ventana estrecha. |
 | *"Parte del bloque kanban y carga las tarjetas desde SQLite"* | Lee el bloque, mantiene la interfaz y cambia los datos de ejemplo por una consulta. |
 | *"¿Por qué no se desplaza mi lista?"* | Lee la guía de layout y la documentación del componente, y corrige el código. |
 | *"Añade un chat con un modelo local"* | Usa `pyzed.agents` o una llamada HTTP compatible con OpenAI, con streaming hacia la interfaz. |

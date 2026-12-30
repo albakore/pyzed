@@ -143,15 +143,15 @@ Type <kbd>/</kbd> at the start of the message:
 
 | Tool | Does |
 | --- | --- |
-| `get_document` | Reads the open form or component: settings, every control with its rect, props, events and style, the selection and the code. |
-| `add_controls`, `add_control`, `update_control`, `remove_controls` | Place a whole layout in one step, or one control; change, move into a container, rename and delete controls. Types and props are checked against the real ones. |
-| `set_form`, `select_controls` | Change the form's title, size, theme or style; select controls so you see them. |
+| `get_document` | Reads the open form or component: settings, every control with its rect, anchor, props, events and style, what does not fit in [other sizes](/pyzed/editor/several-sizes/), the selection and the code. |
+| `add_controls`, `add_control`, `update_control`, `remove_controls` | Place a whole layout in one step, or one control; change, [anchor](/pyzed/editor/layouts/#anchors-responsive-free-layouts), move into a container, rename and delete controls. Types and props are checked against the real ones. |
+| `set_form`, `select_controls` | Change the form's title, size, theme or style, and the other sizes you see it in; select controls so you see them. |
 | `wire_event`, `set_handler`, `set_code` | Connect events and write one handler or the whole module (it must parse). |
 | `new_document`, `save_document` | Create a new form or component next to the open one and open it in a tab; save. |
 | `list_components`, `describe_component`, `search_icons`, `list_themes`, `read_docs`… | The same knowledge as the [MCP server](/pyzed/guides/mcp/): components, icons, themes and this documentation. |
 | `validate_code`, `validate_form` | Check code and forms before handing them back. |
 | `list_files`, `read_file`, `search_text`, `write_file` | Work with files of the project, never outside its folder. |
-| `screenshot_form` | Renders the open form to a picture and looks at it, to check the layout as you see it. |
+| `screenshot_form` | Renders the open form to a picture and looks at it, to check the layout as you see it, in its size or in a narrower or larger window. |
 | `run_app` | Runs the app (the project's main form, or another form) in the project's own environment without showing a window, and returns what it printed (errors and tracebacks included) and a picture of its window. |
 | `update_plan` | Shows the agent's plan as a checklist above the message box and keeps it current. |
 | `get_project`, `create_project`, `add_dependency`, `check_project`, `open_document` | Read the open project (forms, components, dependencies, entry point), create a new one and open it, add a package with uv, run the project's checks and open any of its files in a tab. |

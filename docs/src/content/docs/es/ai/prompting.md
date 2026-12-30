@@ -45,7 +45,8 @@ app pequeña.
 
 **Formulario del diseñador**
 > Crea un formulario del diseñador "factura" con cliente, fecha, una tabla de líneas y un total; el total se
-> actualiza cuando cambia una línea. Usa new_form y validate_form.
+> actualiza cuando cambia una línea. Tiene que funcionar de 390 a 1280 píxeles de ancho. Usa new_form y
+> validate_form, y míralo en los dos tamaños.
 
 **Corregir**
 > Esta lista no se desplaza y la ventana se congela mientras carga. Lee guides/layout y guides/async con read_docs,

@@ -89,6 +89,10 @@ Reglas:
   con `pz.split`), el contenido con `"fill"`. Fija `App.min_size` para que la maquetación nunca se rompa.
 - **Ventanas adaptables**: usa reglas `@media (max_width: ...)` o `pz.media()` para convertir la barra lateral en
   un menú, apilar columnas y ocultar paneles secundarios por debajo de ~720 px.
+- **Los formularios del diseñador también cambian de tamaño**: ancla cada control a lo que sigue (un campo, a los dos
+  lados; la acción, abajo a la derecha; la lista principal, a los cuatro), usa filas y columnas, o apaga
+  `resizable` en el formulario. `validate_form` nombra lo que se sale o tapa a otro cuando la ventana es estrecha;
+  Pyzed Design lo muestra con *Varios tamaños* (`get_guide("several-sizes")`).
 - **Maqueta con cajas**: `pz.box(display="flex"|"grid", gap=...)` y clases de hoja de estilos, nunca widgets de
   espacio con números mágicos. Una fila flex (una barra de herramientas, una fila de lista) dentro de una columna
   lleva `height="shrink"`; si no, las filas se reparten el alto de la columna y se separan.
@@ -127,8 +131,9 @@ Los colores salen del tema, así la app sigue a Pyzed Dark, Pyzed Light y cualqu
 | --- | --- | --- | --- | --- |
 | Fondo de la app | `background` | `#0d0e11` | `#f6f7f9` | Detrás de todo, huecos entre paneles |
 | Marco | `panel` | `#191c22` | `#f1f3f6` | Barras laterales, de título y de estado, paneles |
-| Contenido | `surface` / `editor` | `#14161b` | `#ffffff` | El área de trabajo, campos, documentos |
-| Elevado | `elevated` | `#222630` | `#ffffff` | Tarjetas, popovers, menús, diálogos (con `shadow`) |
+| Tarjetas | `surface` | `#191c22` | `#f1f3f6` | Páginas, tarjetas y cifras sobre el fondo (el mismo color que `panel` en estos temas) |
+| Contenido | `editor` | `#14161b` | `#ffffff` | Donde se escribe: campos, documentos, el editor de código |
+| Elevado | `elevated` | `#222630` | `#ffffff` | Lo que flota: popovers, menús, diálogos (con `shadow`) |
 | Hover | `element_hover` / `ghost_hover` | `#222630` | `#e7eaf0` | Filas y botones ghost bajo el puntero |
 | Líneas | `border` / `border_variant` | `#2a2f39` | `#dce0e7` | Separadores, bordes de tarjetas y campos |
 | Foco | `border_focused` | `#8b83ff` | `#4f46e5` | Anillos de foco, campos activos |
@@ -142,8 +147,11 @@ Los colores salen del tema, así la app sigue a Pyzed Dark, Pyzed Light y cualqu
 
 Reglas:
 
-- **Capas**: `background` → `panel` → `surface` → `elevated`. Cada paso está una capa más cerca del usuario. No
+- **Capas**: `background` → `panel` / `surface` → `elevated`. Cada paso está una capa más cerca del usuario. No
   pongas una tarjeta del mismo color que su fondo sin borde.
+- **El hover tiene que verse en su propia capa.** En Pyzed Dark `element_hover` es el color de `elevated`: una fila
+  tuya en un diálogo o un menú no cambiaría bajo el puntero. Ahí usa `ghost_active` para el hover, cambia el borde
+  (`{"border_color": "accent"}`) o pide `pyzed.ui.base.hover_on(theme, "elevated")`, como hacen los componentes.
 - **60-30-10**: ~60 % superficies neutras, 30 % texto y líneas, como mucho 10 % acento. Si más de una cosa por
   pantalla lleva el color de acento, nada destaca.
 - **Los colores de estado significan estado.** Rojo solo para errores y acciones destructivas, verde para éxito,
@@ -232,8 +240,8 @@ un botón Limpiar), sin conexión / sin permiso, y valores muy largos o ausentes
 - **Valida al enviar y luego en vivo**: muestra los errores tras el primer envío o cuando un campo pierde el foco,
   nunca mientras el usuario escribe por primera vez. El error va bajo su campo (`ui.field(error=...)` más
   `invalid=True` en el control) y dice cómo arreglarlo ("Escribe un email como nombre@ejemplo.com").
-- Pon el foco en el primer campo al abrir el formulario (`Command.focus(id)`) y en el primer campo inválido tras
-  un envío fallido.
+- Pon el foco en el primer campo al abrir el formulario (`pz.autofocus(campo)`) y en el primer campo inválido tras
+  un envío fallido (`Command.focus(id)`).
 - Valores por defecto sensatos, máscaras solo cuando ayudan (fechas, números), y nunca vacíes el formulario tras un
   error.
 - Elige el control que encaja con el valor: `ui.range_slider` para un rango (precio, fechas), `ui.tag_input`
@@ -263,6 +271,8 @@ un botón Limpiar), sin conexión / sin permiso, y valores muy largos o ausentes
   mantienen y lo devuelven. Marca el campo inicial con `pz.autofocus(campo)` y envuelve siempre la vista en
   `ui.dialog_layer(vista, None)`, no solo con un diálogo abierto, para que la página conserve su desplazamiento y lo
   que se está escribiendo.
+- **La fila seleccionada sigue a la vista** cuando la mueven las flechas: `reveal=indice` en `ui.virtual_list`,
+  `pz.scroll_into_view(fila, when=seleccionada)` en una lista corta.
 - **Foco visible**: conserva los anillos de foco que dibuja `pz.ui`; los focusables propios pasan
   `ring_color=theme.border_focused`.
 - **Contraste** como en la sección 5, y nunca solo color.
@@ -439,5 +449,6 @@ los dos temas y a un tamaño estrecho y otro ancho (fuera del servidor MCP,
 6. ¿Cada botón de solo icono tiene tooltip, y cada campo una etiqueta visible?
 7. ¿Se puede hacer toda la tarea con el teclado, con el foco visible?
 8. ¿Los textos van con mayúscula solo al inicio, verbos concretos en los botones, errores que dicen cómo arreglarlos?
-9. ¿Sigue funcionando en `min_size` y con textos un 30 % más largos?
+9. ¿Sigue funcionando en `min_size` (un formulario, en una ventana estrecha) y con textos un 30 % más largos? ¿Los
+   nombres y rutas que vienen de datos acaban en "…" en vez de cortarse o empujar lo demás?
 10. ¿Algo lento bloquea la interfaz, y cada acción da feedback en menos de 100 ms?

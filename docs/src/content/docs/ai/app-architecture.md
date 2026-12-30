@@ -13,7 +13,7 @@ AI agents get this page from the MCP server with `get_guide("app-architecture")`
 
 How to structure Pyzed code so an app can grow from one screen to a product with many screens, people and
 years of changes: the project layout, the layers and the direction of their imports, state and messages,
-views and components, effects and services, errors, settings, tests and tooling. It complements
+views and components, effects and services, errors, settings, security, tests and tooling. It complements
 `get_guide("best-practices")` (the rules for each piece of code) and `get_guide("design")` (how it looks).
 
 ## 1. Pick the size of the structure
@@ -165,7 +165,26 @@ def update(self, message):
   `locales/en.json` and `locales/es.json` (`get_guide("i18n")`). Adding a language later is then a file, not a
   rewrite.
 
-## 7. Performance at scale
+## 7. Security
+
+Everything that comes from outside the app (a response, a file, a database, what the user pastes) is data: it never
+decides what runs, what opens or where something is written.
+
+- **Secrets**: passwords, tokens and keys in the keychain (`keyring`) or the environment, typed in
+  `ui.input(..., secure=True)`, and never in `pz.Settings`, in a `pz.Store(persist=...)`, in a log or in an error on
+  screen: all of them are plain text.
+- **Programs**: `pz.Process([program, *arguments])` with a **list**, never a command line glued from data and never
+  `shell=True` with it. Don't `eval`, `exec` or unpickle what arrives: use `json` and a Pydantic model or a dataclass.
+- **Links and files**: before `pz.Launcher().open(target)` with something that came from data, check that it starts with
+  `https://` (the same call opens programs). For a path, resolve it and check that it is still inside its folder
+  (`(folder / name).resolve().is_relative_to(folder.resolve())`).
+- **Network**: `https` and `timeout=` always, and never turn certificate checks off (`insecure=True` is for a device
+  on your desk). Put a limit on what you read: `max_size=` in `pz.WebSocket` and `pz.MqttClient` (64 MB by default).
+- **Databases**: parameters (`where(Invoice.id == id)`, `execute(sql, [id])`), never SQL built with f-strings.
+- **Projects of others**: Pyzed Design does not run the code of a folder until you trust it
+  (`get_guide("restricted-mode")`). Do the same if your app loads plugins or scripts: ask first, say from where.
+
+## 8. Performance at scale
 
 - Long lists and tables: `ui.virtual_list` / `pz.virtual_column` (only visible rows are built), never thousands
   of widgets in a `pz.scrollable`.
@@ -178,7 +197,7 @@ def update(self, message):
 - Measure before optimizing (`get_guide("performance")`); the Rust renderer is fast, Python work in `view()`
   is usually what costs.
 
-## 8. Testing
+## 9. Testing
 
 Test the layers from the inside out; most tests never open a window:
 
@@ -199,7 +218,7 @@ def test_archiving_removes_it_from_the_open_list():
 Run `pyzed check` (ruff + ty) and `pytest` in CI on Linux, Windows and macOS; `pyzed build --workflow` writes a
 workflow that also packages the app.
 
-## 9. Code quality
+## 10. Code quality
 
 - Type-annotate public functions, props and stores; `ty` (in `pyzed check`) catches wrong props and messages.
 - Small modules with one reason to change; names from the domain ("invoice", "customer"), the same words the UI
@@ -209,7 +228,7 @@ workflow that also packages the app.
 - Dependencies through uv only (`pyzed add httpx`, `uv.lock` committed); pin the Python version of the project.
 - Version and changelog from the start; package with `pyzed build`.
 
-## 10. Anti-patterns
+## 11. Anti-patterns
 
 | Don't | Do |
 | --- | --- |
@@ -221,9 +240,10 @@ workflow that also packages the app.
 | A 2 000-line `app.py` | Feature folders with views, components and stores |
 | `print` debugging left in the app | `logging` configured once |
 | Secrets in code or `settings.json` | Keychain or environment variables |
+| A command line, a query or a path glued from data | A list of arguments, query parameters, a path checked against its folder |
 | Catching every exception silently | Domain errors shown with recovery; unexpected ones logged and shown with details |
 
-## 11. A layered app in one file
+## 12. A layered app in one file
 
 The whole structure in miniature: domain, a port and an in-memory adapter, a store, typed messages, a
 composition root, views split by region and a component. In a project each section is its own module.

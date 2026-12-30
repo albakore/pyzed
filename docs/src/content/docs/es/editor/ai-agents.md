@@ -147,15 +147,15 @@ Escribe <kbd>/</kbd> al principio del mensaje:
 
 | Herramienta | Hace |
 | --- | --- |
-| `get_document` | Lee el formulario o componente abierto: ajustes, cada control con su rect, props, eventos y estilo, la selección y el código. |
-| `add_controls`, `add_control`, `update_control`, `remove_controls` | Coloca un diseño entero de una vez, o un control; cambia, mueve a un contenedor, renombra y borra controles. Tipos y props se comprueban contra los reales. |
-| `set_form`, `select_controls` | Cambia el título, tamaño, tema o estilo del formulario; selecciona controles para que los veas. |
+| `get_document` | Lee el formulario o componente abierto: ajustes, cada control con su rect, anclaje, props, eventos y estilo, lo que no cabe en [otros tamaños](/pyzed/es/editor/several-sizes/), la selección y el código. |
+| `add_controls`, `add_control`, `update_control`, `remove_controls` | Coloca un diseño entero de una vez, o un control; cambia, [ancla](/pyzed/es/editor/layouts/#anclajes-disposiciones-libres-que-se-adaptan), mueve a un contenedor, renombra y borra controles. Tipos y props se comprueban contra los reales. |
+| `set_form`, `select_controls` | Cambia el título, tamaño, tema o estilo del formulario y los otros tamaños en los que lo ves; selecciona controles para que los veas. |
 | `wire_event`, `set_handler`, `set_code` | Conecta eventos y escribe un manejador o el módulo entero (debe ser Python válido). |
 | `new_document`, `save_document` | Crea un formulario o componente junto al abierto y lo abre en una pestaña; guarda. |
 | `list_components`, `describe_component`, `search_icons`, `list_themes`, `read_docs`… | El mismo conocimiento que el [servidor MCP](/pyzed/es/guides/mcp/): componentes, iconos, temas y esta documentación. |
 | `validate_code`, `validate_form` | Revisan código y formularios antes de devolverlos. |
 | `list_files`, `read_file`, `search_text`, `write_file` | Trabajan con archivos del proyecto, nunca fuera de su carpeta. |
-| `screenshot_form` | Dibuja el formulario abierto en una imagen y la mira, para revisar la distribución tal como la ves. |
+| `screenshot_form` | Dibuja el formulario abierto en una imagen y la mira, para revisar la distribución tal como la ves, en su tamaño o en una ventana más estrecha o más grande. |
 | `run_app` | Ejecuta la app (el formulario principal del proyecto u otro) en el entorno del propio proyecto sin mostrar ninguna ventana, y devuelve lo que imprimió (errores y trazas incluidos) y una imagen de su ventana. |
 | `update_plan` | Muestra el plan del agente como una lista sobre el cuadro de mensaje y lo mantiene al día. |
 | `get_project`, `create_project`, `add_dependency`, `check_project`, `open_document` | Leen el proyecto abierto (formularios, componentes, dependencias, punto de entrada), crean uno nuevo y lo abren, añaden un paquete con uv, ejecutan las comprobaciones del proyecto y abren cualquiera de sus archivos en una pestaña. |

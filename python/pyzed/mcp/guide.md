@@ -133,7 +133,7 @@ The `new_component` tool generates this skeleton.
 
 ## The visual designer (`.pzform`)
 
-`pyzed design` opens a WinForms-like designer. A form is two files side by side:
+`pyzed design` opens Pyzed Design, a WinForms-like designer and code editor. A form is two files side by side:
 `login.pzform` (JSON layout: form settings and controls with type, position, size, props, events)
 and `login.py` (event handlers). Handlers are named `<control>_<event>` and receive
 `(form, event)`; controls are attributes of the form:
@@ -146,6 +146,14 @@ def sign_in_click(form, event):
 Run a form with `pyzed run login.pzform` (`--reload` for hot reload). `new_form` generates both
 files from a list of controls and `validate_form` checks a `.pzform`. The designer's Insert panel
 types (`button`, `input`, `label`...) are listed by `list_components(kind="designer")`.
+
+A window changes size, and `"anchor"` says which edges of its container each control follows: `["left", "top"]` (the
+default) stays put, `["left", "top", "right"]` stretches a field, `["right", "bottom"]` keeps the action in its corner,
+the four fill (`new_form` also takes the names of `pyzed.anchors.PRESETS`: `"top_wide"`, `"bottom_right"`, `"full"`...).
+`"layout": {"min_width": 200, "max_width": 480}` limits it. `validate_form` warns of what leaves the window or covers
+another control when it is narrower; `"resizable": false` in the `"form"` settings keeps the window as designed.
+`"sizes": [[390, 640], [1280, 720]]` there are other sizes to show the form in while designing (up to 7; the running
+form ignores them), and `"tab_order"` the names of the controls in the order Tab visits them.
 
 Layout in a `.pzform`, like Figma: a `row` or `column` is an auto layout frame (`direction`, `gap`,
 `padding` as one number, `[vertical, horizontal]` or `[top, right, bottom, left]`, `justify`
@@ -165,6 +173,21 @@ Animations of a control are a list in `"animations"`: `{"preset": "shake", "on":
 `{"preset": "tada", "on": "event", "source": "save", "event": "click"}`). Optional keys:
 `duration`, `delay` (ms), `easing`, `repeat` (a count or `"infinite"`). `form_animations` lists the
 triggers and presets; `validate_form` checks them.
+
+What the user has in Pyzed Design, to tell them where things are:
+
+- **Insert** and **Layers**, the panels of the side bar: every component to drop on the canvas, and what is in the form
+  (order, names, what is hidden). **Properties** and **Events** are at the right, and a quick bar follows the selection.
+- **Double click on a control writes its text** in place (Tab goes to the next one, Enter ends). Its code opens with
+  Enter, the bolt of the quick bar or the Events tab.
+- The switch of the toolbar: **One size**, **Several sizes** (Shift+F6: the form narrow and large next to the design,
+  with a ⚠ over what does not fit) and **Try** (F6: the form works on the canvas with its code; Esc goes back). F5 runs
+  it in its own window.
+- A folder that came from somewhere else opens in **restricted mode**: none of its code runs, and there is no Try or F5,
+  until they press *Trust this project*.
+
+Topics: `get_guide("designer")`, `"designer-canvas"`, `"designer-layouts"`, `"several-sizes"`, `"try-on-the-canvas"`,
+`"restricted-mode"`, `"editor-shortcuts"`.
 
 Non-visual components (`"visual": false`: `timer`, `shortcut`, `file_watcher`, `process`, `worker`,
 `http_request`, `clipboard`, `settings`, `file_dialog`, `notification`, `system_info`, `launcher`,
@@ -209,6 +232,9 @@ and `serial_pair()` to try apps without hardware.
 
 Each of these has a recipe in `get_guide("cookbook")` and a topic in `list_guides`:
 
+- **Keyboard and focus**: every `pz.ui` control takes the focus. `pz.focusable(content, on_key, keys=[...])` for your
+  own, `pz.focus_group(row)` for one Tab stop that the arrows move through, `pz.autofocus(field)` for where a dialog
+  starts, `pz.scroll_into_view(row, when=selected)` and `reveal=index` in long lists: `get_guide("accessibility")`.
 - **Animation and effects**: `.animate("fade_in_up")`, `.transition(opacity=...)`, `pz.stagger`,
   `pz.presence`; style effects `glow`, `bloom`, `blur`, `backdrop_blur` and `glass`.
 - **Timeline animations**: `pz.Clip` + `pz.Track` played by `pz.AnimationPlayer` (like Godot),
@@ -280,5 +306,5 @@ The `read_docs` tool returns any page of the official documentation
 of the example apps. Read `pyzed://best-practices` (or `get_guide("best-practices")`) before
 writing a non-trivial app, `get_guide("design")` for the UI and UX rules that make screens look professional
 (hierarchy, spacing, typography, theme tokens, states, feedback, accessibility) and
-`get_guide("app-architecture")` for structuring large apps (layers, state, effects, testing). `review_design`
+`get_guide("app-architecture")` for structuring large apps (layers, state, effects, security, testing). `review_design`
 checks code against the design rules.

@@ -26,7 +26,7 @@ hold for people too.
   `xl` 20 · `2xl` 26; at most two weights.
 - **Spacing on a 4 px grid**: 4 · 8 · 12 · 16 · 24 · 32 · 48. Inner space ≤ outer space; group by proximity
   before adding lines; forms and text 320–720 px wide.
-- **Color**: theme tokens only. Layers `background` → `panel` → `surface` → `elevated`; `accent` for the primary
+- **Color**: theme tokens only. Layers `background` → `panel` / `surface` → `elevated`; `accent` for the primary
   action, selection and focus (≤ 10 % of the screen); `error`/`warning`/`success`/`info` only for status, always
   with an icon or text; `text_placeholder` never for real content. Check Pyzed Dark and Pyzed Light.
 - **States**: every control has hover, pressed, focus, disabled, loading and invalid; every data region has
@@ -53,6 +53,9 @@ hold for people too.
   idle/loading/ready/error and drop stale results.
 - Services start in `on_start` and stop in `on_close`; settings in `pz.Settings`; secrets in the keychain or the
   environment; every user-facing string through `pz.t`; `logging`, not `print`.
+- What comes from outside is data: programs with a list of arguments (`pz.Process([...])`, no shell), only `https://`
+  links in `pz.Launcher().open`, SQL with parameters, paths checked against their folder, a `timeout` on every
+  request (its "Security" section).
 - Feature folders when the app grows; `ui.error_boundary` around independent regions; test domain → stores →
   app → screenshots.
 
@@ -63,6 +66,8 @@ hold for people too.
   callbacks or in background tasks.
 - Build the tree from state only. Never cache widgets across renders or mutate them: widgets are
   immutable values, so build new ones.
+- `on_key` gets every key, also the letters typed in a field: return `pz.UNCHANGED` for the ones that are not your
+  shortcuts (and from pointer callbacks that changed nothing). Any other value, `None` included, calls `view()` again.
 - Split large views into methods (`self.sidebar()`, `self.toolbar()`) or functions that take data
   and callbacks and return widgets, like `pz.ui` does.
 
@@ -123,6 +128,8 @@ hold for people too.
   repeating keyword styles. Call `pz.stylesheet` at module level, not in `view()`.
 - Hover, pressed and focus looks go in the style (`hover=`, `":hover"` rules) with a `transition`,
   not in state the app keeps by hand.
+- A hover that shows on the page may be the very color of a dialog or a menu (`element_hover` is `elevated` in Pyzed
+  Dark): there use `ghost_active`, the border, or `pyzed.ui.base.hover_on(theme, "elevated")`.
 - Use `pz.icon(name)` / `icon=` with Lucide names from `search_icons`.
 
 ## Layout
@@ -135,11 +142,16 @@ hold for people too.
 - Don't put a `pz.responsive` inside a vertical `pz.scrollable`; give scrollable content a fixed
   or shrink height instead.
 - Long or unbounded lists go inside `pz.scrollable`.
+- Names, paths and titles that come from data: one line with `ellipsis=True` (`ui.label`, `pz.text`), in a box with a
+  width (`"fill"` in a row), and the whole text in a tooltip.
 
 ## Forms made with the designer
 
 - Keep layout in the `.pzform` and logic in the handlers module next to it. Handlers are
   `def <control>_<event>(form, event):` and change controls through `form.<control>.<prop>`.
+- A window changes size: anchor each control to what it follows (`"anchor": ["left", "top", "right"]` stretches a
+  field, `["right", "bottom"]` keeps the action in its corner), use rows and columns, or set `"resizable": false`.
+  `validate_form` names what does not fit in a narrow window.
 - Control names must be valid identifiers and must not be reserved (`name`, `title`, `size`,
   `window`, `close`, Python keywords).
 - Generate forms with `new_form` (or `pyzed.designer.Document` from Python) and check them with
