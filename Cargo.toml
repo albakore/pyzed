@@ -56,7 +56,7 @@ hound = "3.5"
 rtrb = "0.4"
 # Spreadsheets (pz.Workbook): reading .xlsx/.xls/.ods files and writing .xlsx files.
 calamine = { version = "0.41", default-features = false }
-rust_xlsxwriter = { version = "0.104", default-features = false }
+rust_xlsxwriter = { version = "0.107", default-features = false }
 # Reading the parts of .xlsx files that calamine skips (column widths, frozen panes, validation).
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # The characters and words the caret of a text edited in its place moves by.
