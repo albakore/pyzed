@@ -12,12 +12,13 @@ import inspect
 import json
 import re
 import urllib.error
-import urllib.request
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import pyzed
+
+from .. import _http
 
 HERE = Path(__file__).resolve().parent
 REPO = "albakore/pyzed"
@@ -39,7 +40,10 @@ TOPICS = {
     "projects": "guides/projects", "packaging": "packaging/build", "testing": "guides/testing",
     "i18n": "guides/i18n", "rtl": "guides/rtl", "accessibility": "guides/accessibility", "agents": "guides/agents",
     "designer": "editor/index", "component-designer": "editor/component-designer",
-    "data-binding": "editor/data-binding", "editor-shortcuts": "editor/keyboard-shortcuts",
+    "designer-canvas": "editor/toolbox-and-canvas", "designer-layouts": "editor/layouts",
+    "several-sizes": "editor/several-sizes", "try-on-the-canvas": "editor/try-on-the-canvas",
+    "restricted-mode": "editor/projects", "data-binding": "editor/data-binding",
+    "editor-shortcuts": "editor/keyboard-shortcuts",
     "blocks": "blocks/index", "stability": "guides/stability",
     "shading": "shading/index", "shader-graphs": "shading/shader-graphs", "tutorials": "tutorials/index",
     "dnd": "dnd/index", "sortable": "dnd/basics/sortable", "dnd-canvas": "dnd/guides/free-canvas",
@@ -65,6 +69,9 @@ WIDGET_CATEGORIES = {
     "Controls": ("button", "checkbox", "text_input", "toggler", "slider", "vertical_slider", "radio",
                  "pick_list", "progress_bar"),
     "Interaction": ("mouse_area", "hover", "tooltip", "popup"),
+    "Keyboard": ("focusable", "focus_group", "autofocus", "scroll_into_view"),
+    "Routing": ("link", "nav_link"),
+    "Languages": ("direction",),
     "Media": ("image", "image_viewer", "svg", "qr_code", "canvas", "shader", "icon"),
     "Code": ("code_editor",),
     "Anchors": ("anchor_layout", "anchor"),
@@ -83,7 +90,7 @@ UI_CATEGORIES = {
     "navigation": "Navigation", "overlays": "Overlays", "dialogs": "Dialogs", "workspace": "Workspace",
     "editor": "Code", "color": "Color", "console": "Console", "help": "Help", "frame": "Window",
     "icon_picker": "Icons", "agent": "Agent", "dates": "Dates and times", "system": "System",
-    "sheet": "Spreadsheet",
+    "sheet": "Spreadsheet", "errors": "Errors", "instruments": "Instruments",
 }
 
 
@@ -187,8 +194,8 @@ def _user_components() -> Dict[str, Any]:
 def list_components(kind: str = "all", query: str = "", category: str = "", role: str = "") -> List[Dict[str, str]]:
     """Every widget and component, with its kind, category and one-line summary.
 
-    ``kind`` is ``"widget"`` (``pz.*``), ``"ui"`` (``pz.ui.*``), ``"designer"`` (the designer's
-    toolbox types), ``"component"`` (``pz.Component`` subclasses defined so far) or ``"all"``.
+    ``kind`` is ``"widget"`` (``pz.*``), ``"ui"`` (``pz.ui.*``), ``"designer"`` (the types of the designer's
+    Insert panel), ``"component"`` (``pz.Component`` subclasses defined so far) or ``"all"``.
     ``query`` keeps the entries whose name or summary contains it, ``category`` one section and
     ``role`` the designer types of one color role (``"layout"``, ``"input"``, ``"action"``...).
     """
@@ -235,7 +242,10 @@ def _resolve(name: str):
         return "designer", raw, _designer().get(raw.split(":", 1)[1])
     bare = re.sub(r"^(pyzed\.|pz\.)", "", raw)
     if bare.startswith("ui."):
-        obj = getattr(pyzed.ui, bare[3:], None)
+        module, _, last = bare[3:].rpartition(".")  # ui.audio.Knob, ui.camera.Webcam
+        obj = getattr(getattr(pyzed.ui, module, None) if module else pyzed.ui, last, None)
+        if module and inspect.isclass(obj) and issubclass(obj, pyzed.Component):
+            return "component", last, obj
         return ("ui", bare, obj) if obj is not None else (None, raw, None)
     components = _user_components()
     if bare in components:
@@ -471,6 +481,14 @@ _HINTS = {
     "formula": "formulas", "formulas": "formulas", "datasheet": "spreadsheet", "datagrid": "spreadsheet",
     "hoja": "spreadsheet", "calculo": "spreadsheet", "cálculo": "spreadsheet", "planilla": "spreadsheet",
     "celdas": "spreadsheet", "cells": "spreadsheet", "formula_bar": "spreadsheet-component",
+    "pzform": "designer designer-layouts several-sizes", "diseñador": "designer",
+    "resize": "designer-layouts several-sizes", "resizable": "designer-layouts several-sizes",
+    "narrow": "several-sizes styles", "anchor": "designer-layouts", "anchors": "designer-layouts",
+    "phone": "several-sizes styles", "tablet": "several-sizes styles", "tamaños": "several-sizes",
+    "movil": "several-sizes styles", "móvil": "several-sizes styles", "ancla": "designer-layouts",
+    "focus": "accessibility keyboard", "foco": "accessibility keyboard", "teclado": "keyboard accessibility",
+    "dialog": "accessibility windows", "modal": "accessibility windows", "untrusted": "restricted-mode",
+    "restricted": "restricted-mode", "restringido": "restricted-mode",
 }
 
 
@@ -584,7 +602,7 @@ def _fetch(path: str) -> str:
     for ref in refs:
         url = f"https://raw.githubusercontent.com/{REPO}/{ref}/{path}"
         try:
-            with urllib.request.urlopen(url, timeout=15) as response:
+            with _http.urlopen(url, timeout=15) as response:
                 return response.read().decode("utf-8")
         except (urllib.error.URLError, TimeoutError) as err:
             error = err

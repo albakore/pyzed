@@ -28,6 +28,7 @@ from .. import _core, hot_reload, ui
 from .. import bidi as _bidi
 from .. import animation as _animation
 from .. import services as _services
+from .. import style as _style
 from ..app import App, Window
 from ..app import run as _run_app
 from .. import rendering as _rendering
@@ -452,8 +453,9 @@ class FormRuntime:
 
     @property
     def size(self) -> Tuple[float, float]:
-        """The window's current ``(width, height)``, or the designed size before it is known."""
-        return tuple(self.window.window_size or self.design_size)  # type: ignore[return-value]
+        """The window's current ``(width, height)`` (or the picture's, off-screen), or the designed size before it
+        is known."""
+        return tuple(self.window.window_size or _style._screen or self.design_size)  # type: ignore[return-value]
 
     def _listen(self) -> Dict[Tuple[str, str], list]:
         """Finds the animations that play on events and makes sure those events are raised: an event no handler

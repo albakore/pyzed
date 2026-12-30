@@ -383,8 +383,28 @@ def check_form(content: str, handlers: str = "") -> Dict[str, Any]:
             for handler, where in wanted.items():
                 if handler not in defined:
                     add("error", f"{where} calls {handler}(form, event), which the handlers module does not define")
-    return {"ok": not any(i["severity"] == "error" for i in issues), "issues": issues,
-            "controls": len(form.controls)}
+    ok = not any(i["severity"] == "error" for i in issues)
+    if ok:
+        issues += _size_issues(form, data.get("form", {}).get("sizes"))
+    return {"ok": ok, "issues": issues, "controls": len(form.controls)}
+
+
+def _size_issues(form: Any, written: Any) -> List[Dict[str, Any]]:
+    """What the designer marks with a triangle in "Several sizes": the controls that do not fit when the window
+    has another size, and the ``sizes`` of the file that are not a size."""
+    from ..designer import sizes
+
+    out: List[Dict[str, Any]] = []
+    if written and (not isinstance(written, list) or len(form.sizes) != len(written)):
+        out.append({"severity": "warning", "message":
+                    f"form.sizes is a list of up to {sizes.MOST} [width, height]; what is not one is left out"})
+    for (width, height), names in sizes.misfits(form).items():
+        out.append({"severity": "warning", "message":
+                    f"in a window of {width:g} x {height:g} these leave their container or cover another control: "
+                    f"{', '.join(names)}. Anchor them to both sides to stretch "
+                    '("anchor": ["left", "top", "right"]), put them in a row or column, or set '
+                    '"resizable": false on the form'})
+    return out
 
 
 # -- design review ------------------------------------------------------------------------------------

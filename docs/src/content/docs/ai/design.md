@@ -87,6 +87,10 @@ Rules:
   `pz.split`), the content `"fill"`s. Set `App.min_size` so the layout never breaks.
 - **Responsive windows**: use `@media (max_width: ...)` rules or `pz.media()` to collapse a sidebar into a
   menu, stack columns and hide secondary panels below ~720 px.
+- **Forms of the designer change size too**: anchor each control to what it follows (a field to both sides, the
+  action to the bottom right, the main list to the four), use rows and columns, or turn the form's `resizable` off.
+  `validate_form` names what leaves the window or covers something when it is narrow; Pyzed Design shows it with
+  *Several sizes* (`get_guide("several-sizes")`).
 - **Layout with boxes**: `pz.box(display="flex"|"grid", gap=...)` and stylesheet classes, never spacer
   widgets with magic numbers. A flex row (a toolbar, a list row) inside a column takes `height="shrink"`;
   otherwise the rows share the column's height and spread out.
@@ -126,8 +130,9 @@ such as `"muted"`, `"primary"` and `"danger"`).
 | --- | --- | --- | --- | --- |
 | App background | `background` | `#0d0e11` | `#f6f7f9` | Behind everything, gaps between panels |
 | Chrome | `panel` | `#191c22` | `#f1f3f6` | Sidebars, title bar, status bar, docks |
-| Content | `surface` / `editor` | `#14161b` | `#ffffff` | The main working area, inputs, documents |
-| Raised | `elevated` | `#222630` | `#ffffff` | Cards, popovers, menus, dialogs (with `shadow`) |
+| Cards | `surface` | `#191c22` | `#f1f3f6` | Pages, cards and stats on the background (the same color as `panel` in these themes) |
+| Content | `editor` | `#14161b` | `#ffffff` | Where people type: inputs, documents, the code editor |
+| Raised | `elevated` | `#222630` | `#ffffff` | What floats: popovers, menus, dialogs (with `shadow`) |
 | Hover | `element_hover` / `ghost_hover` | `#222630` | `#e7eaf0` | Hovered rows and ghost buttons |
 | Lines | `border` / `border_variant` | `#2a2f39` | `#dce0e7` | Separators, card and input outlines |
 | Focus | `border_focused` | `#8b83ff` | `#4f46e5` | Focus rings, active inputs |
@@ -141,8 +146,11 @@ such as `"muted"`, `"primary"` and `"danger"`).
 
 Rules:
 
-- **Layers**: `background` → `panel` → `surface` → `elevated`. Each step up is one layer closer to the user.
+- **Layers**: `background` → `panel` / `surface` → `elevated`. Each step up is one layer closer to the user.
   Don't put a card of the same color as its background without a border.
+- **Hover has to show on its own layer.** In Pyzed Dark `element_hover` is the color of `elevated`: a row of your own
+  in a dialog or a menu would not change under the pointer. There use `ghost_active` for the hover, move the border
+  (`{"border_color": "accent"}`) or ask `pyzed.ui.base.hover_on(theme, "elevated")`, as the components do.
 - **60-30-10**: about 60 % neutral surfaces, 30 % text and lines, at most 10 % accent. If more than one thing
   per screen is accent colored, nothing stands out.
 - **Status colors mean status.** Red is for errors and destructive actions only, green for success, amber for
@@ -228,8 +236,8 @@ Clear button), offline / permission denied, and very long or missing values (`el
 - **Validate on submit, then live**: show errors after the first submit or when a field loses focus, never
   while the user is still typing the first time. The error goes under its field (`ui.field(error=...)` plus
   `invalid=True` on the control) and says how to fix it ("Enter an email like name@example.com").
-- Put the focus on the first field when the form opens (`Command.focus(id)`) and on the first invalid field
-  after a failed submit.
+- Put the focus on the first field when the form opens (`pz.autofocus(field)`) and on the first invalid field
+  after a failed submit (`Command.focus(id)`).
 - Sensible defaults, input masks only when they help (dates, numbers), and never clear the form after an error.
 - Pick the control that fits the value: `ui.range_slider` for a range (price, dates), `ui.tag_input` for a short
   free list (labels, recipients), `ui.rating` for a score.
@@ -255,6 +263,8 @@ Clear button), offline / permission denied, and very long or missing values (`el
 - **Focus follows what opens**: dialogs, menus and `pz.popup(..., modal=True)` take the focus, keep it and give it
   back. Mark the field to start on with `pz.autofocus(field)`, and wrap the view in `ui.dialog_layer(view, None)`
   always, not only while a dialog is open, so the page keeps its scroll and what is being typed.
+- **The selected row stays in sight** when the arrows move it: `reveal=index` in `ui.virtual_list`,
+  `pz.scroll_into_view(row, when=selected)` in a short list.
 - **Visible focus**: keep the focus rings `pz.ui` draws; custom focusables pass
   `ring_color=theme.border_focused`.
 - **Contrast** as in section 5, and never color alone.
@@ -430,5 +440,6 @@ Run `review_design(code)` and fix what it reports, then check by eye with `scree
 6. Does every icon-only button have a tooltip, and every input a visible label?
 7. Can the whole task be done with the keyboard, with the focus visible?
 8. Are the texts in sentence case, specific verbs on buttons, errors that say how to fix them?
-9. Does it still work at `min_size`, and with 30 % longer text?
+9. Does it still work at `min_size` (a form, in a narrow window), and with 30 % longer text? Do names and paths
+   from data end in "…" instead of being cut or pushing the rest?
 10. Does anything slow block the UI, and does every action give feedback within 100 ms?

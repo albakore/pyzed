@@ -55,11 +55,11 @@ run `pip install "pyzed-ui[mcp]"` (Python 3.10 or newer) and use `pyzed mcp` as 
 
 | Group | Tools | Use them to |
 | --- | --- | --- |
-| Learn | `get_guide`, `list_guides`, `list_docs`, `read_docs` | Read how Pyzed works, its rules, the [design rules](/pyzed/ai/design/) and [architecture rules](/pyzed/ai/app-architecture/) for professional apps, the cookbook of runnable recipes, topics such as games or shaders, and any page of these docs (English or Spanish). |
+| Learn | `get_guide`, `list_guides`, `list_docs`, `read_docs` | Read how Pyzed works, its rules, the [design rules](/pyzed/ai/design/) and [architecture rules](/pyzed/ai/app-architecture/) for professional apps, the cookbook of runnable recipes, topics such as games, shaders or how Pyzed Design works, and any page of these docs (English or Spanish). |
 | Look up | `list_components`, `describe_component`, `search_reference`, `read_reference`, `search_icons`, `list_themes`, `editor_keymap` | Get exact signatures, parameters, icon names, color tokens and key bindings instead of guessing. |
 | Reuse | `list_examples`, `read_example` | Read the examples, the [Blocks](/pyzed/blocks/) (`read_example("blocks/settings")`), games, showcase and backend integrations. |
 | Generate | `new_app`, `new_component`, `new_form` | Start from correct skeletons: an app, a `pz.Component`, a visual-designer form. |
-| Check | `validate_code`, `validate_form` | Catch unknown names, wrong keyword arguments, side effects in `view()` and broken forms before running. |
+| Check | `validate_code`, `validate_form` | Catch unknown names, wrong keyword arguments, side effects in `view()`, broken forms and what does not fit in them in a narrow window, before running. |
 | Review | `review_design` | Check code against the design rules: theme tokens instead of hex colors, the spacing and type scales, tooltips, labels, empty states, one primary action per view. |
 | See | `screenshot` | Render the app or a component off-screen and get a PNG back, in its own theme or another (`theme="Pyzed Light"`). |
 | Plan | `plan_app` | Find the blocks, examples, components and guides an app needs, and the steps to build it. |
@@ -76,6 +76,8 @@ such as `pyzed://best-practices`, `pyzed://design`, `pyzed://app-architecture` a
 - *"Validate with validate_code and look at a screenshot before you answer."*: makes the agent close the loop.
 - *"Follow the design rules and run review_design; check it in Pyzed Light and Pyzed Dark."*: professional
   screens instead of merely working ones.
+- *"The form has to work in a narrow window: fix what validate_form names and look at it at 390 × 640."*: anchors
+  instead of fields cut at the right.
 - *"Start from the dashboard block."*: a tested screen is a better base than a blank file.
 - *"Check describe_component for ui.table before using it."*: for components with many parameters.
 

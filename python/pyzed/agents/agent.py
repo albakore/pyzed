@@ -157,8 +157,9 @@ def _json_type(annotation: Any) -> Dict[str, Any]:
     if origin is Union:
         args = [a for a in annotation.__args__ if a is not type(None)]
         return _json_type(args[0]) if len(args) == 1 else {}
-    if origin in (list, List, Sequence):
-        return {"type": "array"}
+    if annotation is list or origin is list:
+        # Some models refuse a tool with a list that does not say what is in it.
+        return {"type": "array", "items": _json_type(*getattr(annotation, "__args__", (Any,))[:1])}
     if origin in (dict, Dict):
         return {"type": "object"}
     return {"type": _JSON_TYPES[annotation]} if annotation in _JSON_TYPES else {}

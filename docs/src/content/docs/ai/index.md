@@ -67,7 +67,7 @@ flowchart LR
   `read_example("blocks/dashboard")` and adapt, instead of starting from a blank file.
 - **Rules of a professional designer and engineer.** The [design rules](/pyzed/ai/design/) (hierarchy, spacing,
   typography, theme tokens, states, feedback, accessibility) and the [architecture rules](/pyzed/ai/app-architecture/)
-  (layers, state, effects, testing) come with the MCP server, and `review_design` checks code against them.
+  (layers, state, effects, security, testing) come with the MCP server, and `review_design` checks code against them.
 
 ## What an agent can do with Pyzed
 
@@ -75,7 +75,7 @@ flowchart LR
 | --- | --- |
 | *"Build a Pomodoro timer with a progress bar"* | Reads the best practices, looks up `ui.progress`, writes the app, validates it and looks at a screenshot. See the [worked example](/pyzed/ai/prompting/#a-worked-example). |
 | *"Make a reusable rating component"* | Generates a `pz.Component` with props, state and events that also shows up in Pyzed Design's Insert panel. |
-| *"Create a customer form with validation"* | Generates a `.pzform` and its handlers module, checks both with `validate_form`. |
+| *"Create a customer form with validation"* | Generates a `.pzform` and its handlers module, checks both with `validate_form` and anchors what does not fit in a narrow window. |
 | *"Start from the kanban block and load the cards from SQLite"* | Reads the block, keeps the UI and swaps the sample data for a query. |
 | *"Why is my list not scrolling?"* | Reads the layout guide and the component docs, then fixes the code. |
 | *"Add a chat with a local model"* | Uses `pyzed.agents` or an OpenAI-compatible HTTP call, streaming into the UI. |

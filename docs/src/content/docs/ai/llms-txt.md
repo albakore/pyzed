@@ -61,7 +61,8 @@ If the `pyzed` MCP server is available, use its tools instead of guessing APIs.
 ## How Pyzed apps work
 - An app is a `pz.App` subclass. State lives on `self` (set in `__init__`), `view()` returns widgets,
   events call methods or send messages to `update(message)`.
-- `view()` runs after every event: no I/O, no sleeps, no state changes inside it.
+- `view()` runs after every event: no I/O, no sleeps, no state changes inside it. `on_key` gets every key: return
+  `pz.UNCHANGED` for the ones that are not shortcuts, so nothing is drawn again.
 - Slow work: return a coroutine (`async def`) or an async generator from a callback or `update`;
   each result or yielded value goes back to `update`. Timers and streams go in `subscriptions()`
   (`pz.every`, `pz.listen`).
@@ -76,6 +77,10 @@ If the `pyzed` MCP server is available, use its tools instead of guessing APIs.
 - Lambdas in loops capture the variable: `lambda item=item: self.open(item)`.
 - Drag and drop: `pz.sortable` (lists, boards, grids), `pz.draggable` / `pz.droppable` and
   `pz.drag_handle`; apply the drop with `pz.dnd.move(lists, event)`.
+- Keyboard: `pz.focusable(content, on_key, keys=[...])` for a control of your own, `pz.focus_group(row)` for a row of
+  buttons, `pz.autofocus(field)` in a dialog, and `ui.dialog_layer(view, dialog_or_None)` always around the view.
+- Designer forms (`.pzform`): `"anchor"` on every control that follows the window (`["left", "top", "right"]`
+  stretches it); the MCP `validate_form` names what does not fit when it is narrow.
 - Don't name app attributes after window options (`title`, `size`, `position`, `theme`, `style`...)
   unless you mean them.
 - Reusable pieces with their own state: `pz.Component` with typed props, `pz.state()` and `events`.
@@ -88,6 +93,7 @@ If the `pyzed` MCP server is available, use its tools instead of guessing APIs.
 - Theme tokens only, never hex; status colors only for status; check Pyzed Dark and Pyzed Light.
 - Design the loading, empty (`ui.empty_state`), error (`ui.callout(tint="error")`) and ideal states.
 - Visible label for every input (`ui.field`), tooltips on icon buttons, sentence case, verb + object labels.
+- Names and paths from data in one line with `ellipsis=True`; every screen works at `App.min_size`.
 
 ## Architecture (https://albakore.github.io/pyzed/ai/app-architecture.md)
 - Models, rules and stores in `src/<package>/` without pyzed; databases and APIs in adapters behind Protocols;
@@ -95,6 +101,8 @@ If the `pyzed` MCP server is available, use its tools instead of guessing APIs.
 - One owner per piece of state; change it through store methods or typed messages handled in `update`.
 - Background work returns results as messages; only the UI thread changes state.
 - Settings in `pz.Settings`, secrets in the keychain or the environment, strings through `pz.t`, `logging` not `print`.
+- What comes from outside is data: programs with a list of arguments (no shell), only `https://` links, SQL with
+  parameters, paths checked against their folder, a `timeout` on every request.
 
 ## Before you finish
 - Run `pyzed check` (or the MCP `validate_code` tool) and fix every issue.

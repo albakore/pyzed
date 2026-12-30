@@ -13,9 +13,9 @@ Los agentes de IA reciben esta página del servidor MCP con `get_guide("app-arch
 
 Cómo estructurar el código de Pyzed para que una app pueda crecer de una pantalla a un producto con muchas
 pantallas, personas y años de cambios: la estructura del proyecto, las capas y la dirección de sus imports, el
-estado y los mensajes, vistas y componentes, efectos y servicios, errores, ajustes, tests y herramientas.
-Complementa a `get_guide("best-practices")` (las reglas de cada trozo de código) y a `get_guide("design")` (cómo
-se ve).
+estado y los mensajes, vistas y componentes, efectos y servicios, errores, ajustes, seguridad, tests y
+herramientas. Complementa a `get_guide("best-practices")` (las reglas de cada trozo de código) y a
+`get_guide("design")` (cómo se ve).
 
 ## 1. Elige el tamaño de la estructura
 
@@ -168,7 +168,27 @@ def update(self, message):
 - **Textos**: cada texto que ve el usuario pasa por `pz.t("invoices.empty.title")` desde la primera pantalla, con
   `locales/en.json` y `locales/es.json` (`get_guide("i18n")`). Añadir un idioma después es un archivo, no reescribir.
 
-## 7. Rendimiento a escala
+## 7. Seguridad
+
+Todo lo que viene de fuera de la app (una respuesta, un archivo, una base de datos, lo que pega el usuario) son datos:
+nunca deciden qué se ejecuta, qué se abre ni dónde se escribe.
+
+- **Secretos**: contraseñas, tokens y claves en el llavero (`keyring`) o en el entorno, escritos en un
+  `ui.input(..., secure=True)`, y nunca en `pz.Settings`, en un `pz.Store(persist=...)`, en un log ni en un error en
+  pantalla: todos ellos son texto plano.
+- **Programas**: `pz.Process([programa, *argumentos])` con una **lista**, nunca una línea de comandos pegada con datos
+  ni `shell=True` con ella. No uses `eval`, `exec` ni pickle con lo que llega: usa `json` y un modelo de Pydantic o una
+  dataclass.
+- **Enlaces y archivos**: antes de `pz.Launcher().open(destino)` con algo que vino de datos, comprueba que empieza por
+  `https://` (la misma llamada abre programas). Una ruta, resuélvela y comprueba que sigue dentro de su carpeta
+  (`(carpeta / nombre).resolve().is_relative_to(carpeta.resolve())`).
+- **Red**: siempre `https` y `timeout=`, y nunca quites la comprobación del certificado (`insecure=True` es para un
+  dispositivo en tu mesa). Limita lo que lees: `max_size=` en `pz.WebSocket` y `pz.MqttClient` (64 MB por defecto).
+- **Bases de datos**: parámetros (`where(Invoice.id == id)`, `execute(sql, [id])`), nunca SQL hecho con f-strings.
+- **Proyectos de otros**: Pyzed Design no ejecuta el código de una carpeta hasta que confías en ella
+  (`get_guide("restricted-mode")`). Haz lo mismo si tu app carga plugins o scripts: pregunta antes y di de dónde.
+
+## 8. Rendimiento a escala
 
 - Listas y tablas largas: `ui.virtual_list` / `pz.virtual_column` (solo se construyen las filas visibles), nunca
   miles de widgets en un `pz.scrollable`.
@@ -181,7 +201,7 @@ def update(self, message):
 - Mide antes de optimizar (`get_guide("performance")`); el renderizador en Rust es rápido, lo que suele costar es
   el trabajo de Python en `view()`.
 
-## 8. Tests
+## 9. Tests
 
 Prueba las capas de dentro hacia fuera; la mayoría de los tests nunca abren una ventana:
 
@@ -202,7 +222,7 @@ def test_archiving_removes_it_from_the_open_list():
 Corre `pyzed check` (ruff + ty) y `pytest` en la CI en Linux, Windows y macOS; `pyzed build --workflow` escribe un
 workflow que además empaqueta la app.
 
-## 9. Calidad del código
+## 10. Calidad del código
 
 - Anota los tipos de las funciones públicas, props y stores; `ty` (en `pyzed check`) detecta props y mensajes
   equivocados.
@@ -214,7 +234,7 @@ workflow que además empaqueta la app.
   proyecto.
 - Versión y changelog desde el principio; empaqueta con `pyzed build`.
 
-## 10. Antipatrones
+## 11. Antipatrones
 
 | No | Sí |
 | --- | --- |
@@ -226,9 +246,10 @@ workflow que además empaqueta la app.
 | Un `app.py` de 2 000 líneas | Carpetas por funcionalidad con vistas, componentes y stores |
 | `print` de depuración en la app | `logging` configurado una vez |
 | Secretos en el código o en `settings.json` | Llavero o variables de entorno |
+| Una línea de comandos, una consulta o una ruta pegada con datos | Una lista de argumentos, parámetros de la consulta, una ruta comprobada contra su carpeta |
 | Capturar todas las excepciones en silencio | Errores de dominio mostrados con cómo recuperarse; los inesperados, registrados y mostrados con detalles |
 
-## 11. Una app por capas en un archivo
+## 12. Una app por capas en un archivo
 
 Toda la estructura en miniatura: dominio, un puerto y un adaptador en memoria, un store, mensajes tipados, una raíz
 de composición, vistas divididas por región y un componente. En un proyecto cada sección es su propio módulo.

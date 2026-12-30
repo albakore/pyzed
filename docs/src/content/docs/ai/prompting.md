@@ -42,7 +42,8 @@ real outputs of the [MCP tools](/pyzed/ai/mcp/), of an agent building a small ap
 
 **Designer form**
 > Create a designer form "invoice" with customer, date, a table of lines and a total; the total updates when a
-> line changes. Use new_form and validate_form.
+> line changes. It has to work from 390 to 1280 pixels wide. Use new_form and validate_form, and look at it in both
+> sizes.
 
 **Fixing**
 > This list doesn't scroll and the window freezes while it loads. Read guides/layout and guides/async with

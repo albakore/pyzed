@@ -265,6 +265,84 @@ pz.run(Trip)
 
 Docs: `library/date-picker`, `library/calendar`, `library/file-input`, `library/drop-zone`, `guides/services`.
 
+## Lists and dialogs with the keyboard
+
+A list of your own takes the focus with `pz.focusable` and moves its selection with the arrows; `reveal=` keeps the
+selected row in sight and `ellipsis=True` ends the names that do not fit in "…". The dialog starts on the field marked
+with `pz.autofocus` and gives the focus back to the list when it closes, because `ui.dialog_layer` always wraps the view.
+A row of buttons is one Tab stop with `pz.focus_group`, and `on_key` returns `pz.UNCHANGED` for what is not a shortcut.
+
+```python
+import pyzed as pz
+from pyzed import ui
+
+
+class Files(pz.App):
+    title = "Files"
+    size = (420, 320)
+
+    def __init__(self):
+        self.files = [f"Quarterly report with a very long name {i}.pdf" for i in range(1, 501)]
+        self.selected = 0
+        self.draft = None  # the new name while the dialog is open
+
+    def on_start(self):
+        return pz.Command.focus("files")
+
+    def on_key(self, combo):
+        if combo == "f2" and self.draft is None:
+            return self.start_rename()
+        return pz.UNCHANGED  # a letter of a field, a lone modifier...: nothing to draw
+
+    def move(self, combo):
+        if combo == "enter":
+            return self.start_rename()
+        target = self.selected + (1 if combo == "down" else -1)
+        if not 0 <= target < len(self.files):
+            return pz.UNCHANGED
+        self.selected = target
+
+    def start_rename(self):
+        self.draft = self.files[self.selected]
+
+    def cancel(self):
+        self.draft = None
+
+    def rename(self):
+        if self.draft:
+            self.files[self.selected] = self.draft
+        self.draft = None
+
+    def row(self, index):
+        return ui.list_item(ui.label(self.files[index], ellipsis=True, width="fill"),
+                            lambda: setattr(self, "selected", index), icon="file-text", selected=index == self.selected)
+
+    def view(self):
+        theme = pz.theme.current()
+        tools = pz.focus_group(pz.row([
+            ui.icon_button("pencil", self.start_rename, tooltip="Rename", keys="f2"),
+            ui.icon_button("share-2", lambda: None, tooltip="Share"),
+        ], spacing=4), axis="horizontal")
+        files = pz.focusable(ui.virtual_list(range(len(self.files)), self.row, reveal=self.selected), self.move,
+                             keys=["up", "down", "enter"], id="files", ring_color=theme.border_focused)
+        dialog = None
+        if self.draft is not None:
+            dialog = ui.modal(
+                ui.field("Name", pz.autofocus(ui.input(self.draft, lambda text: setattr(self, "draft", text),
+                                                       on_submit=self.rename))),
+                title="Rename file", on_close=self.cancel, width="sm",
+                footer=[ui.button("Cancel", self.cancel, variant="ghost"),
+                        ui.button("Rename file", self.rename, variant="solid")],
+            )
+        page = pz.column([tools, files], spacing=8, padding=12, height="fill")
+        return ui.dialog_layer(page, dialog, on_dismiss=self.cancel)
+
+
+pz.run(Files)
+```
+
+Docs: `guides/accessibility`, `guides/keyboard`.
+
 ## Large data: virtual lists and memoized views
 
 `ui.virtual_list` (and `pz.virtual_column`) only build the rows in view, so a million rows stay

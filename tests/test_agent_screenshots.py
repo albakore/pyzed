@@ -72,6 +72,36 @@ def test_screenshots_fall_back_to_a_window_when_the_renderer_fails(monkeypatch):
     assert calls == [False]
 
 
+def test_the_agent_anchors_controls_and_looks_at_other_sizes(monkeypatch):
+    from pyzed.designer import agent_tools
+    from pyzed.designer.app import Designer
+    from pyzed.mcp import preview
+
+    sizes = []
+    monkeypatch.setattr(preview, "render", lambda script, *, size, **kwargs: sizes.append(size) or PNG)
+    d = Designer()
+    d.agent.on_ui = lambda func: func()
+    tools = {t.name: t.func for t in agent_tools.designer_tools(d)}
+    added = tools["add_controls"](controls=[
+        {"type": "input", "name": "email", "x": 16, "y": 16, "width": 600},
+        {"type": "button", "name": "send", "x": 500, "y": 380, "anchor": ["right", "bottom"]}])
+    assert added["does_not_fit"] == {"390x420": ["email"]} and added["added"][1]["anchor"] == ["right", "bottom"]
+    assert "390x420" in agent_tools._document_note(d.doc)
+    caption, _image = tools["screenshot_form"](width=390)
+    assert sizes == [(390, 420)] and "(390x420)" in caption and "email" in caption
+
+    changed = tools["update_control"]("email", anchor=["left", "top", "right"], layout={"max_width": 700})
+    assert changed["anchor"] == ["left", "top", "right"] and changed["layout"] == {"max_width": 700}
+    assert "layout" not in tools["update_control"]("email", layout={"max_width": None})
+    form = tools["set_form"](sizes=[[390, 640], [0, 0]])
+    assert form["sizes"] == [[390, 640]] and form["does_not_fit"] == {}
+    assert tools["get_document"]()["does_not_fit"] == {}
+    assert tools["screenshot_form"]()[0].endswith("(640x420).") and sizes[-1] == (640, 420)
+    with pytest.raises(ValueError, match="unknown anchor edges"):
+        tools["add_control"]("label", anchor=["middle"])
+    assert d.doc.form.names() == ["email", "send"]
+
+
 def test_a_compiled_designer_runs_modules_instead_of_opening_again(tmp_path, monkeypatch):
     from pyzed import _frozen
 

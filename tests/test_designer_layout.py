@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from pyzed import designer, ui
+from pyzed import _core, designer, ui
 from pyzed.designer import commands, docks, layout, new, preferences
 from pyzed.designer.app import Designer
 from pyzed.designer.document import Document
@@ -390,6 +390,21 @@ def test_unsaved_changes_save_then_continue(tmp_path):
     assert app.dialog == "confirm" and app.dialog_view(app.theme_obj) is not None
     app.confirm_save()
     assert (tmp_path / "a.pzform").exists() and app.doc.path is None and len(app.docs) == 1
+
+
+def test_a_form_drawn_off_screen_follows_the_size_of_the_picture(tmp_path):
+    form = Form(name="wide", width=640, height=420)
+    place(form, "input", "email", 16, 64, 608, 28).anchor = ("left", "top", "right")
+    (tmp_path / "wide.pzform").write_text(form.to_json(), encoding="utf-8")
+    app, seen = open_form(tmp_path / "wide.pzform"), []
+
+    def look():
+        yield ("advance", 0.02)
+        seen.append((app.runtime.size, layout.resolve(app.runtime.form, app.runtime.size)["email"]))
+
+    _core.record(app, look(), size=(390, 420), scale=1.0)
+    assert seen == [((390, 420), (16, 64, 358, 28))]
+    assert app.runtime.size == (640, 420)  # its own again, until its window opens
 
 
 # -- context menu and dragging out of the panels -------------------------------------

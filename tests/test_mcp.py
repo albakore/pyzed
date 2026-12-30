@@ -40,6 +40,21 @@ def test_list_components_covers_every_layer():
         knowledge.list_components("nope")
 
 
+def test_every_widget_and_component_has_its_section():
+    """A new one goes in ``WIDGET_CATEGORIES`` or ``UI_CATEGORIES``, or agents never see it in the lists."""
+    keyboard = {e["name"] for e in knowledge.list_components("widget", category="Keyboard")}
+    assert keyboard == {"pz.focusable", "pz.focus_group", "pz.autofocus", "pz.scroll_into_view"}
+    assert "pz.link" in {e["name"] for e in knowledge.list_components("widget", category="Routing")}
+    assert not [e["name"] for e in knowledge.list_components("ui") if e["category"] == "Other"]
+
+
+def test_describe_component_in_a_module_of_ui():
+    assert knowledge.describe_component("ui.audio.Knob") == knowledge.describe_component("Knob")
+    assert knowledge.describe_component("ui.camera.Webcam")["name"] == "Webcam"
+    with pytest.raises(KeyError):
+        knowledge.describe_component("ui.audio.nope")
+
+
 def test_describe_component():
     button = knowledge.describe_component("ui.button")
     assert button["signature"].startswith("ui.button(")
@@ -144,6 +159,34 @@ def test_new_form_round_trips():
     assert data["controls"][1]["y"] > data["controls"][0]["y"]  # stacked
     with pytest.raises(KeyError):
         scaffold.form("bad", controls=[{"type": "nope"}])
+
+
+def test_new_form_anchors_limits_and_other_sizes():
+    out = scaffold.form("signup", sizes=[[390, 640], ["wide"]], controls=[
+        {"type": "input", "name": "email", "width": 440, "layout": {"min_width": 200}, "style": {"radius": 4},
+         "anchor": "top_wide"},
+        {"type": "button", "name": "send", "x": 352, "y": 272, "anchor": ["right", "bottom"], "color": "red"},
+    ])
+    data = json.loads(out["files"]["signup.pzform"])
+    assert data["form"]["sizes"] == [[390, 640]]
+    assert data["controls"][0]["anchor"] == ["left", "top", "right"]
+    assert data["controls"][0]["layout"] == {"min_width": 200} and data["controls"][0]["style"] == {"radius": 4}
+    assert len(out["warnings"]) == 1 and "'color' ignored" in out["warnings"][0]
+
+
+def test_check_form_names_what_does_not_fit_in_a_narrow_window():
+    field = {"type": "input", "name": "email", "width": 440}
+    out = scaffold.form("signup", controls=[field])
+    assert any("336 x 320" in w and "email" in w for w in out["warnings"])
+    result = validate.check_form(out["files"]["signup.pzform"], out["files"]["signup.py"])
+    assert result["ok"] and [i["severity"] for i in result["issues"]] == ["warning"]
+    assert not scaffold.form("signup", controls=[{**field, "anchor": "top_wide"}])["warnings"]
+    assert not scaffold.form("signup", controls=[field], resizable=False)["warnings"]
+    assert not scaffold.form("signup", controls=[field], sizes=[[800, 600]])["warnings"]  # its author chose them
+
+    form = json.loads(scaffold.form("signup")["files"]["signup.pzform"])
+    form["form"]["sizes"] = [[390, 640], "phone"]
+    assert "form.sizes" in validate.check_form(json.dumps(form))["issues"][0]["message"]
 
 
 def test_check_form_reports_problems():
@@ -349,6 +392,8 @@ def test_plan_app_points_at_blocks_and_topics():
     web = knowledge.plan("a responsive landing page with css-like cards")
     assert {"layout", "styles"} <= set(web["topics"]) and any("pz.box" in step for step in web["steps"])
     assert "pz.box" in {c["name"] for c in knowledge.list_components("widget", category="Layout")}
+    form = knowledge.plan("un formulario que funcione con el teclado y se pueda resize")
+    assert {"designer", "keyboard", "accessibility", "several-sizes"} <= set(form["topics"])
 
 
 def test_animation_libraries_are_written_and_checked(tmp_path):
