@@ -12,6 +12,63 @@ commit messages when a version is released (see
 [CONTRIBUTING.md](CONTRIBUTING.md#commit-messages-and-pr-titles)); notes
 written by hand under `## [Unreleased]
 
+## [1.17.0] - 2026-12-31
+
+### Highlights
+
+- **A new way to design forms**: Pyzed Design's canvas zooms and scrolls, edits several controls at once and has a side bar with the Insert and Layers panels and a quick bar next to the selection. Texts are written in their place with a double click, **Try** (F6) runs the form or component right on the canvas, and **Several sizes** (Shift+F6) shows it narrow, at its design size and large at the same time.
+- **Every component, refined**: all of `pyzed.ui` works with the keyboard, keeps its texts readable in the 19 themes, ends long texts in "…" and redraws big trees and pickers up to 100 times faster.
+- **Faster everywhere**: the designer redraws in less than half the time, layers (menus, toasts, dialogs) no longer relayout what is under them, and undo in long files is 8 times faster.
+- **Safer by default**: a project you have not trusted runs nothing, agents cannot edit or run what their profile forbids, links only open web and mail addresses, and spreadsheets, devices and releases got limits and checks.
+
+### Features
+
+- ✨ The designer's canvas centers the form, scrolls and zooms from 10% to 800% (wheel, touchpad, Space+drag, Ctrl+wheel, Shift+1/2, Ctrl+0) as a native widget; Shift+click adds to the selection, Alt+drag copies and Alt measures distances. Properties edits every selected control at once and has a search box, the Outline renames with F2, menus group their commands in submenus and the New dialog shows each template. PR [#257](https://github.com/albakore/pyzed/pull/257) by [@albakore](https://github.com/albakore).
+- ✨ A side bar with the Insert panel (components drawn as they look, a Recent row and a search that understands other tools' names and what you need), the Layers panel, Project, Search, Agent and Console; a quick bar next to the selection, and **Turn into** to change a control's type. PR [#269](https://github.com/albakore/pyzed/pull/269) by [@albakore](https://github.com/albakore).
+- ✨ A double click on any text of a form writes it in its place, with its font, size and color; Tab goes to the next text and **Translate** writes it in each language. Opening a control's code is now Enter, the quick bar or **View code**. PR [#270](https://github.com/albakore/pyzed/pull/270) by [@albakore](https://github.com/albakore).
+- ✨ **Try** (F6) runs a form or component on the canvas with its code, lists each event with what it changed, applies edits live and stops handlers that never end after 10 seconds. PR [#271](https://github.com/albakore/pyzed/pull/271) by [@albakore](https://github.com/albakore).
+- ✨ **Several sizes** (Shift+F6) edits a form in up to seven sizes side by side, warns about controls that leave the window or cover another one, and anchors several controls at once. PR [#273](https://github.com/albakore/pyzed/pull/273) by [@albakore](https://github.com/albakore).
+- ✨ Every `pyzed.ui` component works without the mouse (Tab enters a group once, arrows move inside, typing jumps to a match), dialogs and menus take and give back the focus, and the focus ring shows only with the keyboard. New: `pz.text(..., ellipsis=True)`, `ui.label(..., ellipsis=True)`, `pz.focus_group`, `pz.autofocus`, `pz.scroll_into_view`, `ui.dialog_layer`, `ui.bar_chart(show_values=, colors=)` and `text_input(draft=True)`. PR [#260](https://github.com/albakore/pyzed/pull/260) by [@albakore](https://github.com/albakore).
+- ✨ `on_key` and `on_key_up` can return `pz.UNCHANGED` so typing draws the window once per key. PR [#259](https://github.com/albakore/pyzed/pull/259) by [@albakore](https://github.com/albakore).
+- ✨ `ui.number_field(None, placeholder="Auto")`, the `"resize-diagonal-down"` and `"resize-diagonal-up"` cursors, and `Document.set_props`, `set_fields` and `set_styles`. PR [#257](https://github.com/albakore/pyzed/pull/257) by [@albakore](https://github.com/albakore).
+- ✨ Agents: `@agents.tool(edits=True)`, `@agents.tool(runs=True)`, `agents.tools.inside()`, `walk()` and `is_secret()` for apps with their own tools. PR [#258](https://github.com/albakore/pyzed/pull/258) by [@albakore](https://github.com/albakore).
+- ✨ The MCP server and Pyzed Design's agent know the new designer: `validate_form` and `new_form` name controls that do not fit a size, `new_form` takes `sizes`, `layout`, `style`, `bind` and more, new topics (`designer-canvas`, `several-sizes`, `try-on-the-canvas`, `restricted-mode`...), and the agent anchors controls and takes screenshots at other sizes. PR [#274](https://github.com/albakore/pyzed/pull/274) by [@albakore](https://github.com/albakore).
+
+### Fixes
+
+- 🔒 Restricted mode: an untrusted project imports nothing and runs neither its `.venv`, uv nor git; `pyzed design` under WSL prepares packages only once trusted, and Windows never takes programs from the current folder. PR [#258](https://github.com/albakore/pyzed/pull/258) by [@albakore](https://github.com/albakore).
+- 🔒 The read-only agent profile no longer edits the open form, code an agent wrote asks before running, and file tools stay out of `.git`, links that leave the project and key files. PR [#258](https://github.com/albakore/pyzed/pull/258) by [@albakore](https://github.com/albakore).
+- 🔒 Only web and mail links open from forms, Markdown and threads; keys are dropped on redirects to another site; skills cannot copy files from outside their folder; agent downloads need https; the updater writes its scripts in a private folder. PR [#258](https://github.com/albakore/pyzed/pull/258) by [@albakore](https://github.com/albakore).
+- 🔒 `WebSocket` and `MqttClient` have a `max_size` (64 MB), network discovery reads only the device that answered, Android builds leave `.env` and private keys out, spreadsheet formulas and `.xlsx` files have limits, and an SVG only reads images of its own folder ([albakore/iced#9](https://github.com/albakore/iced/pull/9)). PR [#258](https://github.com/albakore/pyzed/pull/258) by [@albakore](https://github.com/albakore).
+- 🔒 Release tools pinned by hash and installed before any secret, and `install.sh --uninstall` removes only Pyzed Design. PR [#258](https://github.com/albakore/pyzed/pull/258) by [@albakore](https://github.com/albakore).
+- 🐛 Long texts no longer stick out of buttons, chips, tabs, menus, lists, tables and dialogs; text and icons are readable in every theme; tab bars keep the active tab in view; number fields keep "-" and "1." while typing; components speak the app's language. PR [#260](https://github.com/albakore/pyzed/pull/260) by [@albakore](https://github.com/albakore).
+- 🐛 A field keeps the keyboard, scroll and layout when a menu, toast or dialog appears over it, and a component whose state holds a subclass of `list`, `dict` or `set` notices changes inside it. PR [#259](https://github.com/albakore/pyzed/pull/259) by [@albakore](https://github.com/albakore).
+- 🐛 Align, distribute and center work across containers, duplicating keeps the clipboard, and narrow windows fit the title bar, toolbar and agent settings. PRs [#257](https://github.com/albakore/pyzed/pull/257) and [#269](https://github.com/albakore/pyzed/pull/269) by [@albakore](https://github.com/albakore).
+- 🐛 A text cut with "…" in a row updates when its content changes, `presence` without an exit animation clears its old content, and Run and Try reload the project's helper files. PR [#271](https://github.com/albakore/pyzed/pull/271) by [@albakore](https://github.com/albakore).
+- 🐛 Screenshots and recordings of a form at another size follow its anchors (`screenshot_project`, `pyzed record --size`). PR [#274](https://github.com/albakore/pyzed/pull/274) by [@albakore](https://github.com/albakore).
+
+### Refactors
+
+- ⚡️ The designer redraws an 80-control form in 13 ms instead of 32 ms, `view()` with 80 selected controls in 2.3 ms instead of 40 ms, opening a layer relayouts in 1.5 ms instead of 10 ms, undo in a 3,000-line file takes 3 ms instead of 25 ms, and Python's garbage collector no longer pauses typing. Component state and `pz.memo` arguments are compared in Rust ([albakore/iced#10](https://github.com/albakore/iced/pull/10)). PR [#259](https://github.com/albakore/pyzed/pull/259) by [@albakore](https://github.com/albakore).
+- ⚡️ A tree of 20,000 files redraws in 12 ms instead of 1,150 ms and a picker with 5,000 results in 10 ms instead of 134 ms. PR [#260](https://github.com/albakore/pyzed/pull/260) by [@albakore](https://github.com/albakore).
+
+### Upgrades
+
+- ⬆️ Building from source needs **Rust 1.89** (calamine 0.41); wheels are not affected. PR [#258](https://github.com/albakore/pyzed/pull/258) by [@albakore](https://github.com/albakore).
+- ⬆️ Iced fork at `e7a1cc3` ([albakore/iced#9](https://github.com/albakore/iced/pull/9), [albakore/iced#10](https://github.com/albakore/iced/pull/10)). PRs [#258](https://github.com/albakore/pyzed/pull/258) and [#259](https://github.com/albakore/pyzed/pull/259) by [@albakore](https://github.com/albakore).
+- ⬆️ naga 31, mimalloc 3.7, rust_xlsxwriter 0.107, tauri-winrt-notification 0.9, two-face 0.5.3, unicode-segmentation 1.14, mac-notification-sys 0.6.16, Starlight 0.43 and other docs packages. PR [#276](https://github.com/albakore/pyzed/pull/276) by [@albakore](https://github.com/albakore).
+- ⬆️ Bump the rust group with 5 updates (naga, bytes, zip, midir, ksni). PR [#256](https://github.com/albakore/pyzed/pull/256) by [@dependabot](https://github.com/apps/dependabot).
+
+### Docs
+
+- 📝 Editor guides in English and Spanish for the canvas, Insert and Layers, writing on the canvas, "Try on the canvas" and "Several sizes at once", with new pictures and clips; library clips recorded again. PRs [#257](https://github.com/albakore/pyzed/pull/257), [#260](https://github.com/albakore/pyzed/pull/260), [#269](https://github.com/albakore/pyzed/pull/269), [#270](https://github.com/albakore/pyzed/pull/270), [#271](https://github.com/albakore/pyzed/pull/271) and [#273](https://github.com/albakore/pyzed/pull/273) by [@albakore](https://github.com/albakore).
+- 📝 AI guides: hover and resizable forms in the design guide, a Security section in the architecture guide, `pz.UNCHANGED` and long texts in best practices, a keyboard recipe in the cookbook, and `llms.txt` and the `AGENTS.md` templates updated. PR [#274](https://github.com/albakore/pyzed/pull/274) by [@albakore](https://github.com/albakore).
+
+### Internal
+
+- ✅ Keyboard tests use Cmd+A on macOS, the never-ending handler test no longer hangs Python 3.10, and test jobs stop after 45 minutes. PRs [#268](https://github.com/albakore/pyzed/pull/268) and [#275](https://github.com/albakore/pyzed/pull/275) by [@albakore](https://github.com/albakore).
+- ⚡️ `benchmarks/phases.py` shows where a redraw spends its time. PR [#259](https://github.com/albakore/pyzed/pull/259) by [@albakore](https://github.com/albakore).
+
 ## [1.16.0] - 2026-11-28
 
 ### Highlights
