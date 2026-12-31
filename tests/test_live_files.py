@@ -1,5 +1,6 @@
 """What an agent (or any other program) changes on disk shows in the designer at once."""
 
+import itertools
 import os
 import time
 
@@ -8,10 +9,14 @@ from pyzed.designer.document import Document
 from pyzed.designer.model import Form
 
 
+_writes = itertools.count(1)
+
+
 def _later(*paths):
-    """Moves the files' times forward, as a write a moment later would (some disks keep whole seconds)."""
+    """Moves the files' times forward, each write a few seconds after the one before (Windows and some disks
+    keep coarse times, and two quick writes of the same size would look alike)."""
+    stamp = time.time() + 3 * next(_writes)
     for path in paths:
-        stamp = path.stat().st_mtime + 2
         os.utime(path, (stamp, stamp))
 
 
