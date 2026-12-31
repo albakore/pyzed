@@ -38,6 +38,7 @@ from . import spacing
 from . import code as _code
 from . import components as _components
 from . import agent_panel, anchor_panel, code_panel, dialogs, docks, file_scan, geometry, insert_panel, layers_panel
+from . import live_files
 from . import panels, side_bar
 from . import preferences, project_panel, surface
 from . import agent_thread
@@ -317,6 +318,8 @@ class Designer(App):
         self.buffers = _files.Buffers(self)
         # the AI agent (Agent panel, inline assist)
         self.agent = agent_panel.AgentController(self)
+        #: Rereads the open files when an agent (or anything else) changes them on disk.
+        self.live = live_files.LiveFiles(self)
         self.keymap_editor = KeymapEditor(self)
         # dialogs, messages and the running preview
         self.dialog: Optional[str] = None
@@ -471,6 +474,7 @@ class Designer(App):
             subs.append(_core.every(1.0, lambda: None, key="designer-export"))
         if self.console.running is not None:  # notices when the running form's window is closed
             subs.append(_core.every(1.0, self.console.poll, key="designer-console"))
+        subs.extend(self.live.subscriptions())  # files an agent changed on disk show at once
         subs.extend(self.timeline.subscriptions())  # the Animation panel's preview
         subs.extend(try_mode.subscriptions(self))  # the timers of the forms being tried
         return subs

@@ -306,8 +306,19 @@ them) are kept. Turn **Add it to new agents on start** off to stop it. The agent
 
 With **Follow the agent** on (the crosshair at the bottom of the message editor, on by default), the files the agent writes open as it
 works: forms and components in their tab, code and other text files in the code editor, and for an external
-agent, the file it is editing. A file that is already open shows the new text right away, unless it has
-changes of yours that are not saved. The message box keeps the keyboard, so you can keep typing.
+agent, the file it is editing. The message box keeps the keyboard, so you can keep typing.
+
+Everything the agent changes shows while it works, whether it uses the editor's tools or writes the files
+itself (with its own tools, a script or `uv`), and also for an agent outside Pyzed Design:
+
+- **The open form or component** changes on the canvas at once when the agent uses the editor's tools. When
+  its file changes on disk, the tab opens it again within half a second and keeps the selection.
+- **The form's code and the code editor** show the new text of a file that changed on disk.
+- **The Project tab** shows the files the agent creates, moves or deletes, with their git colors.
+
+A tab with changes of yours that are not saved keeps them, and a notice says that its file changed on disk:
+save to keep yours, or close the tab without saving to see the new version. Saving in Pyzed Design never
+reloads a tab, so undo keeps working.
 
 When the agent finishes, stops with an error, asks for your OK or waits for a sign-in while Pyzed Design is in
 the background, a desktop notification tells you. Turn it off with **Notify when the agent finishes** in the

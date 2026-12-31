@@ -319,9 +319,23 @@ Design trae su propio `uv`).
 
 Con **Seguir al agente** activado (la mira abajo en el editor de mensajes, activada por defecto), los archivos que escribe el
 agente se abren mientras trabaja: los formularios y componentes en su pestaña, el código y otros archivos de texto
-en el editor de código y, con un agente externo, el archivo que está editando. Un archivo que ya está abierto
-muestra el texto nuevo al instante, salvo que tenga cambios tuyos sin guardar. El cuadro de mensaje conserva el
+en el editor de código y, con un agente externo, el archivo que está editando. El cuadro de mensaje conserva el
 teclado, así que puedes seguir escribiendo.
+
+Todo lo que cambia el agente se ve mientras trabaja, tanto si usa las herramientas del editor como si escribe
+los archivos él mismo (con sus propias herramientas, un script o `uv`), y también con un agente fuera de Pyzed
+Design:
+
+- **El formulario o componente abierto** cambia en el lienzo al instante cuando el agente usa las herramientas
+  del editor. Cuando su archivo cambia en el disco, la pestaña lo vuelve a abrir en medio segundo y conserva la
+  selección.
+- **El código del formulario y el editor de código** muestran el texto nuevo de un archivo que cambió en el
+  disco.
+- **La pestaña Proyecto** muestra los archivos que el agente crea, mueve o borra, con sus colores de git.
+
+Una pestaña con cambios tuyos sin guardar los conserva, y un aviso dice que su archivo cambió en el disco:
+guarda para quedarte con los tuyos, o cierra la pestaña sin guardar para ver la versión nueva. Guardar en Pyzed
+Design nunca vuelve a abrir una pestaña, así que deshacer sigue funcionando.
 
 Cuando el agente termina, se detiene por un error, pide tu confirmación o espera un inicio de sesión mientras Pyzed
 Design está en segundo plano, te avisa una notificación del escritorio. Desactívala con **Avisar cuando el agente

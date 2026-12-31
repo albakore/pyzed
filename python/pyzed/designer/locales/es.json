@@ -3119,6 +3119,8 @@
   "Like the design": "Como el diseño",
   "Zoom in on it": "Verla de cerca",
   "Use it for the design": "Usarla para el diseño",
-  "They do not fit in this size: {names}. Press to select them; their anchors say what they follow.": "No caben en este tamaño: {names}. Pulsa para seleccionarlos; su anclaje dice qué siguen."
+  "They do not fit in this size: {names}. Press to select them; their anchors say what they follow.": "No caben en este tamaño: {names}. Pulsa para seleccionarlos; su anclaje dice qué siguen.",
+  "{name} changed on disk": "{name} cambió en el disco",
+  "Your unsaved changes are kept: save to keep yours, or close the tab without saving to see the new version.": "Tus cambios sin guardar se mantienen: guarda para quedarte con los tuyos, o cierra la pestaña sin guardar para ver la versión nueva."
  }
 }

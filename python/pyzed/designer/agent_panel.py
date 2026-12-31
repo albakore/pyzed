@@ -288,6 +288,8 @@ class AgentController:
         self._outside_server: Any = None
         #: Whether an agent outside the designer already used the editor (told once).
         self.outside_seen = False
+        #: When an agent outside Pyzed last used the editor (``time.monotonic()``), 0 before.
+        self.outside_at = 0.0
         # the settings view: agents from the ACP registry, and the agent skills
         self.registry: List[Any] = []
         self.registry_open = False
@@ -575,6 +577,7 @@ class AgentController:
                 self._notify_desktop(tr("The agent needs your OK"), getattr(tool_, "title", "") or tool_.name)
             elif kind == "outside":
                 _, name, args = item
+                self.outside_at = time.monotonic()  # the Project tab follows its changes for a while
                 _logs.event("agent", "An agent outside Pyzed used %s%s", name,
                             f" ({_log_args(args)})" if args else "")
                 if not self.outside_seen:
@@ -647,6 +650,9 @@ class AgentController:
             else:
                 _logs.log("agent").debug("Tool %s finished: %s", event.tool, _brief(event.result))
             self.tool_status[event.call_id] = "error" if event.error else "done"
+            live = getattr(self.d, "live", None)
+            if live is not None:  # it may have written, moved or deleted files: the Project tab shows them
+                live.read_tree()
             if event.tool == "write_file" and not event.error and event.args.get("path"):
                 self._on_file(str(event.args["path"]), True)
         elif event.kind == "file":
@@ -701,6 +707,10 @@ class AgentController:
             projects = getattr(self.d, "projects", None)
             if projects is not None:  # it may have run uv in a terminal: the Dependencies tab reads it again
                 projects.poll(force=True)
+            live = getattr(self.d, "live", None)
+            if live is not None:  # the last files it wrote show in the Project tab and the open tabs
+                live.read_tree()
+                live.check()
             self._send_next()
 
     # -- the active project ---------------------------------------------------------------------------
@@ -2079,26 +2089,12 @@ class AgentController:
         self.d.focus = focus
 
     def _reload(self, path: Path) -> None:
-        """Rereads ``path`` where it is open without unsaved changes (written by the agent)."""
-        from . import files as _files
-        from . import scene as _scene
-
-        index = self.d.buffers.index_of(path)
-        if index is not None:
-            buffer = self.d.buffers.items[index]
-            text = _files.read_text(path)
-            if text is not None and not buffer.dirty and text != buffer.text:
-                buffer.text = buffer.saved = text
-                buffer.revision += 1
-        found = self.d.panes.find_path(path)
-        if found is not None:
-            pane, i = found
-            if not pane.docs[i].dirty:
-                try:
-                    pane.docs[i] = _scene.open_document(path)
-                except (OSError, ValueError):
-                    return
-                self.d.code_revision += 1
+        """Rereads ``path`` where it is open without unsaved changes (written by the agent), and the Project
+        tab."""
+        live = getattr(self.d, "live", None)
+        if live is not None:
+            live.reload_path(path)
+            live.read_tree()
 
     # -- signing in to an external agent, like Zed ------------------------------------------------------
     def pick_auth(self, method_id: str) -> None:
