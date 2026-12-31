@@ -80,7 +80,8 @@ const style = (p: (typeof pieces)[number]) =>
 		--my: 0;
 		--q: calc(1 - var(--p));
 		position: relative;
-		margin-block: 0.5rem 0 !important;
+		/* A little room above and below, where the pieces go while they are apart. */
+		margin-block: 1.75rem 1rem !important;
 		perspective: 2000px;
 		perspective-origin: 50% 0%;
 	}
@@ -93,9 +94,15 @@ const style = (p: (typeof pieces)[number]) =>
 		position: relative;
 		aspect-ratio: 16 / 10;
 		transform-style: preserve-3d;
-		transform-origin: 50% 40%;
-		transform: translateY(calc(var(--q) * 7%)) rotateX(calc(var(--q) * 38deg + var(--my) * -2.5deg))
-			rotateZ(calc(var(--q) * -12deg)) rotateY(calc(var(--mx) * 3deg)) scale(calc(1 - var(--q) * 0.1));
+		/* How far apart the view goes; smaller on narrow screens so it never covers the hero or the stats. */
+		--tilt: 38deg;
+		--turn: -12deg;
+		--lift: 160px;
+		--shrink: 0.22;
+		--drop: 1.5%;
+		transform-origin: 50% 50%;
+		transform: translateY(calc(var(--q) * var(--drop))) rotateX(calc(var(--q) * var(--tilt) + var(--my) * -2.5deg))
+			rotateZ(calc(var(--q) * var(--turn))) rotateY(calc(var(--mx) * 3deg)) scale(calc(1 - var(--q) * var(--shrink)));
 		transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
 		will-change: transform;
 	}
@@ -114,7 +121,7 @@ const style = (p: (typeof pieces)[number]) =>
 		inset: 0;
 		transform-style: preserve-3d;
 		/* A hair apart even when assembled, so coplanar pieces never flicker. */
-		transform: translateZ(calc(var(--z, 0) * (var(--q) * 160px + 0.6px)));
+		transform: translateZ(calc(var(--z, 0) * (var(--q) * var(--lift) + 0.6px)));
 		pointer-events: none;
 	}
 	.cut {
@@ -208,11 +215,20 @@ const style = (p: (typeof pieces)[number]) =>
 		.tag.at-base {
 			left: 6%;
 			top: auto;
-			bottom: 0;
-			transform: translate(0, 50%) translateZ(2px);
+			bottom: 1.25rem;
+			transform: translateZ(2px);
 		}
 	}
 
+	@media (max-width: 50rem) {
+		.stage {
+			--tilt: 30deg;
+			--turn: -8deg;
+			--lift: 60px;
+			--shrink: 0.12;
+			--drop: 4%;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.stage {
 			transition: none;
