@@ -9,6 +9,7 @@ import pytest
 from pyzed import agents
 from pyzed.agents import acp, llm, providers, secrets
 from pyzed.agents.entries import AssistantMessage, ToolCall, UserMessage, thread_entries, turn_end
+import agent_fakes
 
 
 @pytest.fixture(autouse=True)
@@ -84,11 +85,10 @@ def test_acp_keeps_the_reasoning_of_external_agents(tmp_path):
 # -- the panel ------------------------------------------------------------------------------------------------
 
 def _designer(tmp_path, monkeypatch, stream):
-    from pyzed.designer.agent_panel import AgentController
     from pyzed.designer.app import Designer
 
     d = Designer(tmp_path / "main.pzform", language_servers=False)
-    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"), stream=stream)
+    d.agent = c = agent_fakes.panel(d, agents.ThreadStore(tmp_path / "threads"), stream)
     monkeypatch.setattr(c, "save_settings", lambda: None)
     monkeypatch.setattr(providers, "is_ready", lambda *a, **k: True)
     return d, c
@@ -133,7 +133,7 @@ def test_messages_sent_while_the_agent_works_queue_and_go_next(tmp_path, monkeyp
     assert all(s and s["seconds"] >= 0 for s in stats)
 
 
-def test_editing_a_message_sends_it_again_from_its_checkpoint(tmp_path, monkeypatch):
+def test_a_message_s_checkpoint_puts_the_documents_back(tmp_path, monkeypatch):
     calls = []
 
     def stream(model, system, messages, tools, *, settings, on_event, cancel, **kw):
@@ -150,12 +150,7 @@ def test_editing_a_message_sends_it_again_from_its_checkpoint(tmp_path, monkeypa
     _wait(c)
     assert "b1" in names() and c.has_checkpoint(0)
     c.start_edit(0)
-    assert c.editing == 0 and c.edit_text == "add a button"
-    c.set_edit_text("add another button")
-    c.submit_edit()
-    _wait(c)
-    assert _texts(c) == ["add another button", "Added."]
-    assert "b1" not in names() and "b3" in names()  # the documents went back before the new run
+    assert c.editing is None  # an ACP agent keeps its own history: its messages are not edited, like Zed's
     c.restore_checkpoint(0, notify=False)
     assert names() == before and not c.has_checkpoint(0)
 
@@ -170,7 +165,7 @@ def test_rename_and_the_activity_bar_toggles(tmp_path, monkeypatch):
     assert not c.plan_expanded
     c.toggle_flag("plan_expanded")
     assert c.plan_expanded
-    assert c.agent_label() == "Pyzed Agent" and not c.is_external
+    assert c.agent_label() == "scripted" and c.is_external
 
 
 def test_the_thread_has_a_right_click_menu_to_copy(tmp_path, monkeypatch):

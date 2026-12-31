@@ -365,3 +365,55 @@ def test_the_designer_serves_agents_outside_it(tmp_path, monkeypatch):
     finally:
         c.set_serve_editor(False)
     assert mcp_host.designers() == [] and not c.settings.serve_editor
+
+
+# -- only ACP agents in the panel ---------------------------------------------------------------------------
+
+def _wait(d, done, seconds=30.0):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        d.agent.poll()
+        if done():
+            return
+        time.sleep(0.01)
+    raise AssertionError("timed out")
+
+
+def test_only_acp_agents_answer_in_the_panel(tmp_path, monkeypatch):
+    from pyzed.designer import agent_panel, agent_thread
+    from pyzed.designer.agent_panel import INLINE_SYSTEM, AgentController
+    from pyzed.designer.app import Designer
+
+    script = tmp_path / "agent.py"
+    script.write_text(AGENT)
+    path = tmp_path / "agents.json"
+    monkeypatch.setattr(providers, "config_path", lambda: path)
+    providers.save(providers.AgentSettings(model="anthropic:claude-opus-5-5"), path)
+    d = Designer(tmp_path / "main.pzform", language_servers=False)
+    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"))
+    t = d.theme
+    assert not c.ready and c.models() == []
+    assert agent_thread.thread_view(c, t) is not None and agent_panel.settings_view(d, t) is not None
+    c.send("hi")  # no agent yet: the picker opens
+    assert c.error == "Pick an AI agent first." and c.menu == "model" and not c.thread.messages
+    # an API-key model from before only ACP agents: the first ACP agent takes over
+    fake = providers.ACPAgentConfig("fake", sys.executable, [str(script), json.dumps({"system": True})],
+                                    title="Fake")
+    providers.save(providers.AgentSettings(model="anthropic:claude-opus-5-5", acp_agents=[fake]), path)
+    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"))
+    assert c.settings.model == "acp:fake" and c.ready and c.models() == ["acp:fake"]
+    assert c.agent_label() == "Fake" and agent_panel.settings_view(d, t) is not None
+    # inline assist asks the ACP agent too, in a session of its own without tools
+    d.doc.add("button", 10, 10)
+    d.open_default_event("button1")
+    c.open_inline()
+    c.set_inline("print hi")
+    try:
+        c.submit_inline()
+        _wait(d, lambda: not c.inline.running)
+    finally:
+        c.shutdown()
+    report = json.loads(c.inline.answer)  # the fake agent answers with what it got, not with code
+    assert c.inline.error == "The answer had no code."
+    assert report["system"] == INLINE_SYSTEM and "print hi" in report["prompt"][0]
+    assert "def button1_click" in report["prompt"][0]

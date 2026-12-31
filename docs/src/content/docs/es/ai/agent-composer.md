@@ -1,13 +1,14 @@
 ---
 title: El agente de Pyzed Design
-description: "El agente de IA de Pyzed Design de un vistazo: un compositor que crea formularios, componentes y apps completas, ve imágenes, usa servidores MCP y agentes externos e inicia sesión en muchos proveedores de modelos."
+description: "Los agentes de IA de Pyzed Design de un vistazo: Claude Code, Codex, Gemini CLI o cualquier agente ACP crea formularios, componentes y apps completas con tu propia cuenta, ve imágenes y usa servidores MCP."
 sidebar:
   order: 2
   label: Agente en Pyzed Design
 ---
 
-Pyzed Design, el diseñador visual, tiene un agente de IA en su panel derecho. Describes una pantalla con palabras y
-el agente coloca los controles, conecta los eventos, escribe los handlers en Python, crea formularios, componentes o
+Pyzed Design, el diseñador visual, tiene un agente de IA en su panel derecho: Claude Code, Codex, Gemini CLI, GitHub
+Copilot o cualquier agente del [Agent Client Protocol](https://agentclientprotocol.com), con tu propia cuenta y tu
+plan. Describes una pantalla con palabras y el agente coloca los controles, conecta los eventos, escribe los handlers en Python, crea formularios, componentes o
 un proyecto entero, mira el resultado y comprueba su propio código. Cada cambio en el formulario abierto es un paso
 normal de deshacer, y **Rechazar** devuelve todo lo que tocó una ejecución.
 
@@ -21,25 +22,23 @@ Esta página es un resumen. El manual completo, con cada botón, comando y ajust
 | Función | Qué hace | Detalles |
 | --- | --- | --- |
 | **Compositor** | Un cuadro de mensaje: <kbd>@</kbd> adjunta la selección, el formulario, su código, un control o un archivo; <kbd>/</kbd> ejecuta comandos como `/app`, `/fix`, `/tidy` y `/look`. | [El panel](/pyzed/es/editor/ai-agents/#el-panel) |
-| **Perfiles** | **Escribir** (por defecto), **Preguntar** (solo lee) y **Mínimo** (sin herramientas), más **Preguntar antes de escribir archivos**. Los cambios en el formulario abierto nunca preguntan, porque se pueden deshacer. | [Perfiles](/pyzed/es/editor/ai-agents/#el-panel) |
-| **Muchos proveedores** | Anthropic, OpenAI, Gemini, Vertex AI, GitHub Copilot, OpenRouter, xAI, Mistral, DeepSeek, Groq, Ollama, LM Studio y cualquier servidor compatible con OpenAI, con esfuerzo y modo rápido en Claude. | [Proveedores](/pyzed/es/editor/ai-agents/#proveedores) |
-| **Inicio de sesión** | Iniciar sesión con el navegador (se recoge la clave copiada), OAuth de OpenRouter, **Iniciar sesión con GitHub** (flujo de dispositivo) e **Iniciar sesión con Google** para Vertex AI. | [Iniciar sesión](/pyzed/es/editor/ai-agents/#iniciar-sesión) |
-| **Claude sin clave** | La federación de identidad de cargas de trabajo cambia el token de tu proveedor de identidad por un token de Claude de corta duración. | [Claude sin clave de API](/pyzed/es/editor/ai-agents/#claude-sin-clave-de-api) |
+| **Cualquier agente ACP** | Claude Code, Codex, Gemini CLI y GitHub Copilot con un clic, o cualquier agente del registro ACP. Cada uno entra con tu cuenta (Claude Pro o Max, ChatGPT, Google, GitHub); sus propias opciones (modo, modelo, esfuerzo) están en el cuadro de mensaje. | [Agentes externos](/pyzed/es/editor/ai-agents/#agentes-externos) |
+| **Permisos** | **Preguntar antes de escribir** (por defecto), **Omitir permisos**, **Solo lectura** y **Solo conversación**. Los cambios en el formulario abierto nunca preguntan, porque se pueden deshacer. | [Permisos](/pyzed/es/editor/ai-agents/#el-panel) |
 | **Imágenes** | Adjunta o pega imágenes, o una captura del formulario; el agente también mira el formulario por su cuenta con `screenshot_form`. | [Imágenes](/pyzed/es/editor/ai-agents/#imágenes) |
 | **Apps completas** | `/app` crea un proyecto, añade paquetes, escribe formularios y componentes, los mira y ejecuta las comprobaciones. | [Crear una aplicación](/pyzed/es/editor/ai-agents/#crear-una-aplicación) |
-| **Servidores MCP** | Suma las herramientas de cualquier servidor del Model Context Protocol (comando local o URL); sus secretos van al llavero. | [Servidores MCP](/pyzed/es/editor/ai-agents/#servidores-mcp) |
-| **Agentes externos** | Ejecuta Claude Code, Gemini CLI, Codex o cualquier agente del Agent Client Protocol dentro del panel, compartiendo el servidor MCP de Pyzed. | [Agentes externos](/pyzed/es/editor/ai-agents/#agentes-externos) |
+| **Servidores MCP** | Dale al agente cualquier servidor del Model Context Protocol (comando local o URL); sus secretos van al llavero. | [Servidores MCP](/pyzed/es/editor/ai-agents/#servidores-mcp) |
+| **Todo el editor** | El agente recibe por MCP las herramientas del editor y el conocimiento de Pyzed en sus instrucciones; los agentes de fuera de Pyzed Design llegan al editor abierto por el servidor MCP de Pyzed. | [Agentes externos](/pyzed/es/editor/ai-agents/#agentes-externos) |
 | **Asistente en línea** | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd> en el editor de código reescribe un handler o el archivo en su sitio. | [Asistente en línea](/pyzed/es/editor/ai-agents/#asistente-en-línea) |
-| **Credenciales** | Las claves y tokens viven en el llavero del sistema, nunca en los ajustes ni en el proyecto. | [Claves de API y credenciales](/pyzed/es/ai/api-keys/) |
+| **Credenciales** | Sin claves de API: cada agente entra con tu cuenta. Los secretos de agentes y servidores MCP viven en el llavero del sistema, nunca en los ajustes ni en el proyecto. | [Claves de API y credenciales](/pyzed/es/ai/api-keys/) |
 
 ![Añadir contexto con @](../../../../../screenshots/designer-agent-mention.png)
 
 ## Una primera sesión
 
 1. Abre el panel: la pestaña **Agente** del dock derecho, o <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>.
-2. Conecta un modelo: pulsa un proveedor e inicia sesión, o elige un modelo local. Consulta
-   [Claves de API y credenciales](/pyzed/es/ai/api-keys/) para las claves, las variables de entorno y las buenas
-   prácticas.
+2. Elige un agente: **Claude Code**, **Codex**, **Gemini CLI** o **GitHub Copilot** (necesitan
+   [Node.js](https://nodejs.org) 22 o posterior), o cualquier otro agente ACP. La primera vez te pide entrar con tu
+   cuenta.
 3. Pide una pantalla: *"Un formulario de cliente: nombre, email, un desplegable de país y Guardar / Cancelar; Guardar
    valida el email y muestra un aviso"*. Luego afínala: selecciona controles y pide, adjunta un boceto o ejecuta
    `/look` y `/fix`.
@@ -51,6 +50,7 @@ Hay consejos para buenos prompts en
 
 ## El mismo agente en tu propia app
 
-El panel funciona sobre `pyzed.agents`, que cualquier app de Pyzed puede usar: los mismos proveedores, el llavero,
-imágenes, servidores MCP, agentes externos, herramientas escritas como funciones de Python y eventos en streaming.
+El panel funciona sobre `pyzed.agents`, que cualquier app de Pyzed puede usar: agentes ACP, un bucle de agente con
+los principales proveedores de modelos, el llavero, imágenes, servidores MCP, herramientas escritas como funciones de
+Python y eventos en streaming.
 Consulta [Crear apps con IA](/pyzed/es/ai/ai-apps/) y [Agentes de IA en tu app](/pyzed/es/guides/agents/).

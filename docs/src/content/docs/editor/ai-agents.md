@@ -1,6 +1,6 @@
 ---
 title: AI agents
-description: "The Agent panel of Pyzed Design: an AI agent that builds forms and components and writes their Python code, with inline assist and several model providers."
+description: "The Agent panel of Pyzed Design: Claude Code, Codex, Gemini CLI or any agent of the Agent Client Protocol builds forms and components and writes their Python code, with inline assist."
 sidebar:
   order: 10.5
 ---
@@ -10,10 +10,10 @@ what you want and it reads the open form, adds and arranges controls, wires even
 new forms and components, and checks its own code. Every change it makes is an ordinary undo step, and you can
 reject the whole run at once.
 
-The agent can be **any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com)** (ACP):
+The agent is **any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com)** (ACP):
 Claude Code, Codex (ChatGPT), Gemini CLI, GitHub Copilot or any of the [ACP registry](#external-agents), with your
-own account and plan. Pyzed hands it the whole editor and all of Pyzed's knowledge. **Pyzed Agent**, the built-in
-one, works with an API key of any provider instead.
+own account and plan. Pyzed hands it the whole editor and all of Pyzed's knowledge. No API keys to paste: each
+agent signs in with your account.
 
 ![The agent added a switch and wired its event](../../../../screenshots/designer-agent.png)
 
@@ -23,86 +23,43 @@ one, works with an API key of any provider instead.
 2. The first time, the panel asks you to **pick an AI agent**. **Claude Code**, **Codex**, **Gemini CLI** and
    **GitHub Copilot** are one click away: Pyzed adds the agent and starts a thread with it, and the agent asks you to
    sign in with your account the first time ([how](#external-agents)). They need [Node.js](https://nodejs.org) 22
-   or later. **Any other ACP agent…** opens the registry. Below, **Or Pyzed Agent with an API key** lists the main
-   providers: click one to [sign in with the browser](#signing-in), or **All providers…** for the rest.
+   or later. **Any other ACP agent…** opens the registry.
 3. Type what you want and press <kbd>Enter</kbd>.
 
-![The first time: Claude Code, Codex, Gemini CLI or GitHub Copilot in one click, or Pyzed Agent with an API key](../../../../screenshots/designer-agent-pick.png)
-
-Claude needs the optional dependencies (`anthropic` and `keyring`); the compiled Pyzed Design already has them:
-
-```bash
-pip install "pyzed-ui[agents]"     # or: uv add "pyzed-ui[agents]"
-```
+![The first time: Claude Code, Codex, Gemini CLI or GitHub Copilot in one click, or any other ACP agent](../../../../screenshots/designer-agent-pick.png)
 
 ![An empty thread: the whole panel is the message editor](../../../../screenshots/designer-agent-empty.png)
 
-### Signing in
-
-Signing in happens inside Pyzed Design; no other program is needed.
-
-- **Anthropic (Claude), OpenAI, Gemini, xAI, Mistral, DeepSeek, Groq**: these providers don't let other apps
-  sign in with OAuth (Anthropic's subscription sign-in is only for its own apps), so Pyzed signs in through a
-  page of its own. Your browser opens a **Connect … to Pyzed Design** page served by Pyzed on this computer
-  (`127.0.0.1`, a one-time address); it links to the provider's API keys page. Create a key there and paste it
-  on Pyzed's page, or just click the key's **Copy** button: Pyzed notices the copied key too. Pyzed checks the key
-  with the provider, saves it in the system keychain, loads the provider's models and comes back to the front,
-  so you can close the tab and keep working. While it waits, a **Signing in** card offers **Paste key** (read the
-  clipboard now), **Open the key page** and **Cancel**. The clipboard is read only while that card is showing (at
-  most five minutes), and only a text that looks like that provider's key is used. The local page only accepts a
-  key sent from itself: other sites and other host names can't reach it. To use your Claude Pro or Max plan
-  instead of a key, see [Your Claude subscription](#your-claude-subscription).
-- **OpenRouter**: real OAuth with PKCE. You approve Pyzed on OpenRouter's page and the key it issues comes back to
-  Pyzed directly; nothing to copy.
-- **GitHub Copilot**: **Sign in with GitHub** uses GitHub's device flow. Pyzed opens
-  `github.com/login/device` and shows a short code; type it there, approve Pyzed, and the token comes back on its
-  own (the card has a button to copy the code, and **Cancel**). It reaches the models of your GitHub account and Copilot
-  plan through GitHub Models. Signing in needs a GitHub App client ID in the provider's settings; without one,
-  **Sign in with a token** takes a fine-grained personal access token with the **Models** permission.
-- **Google Vertex AI**: **Sign in with Google** opens Google's consent page (OAuth with PKCE) and the token comes
-  back to Pyzed; it is refreshed on its own. If you already ran `gcloud auth application-default login`, those
-  credentials are used and nothing else is needed. Pick the **Google Cloud project** (with Vertex AI enabled)
-  in the provider's settings, or click **List my projects**.
-- **Anthropic without a key**: [workload identity federation](#claude-without-an-api-key) exchanges a token from
-  your identity provider for a short-lived Claude token.
-- **Ollama, LM Studio**: nothing to sign in to. Clicking them asks the local server for its models.
-
-You can always paste a key by hand in the [settings](#settings) or set the provider's environment variable.
-
-![Signing in to Anthropic: the key page is open and Pyzed waits for the copied key](../../../../screenshots/designer-agent-connect.png)
-
 ## The panel
 
-The panel looks and works like Zed's Agent Panel. The same thread view is used for Pyzed Agent and for
-[external agents](#external-agents) such as Claude Code, Codex or Gemini CLI.
+The panel looks and works like Zed's Agent Panel, with any [ACP agent](#external-agents) such as Claude Code,
+Codex or Gemini CLI.
 
 | Part | What it does |
 | --- | --- |
-| **Toolbar** | The agent's icon and the thread's title (**New Pyzed Agent Thread** while it is empty). Click the title to rename it. On the right: **+** (a new thread with Pyzed Agent or any [external agent](#external-agents), and **Add more agents**), **full screen** (the panel fills the window; click again to put it back in its dock) and **⋯**. |
-| **⋯ menu** | **Current Thread** (**Rename Thread**, **Copy Thread as Markdown**, **Open Thread as Markdown**), **MCP Servers** (**Add Server…**), **Context** (**Skills** and **Open Project Rules** / **Create Project Rules**, the project's `AGENTS.md`), **Settings**, **Thread History** and **Show Thinking**. With an external agent, also **Reauthenticate** and **Reload Agent** (its program starts again). |
-| **Your messages** | Cards in the editor's color. Click one to edit it: <kbd>Enter</kbd> (or the ↵ button) sends it again from that point and replaces what followed; <kbd>Esc</kbd> or ✕ cancels. See [Editing a message and checkpoints](#editing-a-message-and-checkpoints). External agents keep their own history, so their messages can't be edited yet, as in Zed. |
+| **Toolbar** | The agent's icon and the thread's title (**New Claude Code Thread**, with the agent's name, while it is empty). Click the title to rename it. On the right: **+** (a new thread with any of your [agents](#external-agents), the ready-made ones not added yet, and **Add more agents**), **full screen** (the panel fills the window; click again to put it back in its dock) and **⋯**. |
+| **⋯ menu** | **Current Thread** (**Rename Thread**, **Copy Thread as Markdown**, **Open Thread as Markdown**), **MCP Servers** (**Add Server…**), **Context** (**Skills** and **Open Project Rules** / **Create Project Rules**, the project's `AGENTS.md`), **Settings**, **Thread History** and **Show Thinking**. **Reauthenticate** and **Reload Agent** (its program starts again). |
+| **Your messages** | Cards in the editor's color. The agent keeps its own history of the conversation, so they can't be edited, as in Zed; a [checkpoint](#checkpoints) puts the documents back. |
 | **The agent's answer** | Markdown. Its reasoning is folded under **Thinking** (click it to read it). Drag over any text of the thread to select it (double-click a word, triple-click a paragraph) and press <kbd>Ctrl</kbd>+<kbd>C</kbd>. Right-click the thread for **Copy**, **Select all**, **Copy This Agent Response**, **Copy Thread as Markdown** and **Scroll to Top**. |
 | **Tool calls** | One line per step, as it happens: the icon of the kind of step, what the agent does (**Adding controls**, **Read file**…) and what it works on. Click a line to see its input and output. Edits and commands are cards: the diff, or the command's output while it runs. A long diff shows its first lines and **… N more lines** unfolds it; long lines scroll sideways and a tall diff scrolls inside its card. A command too long for its header is cut there; unfold the card to read it whole (and copy it) above its output. A call that waits for your OK asks on its card: **Always allow**, **Allow** or **Reject**. A failed call shows a red ✕. |
 | **End of a turn** | How long the agent took and how many tokens it wrote (`42s • 3.8k tokens`), **Copy This Agent Response** and, on the last turn, **Scroll to Top**. While it works, a spinner with the time and the tokens so far. |
 | **Activity bar** | Attached to the top of the message editor, what needs your attention: a call **Awaiting Confirmation**, the **Plan** (`Current: …  2 left`; click it to see every step), the **Edits** (`2 files • +12 -3`, with **Review Changes**, **Reject All** and **Keep All**; unfold it for **Keep** or **Reject** on each file) and the [queued messages](#queued-messages). |
 | **Message editor** | Grows with the text. <kbd>Enter</kbd> sends and <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. Type <kbd>@</kbd> to [add context](#adding-context-with-) and <kbd>/</kbd> for [commands](#commands-with-); in their list <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>Enter</kbd> picks and <kbd>Esc</kbd> closes. The arrows at its top right make it taller. An empty thread is all message editor, like in Zed. |
-| **Left of the bottom row** | **+** (**Add context**: files, the form, its code, controls, **Attach images…**, **Paste image** and **Screenshot of the form**; see [Images](#images)), **Follow the Agent** (the crosshair: see [Watching the agent work](#watching-the-agent-work)), **Fast mode** (on Claude Opus 5.5 and Opus 5 through the Claude API: faster answers at a higher price), **Thinking** (the brain: lets Claude think before answering) and its **effort** (**Low**, **Medium**, **High**, **Extra high**, **Max**). The last three show for the models that have them. |
-| **Right of the bottom row** | A small ring with how full the model's context window is (`48k / 1M`; yellow past 80% and red past 95%), the **profile**, the **model** (every provider with its models; one that is not set up offers **Connect…**) and **Send**. While the agent works, **Send** becomes **Stop**, or **Queue and Send** when there is text. |
-| **Agent options** | With an external agent, the options it offers take the place of the profile and the model, as in Zed: its modes (Claude Code's **Default**, **Accept edits**, **Plan mode**…), its models (**Fable 5.1**, **Opus 5.5**, **Sonnet 5.5**, **Haiku 5.5**), its effort or reasoning level and anything else it lists. Claude Code and Codex run the latest version of their adapter, so new models show up on their own. Pyzed remembers what you pick for the next threads with that agent. |
+| **Left of the bottom row** | **+** (**Add context**: files, the form, its code, controls, **Attach images…**, **Paste image** and **Screenshot of the form**; see [Images](#images)) and **Follow the Agent** (the crosshair: see [Watching the agent work](#watching-the-agent-work)). |
+| **Right of the bottom row** | A small ring with how full the agent's context window is (`48k / 1M`; yellow past 80% and red past 95%), the [agent's options](#external-agents) (or the agent picker, before it starts) and **Send**. While the agent works, **Send** becomes **Stop**, or **Queue and Send** when there is text. |
+| **Agent options** | The options the agent offers, as in Zed: its modes (Claude Code's **Default**, **Accept edits**, **Plan mode**…), its models (**Fable 5.1**, **Opus 5.5**, **Sonnet 5.5**, **Haiku 5.5**), its effort or reasoning level and anything else it lists. Claude Code and Codex run the latest version of their adapter, so new models show up on their own. Pyzed remembers what you pick for the next threads with that agent. |
 
-The profile says what Pyzed Agent may do, like Zed's profiles:
+**Settings → Permissions** says what the agent may do without asking, like Zed's profiles. When the agent asks
+for a permission, Pyzed answers by it:
 
-| Profile | What the agent may do |
+| Permission | What the agent may do |
 | --- | --- |
-| **Write** | Edits forms, code and files and runs the app. Edits to the open form never ask (every change can be undone); with **Ask before writing files** on (the default, in the same menu) it asks before creating documents or writing files. |
-| **Ask** | Reads only: answers questions and suggests code without changing anything, not even the open form. Looking at a form runs its code, so it asks first. |
-| **Minimal** | No tools: a plain conversation with the model. |
+| **Ask before writing** | Edits the open form freely (every change can be undone); asks before creating documents, writing files or running code. The default. |
+| **Bypass permissions** | Never asks: writes files and creates documents on its own. |
+| **Read only** | Reads only: answers questions and suggests code without changing anything. |
+| **Chat only** | No tools: a plain conversation with the agent. |
 
-### Editing a message and checkpoints
-
-Click one of your messages to change it and send it again: the thread goes back to that point (what came after it
-is replaced by the new answer), and so do the forms and code the agent changed after it. Everything after the
-message you are editing is dimmed until you send it or cancel.
+### Checkpoints
 
 When the agent changed documents after a message, **Restore Checkpoint** shows above it. It puts those forms and
 their code back as they were when you sent that message, without touching the thread. The checkpoints last while
@@ -115,11 +72,11 @@ bar (**1 Queued Message**), and it is sent when the agent finishes. Unfold it to
 editor) or remove a message. **Send Now** stops the agent so the next message goes right away; **Clear All**
 empties the queue. A run that stops with an error or waits for a sign-in leaves the queue waiting.
 
-![The model picker: the external agents first, then every provider](../../../../screenshots/designer-agent-models.png)
+![The agent picker: your agents, then Claude Code, Codex, Gemini CLI and GitHub Copilot to add in one click](../../../../screenshots/designer-agent-models.png)
 
 Each message carries a short note of where you are (the project and its environment, the open document with its
 controls and code, the selected controls, the handler in the code editor), so "align these" or "validate this
-field" refer to what you are looking at. Pyzed Agent also starts out knowing the controls (every type with its
+field" refer to what you are looking at. The agent also starts out knowing the controls (every type with its
 props and events), the themes, the `pz.ui` components and Pyzed's best practices, so it builds right away instead
 of looking them up first.
 
@@ -149,10 +106,13 @@ Type <kbd>/</kbd> at the start of the message:
 | `/tidy` | Aligns the controls and evens out the margins. |
 | `/look` | Takes a screenshot of the form, looks at it and improves its layout and design. |
 
-An [external agent](#external-agents) adds its own commands to the list (Claude Code's `/compact` or `/review`,
+The agent adds its own commands to the list (Claude Code's `/compact` or `/review`,
 for example): picking one sends it to the agent, or waits for its text when it takes some.
 
 ### What the agent can do
+
+Pyzed hands the agent the editor's tools over MCP (see [External agents](#external-agents)); its own tools (files,
+the terminal, the web) stay its own.
 
 | Tool | Does |
 | --- | --- |
@@ -163,7 +123,6 @@ for example): picking one sends it to the agent, or waits for its text when it t
 | `new_document`, `save_document` | Create a new form or component next to the open one and open it in a tab; save. |
 | `list_components`, `describe_component`, `search_icons`, `list_themes`, `read_docs`… | The same knowledge as the [MCP server](/pyzed/guides/mcp/): components, icons, themes and this documentation. |
 | `validate_code`, `validate_form` | Check code and forms before handing them back. |
-| `list_files`, `read_file`, `search_text`, `write_file` | Work with files of the project, never outside its folder. |
 | `screenshot_form` | Renders the open form to a picture and looks at it, to check the layout as you see it, in its size or in a narrower or larger window. |
 | `run_app` | Runs the app (the project's main form, or another form) in the project's own environment without showing a window, and returns what it printed (errors and tracebacks included) and a picture of its window. |
 | `update_plan` | Shows the agent's plan as a checklist above the message box and keeps it current. |
@@ -174,11 +133,12 @@ for example): picking one sends it to the agent, or waits for its text when it t
 | `set_component_property`, `set_component_event`, `bind_property` | In a [component](/pyzed/editor/component-designer/): add, change or remove its properties and events, and bind a control's prop to them. |
 | `get_project`, `create_project`, `add_dependency`, `check_project`, `open_document` | Read the open project (forms, components, dependencies, entry point), create a new one and open it, add a package with uv, run the project's checks and open any of its files in a tab. |
 | `list_examples`, `read_example`, `new_form` | Pyzed's examples to learn from, and a starting form written for a description. |
-| `mcp_<server>_<tool>` | The tools of the [MCP servers](#mcp-servers) you added. |
+| `read_skill`, `read_skill_file` | Read the [skills](#skills) that are on. |
+| The [MCP servers](#mcp-servers) you added | Their tools: the agent connects to them itself. |
 
-Tools that **create or write files** ask first while **Ask before writing files** is on: their card shows
+Tools that **create or write files** ask first with the **Ask before writing** permission: their card shows
 **Always allow**, **Allow** and **Reject**. **Always allow** is remembered: **Settings → Permissions** lists those
-tools, and **Ask again** undoes it. Turning **Ask before writing files** off skips the question. Changes to the open document never ask, since
+tools, and **Ask again** undoes it. **Bypass permissions** skips the question. Changes to the open document never ask, since
 they can be undone.
 
 Code the agent wrote runs only with your OK. `screenshot_form` runs the form to look at it, so it asks while the
@@ -202,8 +162,8 @@ draw without a window, the form opens in a window for a moment instead and that 
 macOS and Linux alike. A form whose code fails sends its error to the agent, which can then fix it.
 
 They show as thumbnails above the message and in the thread. Tools can answer with images too: `screenshot_form`
-and the tools of MCP servers that return pictures. The model must take images (Claude, GPT-4.1 and later, Gemini,
-most vision models of Ollama…).
+and the tools of MCP servers that return pictures. The agent must take images (Claude Code, Codex and Gemini CLI
+do); one that doesn't gets a note that an image was attached.
 
 ## Building an application
 
@@ -222,9 +182,8 @@ and its files, the form, the selection and the other tabs. It then:
 5. Runs the app with `run_app`, reads its errors and the picture of its window, fixes what is wrong and runs it
    again until it starts cleanly. Then it tells you what it built and how to run it (<kbd>F5</kbd>).
 
-It works on its own from start to end, for up to 150 model answers per message. For no interruptions, turn off
-**Ask before writing files** in the profile menu; while it is on, the agent asks before writing files and before
-running the app.
+It works on its own from start to end. For no interruptions, pick **Bypass permissions** in **Settings →
+Permissions**; with **Ask before writing**, the agent asks before writing files and before running the app.
 
 ## Generating forms and components
 
@@ -241,8 +200,8 @@ in the Insert panel like any [component](/pyzed/editor/component-designer/).
 ## Inline assist
 
 In the code editor, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd> (or the ✦ button in its header) opens a bar over
-the code. Describe the change and press <kbd>Enter</kbd>: the model rewrites the handler (or the whole file, in
-whole-file mode) and the editor shows the result. **Undo** puts the previous code back, **Keep** closes the bar.
+the code. Describe the change and press <kbd>Enter</kbd>: the thread's agent (or the default one), in a session of
+its own without tools, rewrites the handler (or the whole file, in whole-file mode) and the editor shows the result. **Undo** puts the previous code back, **Keep** closes the bar.
 Nothing is applied to the form until you click **Apply**, as with your own edits.
 
 ![Inline assist over a handler](../../../../screenshots/designer-agent-inline.png)
@@ -251,56 +210,16 @@ Nothing is applied to the form until you click **Apply**, as with your own edits
 
 The settings open inside the panel, as in Zed: **⋯ → Agent settings**, **Settings → AI agents → AI agents
 settings…** or **AI agents settings…** in the command palette. The arrow in the header goes back to the thread.
-First come the everyday ones: the default model (with Claude's **Effort**, **Thinking** and **Fast mode** when
-Pyzed Agent answers with Claude; an external agent's own options are in the message box), the model providers
-and the permissions. **Advanced** unfolds the external agents, the MCP servers, the skills, the rules, Pyzed's MCP
+First come the everyday ones: the default agent (its own options are in the message box), **Ask before writing
+files** and the permissions. **Advanced** unfolds the agents, the MCP servers, the skills, the rules, Pyzed's MCP
 in your agents and more options.
 
-![Providers, keys and the agent's options](../../../assets/editor/agent-settings.png)
-
-### Providers
-
-| Provider | How to connect | Notes |
-| --- | --- | --- |
-| **Anthropic** | **Sign in with the browser**, API key, `ANTHROPIC_API_KEY` or [identity federation](#claude-without-an-api-key) | Claude models stream their reasoning summaries, use adaptive thinking and take effort and fast mode. An existing Anthropic CLI profile (`ant auth login`) is also used, but the CLI is not needed. |
-| **OpenAI** | **Sign in with the browser**, API key or `OPENAI_API_KEY` | |
-| **Google Gemini** | **Sign in with the browser**, AI Studio key or `GEMINI_API_KEY` | Through Gemini's OpenAI-compatible endpoint. |
-| **OpenRouter** | **Sign in with the browser** (OAuth), API key or `OPENROUTER_API_KEY` | OAuth with PKCE: the key OpenRouter issues for Pyzed goes to the keychain. |
-| **xAI**, **Mistral**, **DeepSeek**, **Groq** | **Sign in with the browser**, API key or `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `GROQ_API_KEY` | Their models are listed after signing in. |
-| **GitHub Copilot** | **Sign in with GitHub** (device flow), a fine-grained token with the **Models** permission or `GITHUB_TOKEN` | The models of GitHub Models (`openai/gpt-4.1`, …) with your account's limits. Signing in needs a **GitHub App client ID** (or `PYZED_GITHUB_CLIENT_ID`). |
-| **Google Vertex AI** | **Sign in with Google**, or the Google Cloud credentials of this computer (`gcloud auth application-default login`) | Gemini through Vertex AI's OpenAI-compatible endpoint, with no key. Needs a **Google Cloud project** and a **Location** (`global` by default); signing in with Google needs an **OAuth client** (Desktop app) whose secret goes to the keychain. |
-| **Ollama**, **LM Studio** | Nothing: they run on your computer | Change the **Server URL** if they run elsewhere. |
-| **OpenAI-compatible** | Server URL, and a key if the server needs one | vLLM, llama.cpp, a company gateway… |
-
-Click a provider to open it: **Sign in with the browser** (see [Signing in](#signing-in)), paste a key and
-**Save**, **Get a key** (opens the provider's key page), **Remove key**, and **Refresh models**, which asks the
-provider for its list of models so they show up in the model picker.
-
-![The Anthropic provider open in the AI agents settings: an API key field, Sign in with the browser, Get a key and the workload identity federation fields](../../../assets/editor/agent-settings-anthropic.png)
-
-**Test the connection** checks the provider with what is set up and shows where the credentials come from.
-
-### Claude without an API key
-
-Open **Anthropic** and fill in **Workload identity federation**. A token from your identity provider (GitHub
-Actions, Google Cloud, Azure, Okta, Kubernetes…) is exchanged for a short-lived Claude token, so no API key is
-stored anywhere. First create the issuer and the federation rule in the Claude Console, then fill in:
-
-| Field | What goes there |
-| --- | --- |
-| **Federation rule** | The rule's ID, `fdrl_…`. |
-| **Organization ID** | Your organization's UUID. |
-| **Service account** | `svac_…`, when the rule doesn't name one. Optional. |
-| **Workspace** | `wrkspc_…` or `default`. Optional. |
-| **Identity token** | Where the token comes from: a **File** (the path of the JWT, or `ANTHROPIC_IDENTITY_TOKEN_FILE`), a **Command** that prints a fresh one (for example `gcloud auth print-identity-token`) or a **Variable** (`ANTHROPIC_IDENTITY_TOKEN`). |
-
-A saved API key wins over federation; remove it to use federation. The `ANTHROPIC_FEDERATION_RULE_ID`,
-`ANTHROPIC_ORGANIZATION_ID` and `ANTHROPIC_IDENTITY_TOKEN_FILE` variables work too.
+![The default agent, the permissions and the Advanced part](../../../assets/editor/agent-settings.png)
 
 ### MCP servers
 
-**MCP servers** adds the tools of any [Model Context Protocol](https://modelcontextprotocol.io) server to the
-agent's. **Add an MCP server** asks for:
+**MCP servers** hands the agent any [Model Context Protocol](https://modelcontextprotocol.io) server: the agent
+starts it and uses its tools itself. **Add an MCP server** asks for:
 
 - a **Name**;
 - the **Command**, as you would type it in a terminal (`npx -y @modelcontextprotocol/server-github`,
@@ -308,14 +227,13 @@ agent's. **Add an MCP server** asks for:
 - **Secrets**: `NAME=value` pairs separated by `;`, passed as environment variables (or as headers for a URL).
   They go to the system keychain, never to `agents.json`.
 
-**Test** starts the server and lists its tools; the switch turns it off without removing it. Their tools show
-up as `mcp_<server>_<tool>`. Tools the server doesn't mark as read-only ask first while **Ask before writing files** is
-on, like file writes; with the **Ask** profile they are left out.
+**Test** starts the server and lists its tools; the switch turns it off without removing it. Whether a tool asks
+first depends on the agent and on the [permissions](#the-panel).
 
 ### External agents
 
-**External agents** run Claude Code, Gemini CLI, Codex or any agent that speaks the
-[Agent Client Protocol](https://agentclientprotocol.com) inside the panel, as in Zed:
+The panel runs Claude Code, Gemini CLI, Codex or any agent that speaks the
+[Agent Client Protocol](https://agentclientprotocol.com), as in Zed. **External agents** in the settings adds more:
 
 - **Install from registry** lists the agents of the [ACP registry](https://agentclientprotocol.com/registry)
   with a search box. **Install** downloads the agent for your system (a program, or a package run with `npx` or
@@ -323,7 +241,7 @@ on, like file writes; with the **Ask** profile they are left out.
   **Update**; **Uninstall** removes it and its files.
 - **Add custom agent** takes any command, its arguments and its secrets.
 
-Start a thread with an agent from the **+** menu, or pick it in the model picker under **External agents**. The
+Start a thread with an agent from the **+** menu, or pick it in the agent picker of the message box. The
 switch on each row hides it without removing it.
 
 The agent runs as its own program in the project folder and signs in its own way. When it needs a sign-in, the
@@ -337,26 +255,26 @@ thread shows **Sign in to …** with one button per way the agent offers, as in 
   **Secrets**, where it is kept in the keychain.
 
 Under WSL the browser and the terminal are the ones of Windows. Pyzed answers its requests: it reads and writes files only inside the project and never
-the ones that may hold secrets, and asks before acting according to the profile (**Ask** allows
-only reads, **Minimal** refuses every tool).
+the ones that may hold secrets, and asks before acting according to the [permissions](#the-panel)
+(**Read only** allows only reads, **Chat only** refuses every tool).
 
-The **+** menu and the model picker list **Claude Code**, **Codex**, **Gemini CLI** and **GitHub Copilot** even
+The **+** menu and the agent picker list **Claude Code**, **Codex**, **Gemini CLI** and **GitHub Copilot** even
 before you add them: one click adds the agent and starts a thread with it. Codex signs in with your ChatGPT
 account, Gemini CLI with your Google account and Copilot with your GitHub account, on their first message.
 
-What the agent reports shows in the panel as with the built-in agent: its own `/` commands in the
+What the agent reports shows in the panel: its own `/` commands in the
 [command list](#commands-with-), how full its context is in the meter under the message box, the title it gives
 the thread and its notices. A thread keeps the agent's session: when you come back to it (after closing Pyzed
 Design too), the agent goes on with its own memory of the conversation if it can (ACP `session/resume` or
 `session/load`); if it can't, the new session gets what was said so far as context.
 
-With **Let external agents control the editor** on (the default), the agent gets the built-in agent's tools over
+With **Let external agents control the editor** on (the default), the agent gets the editor's tools over
 MCP: it reads and changes the open form and its code, creates forms and components, runs any command of the
 editor, tries the form on the canvas, runs the app with `run_app`, keeps a plan and knows Pyzed's components and
-docs. Everything the built-in agent knows (how the editor works, the Insert panel's types, the themes, the
-components and Pyzed's best practices) goes in the agent's instructions when it takes them (ACP `systemPrompt`),
-and with the MCP server otherwise; your [rules](#settings) go with it. Its changes show up live in the editor, and **Keep** and
-**Reject** work as with the built-in agent. Pyzed serves these tools on `127.0.0.1` at a one-time address with a
+docs. What Pyzed knows (how the editor works, the Insert panel's types, the themes, the components and Pyzed's
+best practices) goes in the agent's instructions when it takes them (ACP `systemPrompt`), and with the MCP server
+otherwise; the [skills](#skills) that are on and your [rules](#agent-options) go with it. Its changes show up live
+in the editor, and **Keep** and **Reject** undo or keep them. Pyzed serves these tools on `127.0.0.1` at a one-time address with a
 token only that agent receives (agents that only start local servers get a small bridge program). Its own file
 and shell tools stay its own. The plan the agent follows shows in the **Plan** card.
 
@@ -397,14 +315,13 @@ settings.
 
 ### Your Claude subscription
 
-**Use my Claude subscription** (first in an empty panel, and in the model picker under **External agents**) uses
-your Claude Pro or Max plan through Claude Code, Anthropic's own agent, since Anthropic only lets its own apps
-sign in with a subscription:
+**Claude Code** (first in an empty panel and in the agent picker) uses your Claude Pro or Max plan through Claude
+Code, Anthropic's own agent:
 
 1. It needs [Node.js](https://nodejs.org/en/download) 22 or later; without it, Pyzed opens the download page.
    Pyzed finds Node also when it was installed with nvm, volta, fnm or in `~/.local/bin`, even if Pyzed Design was
    opened from the desktop's menu. If an answer fails because Node.js is missing, **Install Node.js** opens the
-   download page and **Use Pyzed Agent** sends the message to Pyzed's own agent instead.
+   download page.
 2. It adds Claude Code as an external agent, picks it and lets it control the editor.
 3. If Claude Code is not signed in yet, it opens in a terminal: choose to sign in with your Claude account and
    finish in the browser. Pyzed notices the sign-in, comes back to the front and is ready.
@@ -423,36 +340,35 @@ Pyzed finds skills in the project (`.claude/skills/` and `.agents/skills/`), in 
 turn each one off. Paste the address of a Git repository and click **Install**, or **From a folder…**, to add
 skills; skills installed from Git offer **Update**. **Show in folder** opens the skill's folder.
 
-Claude Code reads its own skills; the switches apply to Pyzed Agent.
+The skills that are on go to the agent with the editor's tools (`read_skill` and `read_skill_file`); Claude Code
+also reads its own.
 
 ### Where keys are stored
 
-Keys and tokens go to the **operating system's keychain**: Keychain on macOS, Credential Manager on Windows,
+The agents' secrets (a key an agent reads from a variable) and the MCP servers' go to the **operating system's
+keychain**: Keychain on macOS, Credential Manager on Windows,
 Secret Service (GNOME Keyring, KWallet) on Linux, under the service `pyzed`. They are never written to Pyzed's
-settings files, to threads, or to the project. If no keychain is available, a key you paste is kept in memory until
-the designer closes, and the settings say so; use an environment variable instead in that case.
+settings files, to threads, or to the project. If no keychain is available, a secret you type is kept in memory
+until the designer closes, and the settings say so; use an environment variable instead in that case.
 
 Environment variables, apps opened from the Finder or the Start menu, MCP secrets and good practices are covered in
 [API keys and credentials](/pyzed/ai/api-keys/).
 
 The rest stays on your computer too: the settings in `agents.json` and the threads in `agents/threads/`, both in
-[Pyzed's settings folder](/pyzed/editor/settings/#where-they-are-saved). Nothing is sent anywhere except the
-requests to the provider you picked.
+[Pyzed's settings folder](/pyzed/editor/settings/#where-they-are-saved). Pyzed sends nothing anywhere: each agent
+talks to its own service with your account.
 
 ### Agent options
 
 | Setting | What it does |
 | --- | --- |
-| **Default model** | The model new threads start with. |
-| **Effort** | How much the model thinks before answering (`low` … `max`). Claude only; `high` by default. |
-| **Thinking** | Lets Claude think before answering. Off, it answers sooner. Also in the message box. |
-| **Fast mode** | Faster answers at a higher price (Claude Opus 5.5 and Opus 5). Also in the message box. |
-| **Ask before writing files** | Creating forms and components and saving files wait for your OK. On by default; also in the profile menu. |
-| **Show thinking** | Shows the model's reasoning summaries in the thread. |
+| **Default agent** | The agent new threads start with. Its own options (mode, model, effort) are in the message box. |
+| **Ask before writing files** | Creating forms and components and saving files wait for your OK. On by default. |
+| **Show thinking** | Shows the agent's reasoning in the thread. |
 | **Follow the agent** | Opens the files the agent writes as it works. |
 | **Notify when the agent finishes** | A desktop notification while the window is in the background. |
 | **Rules** | Instructions added to every thread: "Answer in Spanish", "Name buttons with a `_button` suffix"… |
-| **Project rules** | The project's own rules file, as in Zed: the first of `.rules`, `.cursorrules`, `.windsurfrules`, `.clinerules`, `.github/copilot-instructions.md`, `AGENT.md`, `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` at its root. Pyzed Agent reads it in every thread of that project; **Open** edits it, **Create AGENTS.md** starts one. External agents read their own (Claude Code reads `CLAUDE.md`). |
+| **Project rules** | The project's own rules file, as in Zed: the first of `.rules`, `.cursorrules`, `.windsurfrules`, `.clinerules`, `.github/copilot-instructions.md`, `AGENT.md`, `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` at its root. **Open** edits it, **Create AGENTS.md** starts one. The agents read it themselves (Codex `AGENTS.md`, Claude Code `CLAUDE.md`, Gemini CLI `GEMINI.md`). |
 
 ## Getting good results
 
@@ -487,5 +403,5 @@ project's history. A run that is still going finishes on the project where it st
 
 ## Using agents in your own app
 
-The agent is not tied to the designer: `pyzed.agents` gives any app the same providers, keychain storage and
-agent loop. See [AI agents in your app](/pyzed/guides/agents/).
+The agents are not tied to the designer: `pyzed.agents` gives any app ACP agents, keychain storage and an agent
+loop with the main model providers. See [AI agents in your app](/pyzed/guides/agents/).

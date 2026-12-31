@@ -129,7 +129,7 @@ def _not_started(config: _providers.ACPAgentConfig, err: Exception) -> str:
     if not installed(config):
         if os.path.basename(config.command).split(".")[0] in ("npx", "node", "npm"):
             return (f"{config.label} needs Node.js 22 or later, and it was not found on this computer. Install it "
-                    "(nodejs.org) and try again, or pick Pyzed Agent.")
+                    "(nodejs.org) and try again.")
         return f"{config.label} needs {config.command}, and it was not found on this computer. Install it and try again."
     return f"Could not start {config.label}: {err}"
 

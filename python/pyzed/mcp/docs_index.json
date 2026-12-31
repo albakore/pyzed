@@ -3,7 +3,7 @@
   {
    "slug": "ai/agent-composer",
    "title": "The agent in Pyzed Design",
-   "description": "The AI agent built into Pyzed Design at a glance: a composer that builds forms, components and whole apps, sees images, uses MCP servers and external agents, and signs in to many model providers.",
+   "description": "The AI agents of Pyzed Design at a glance: Claude Code, Codex, Gemini CLI or any ACP agent builds forms, components and whole apps with your own account, sees images and uses MCP servers.",
    "path": "docs/src/content/docs/ai/agent-composer.md"
   },
   {
@@ -15,7 +15,7 @@
   {
    "slug": "ai/api-keys",
    "title": "API keys and credentials",
-   "description": "How Pyzed Design and pyzed.agents find model provider credentials: the system keychain, environment variables, browser sign-in, Google Cloud credentials and workload identity federation, and how to keep keys safe.",
+   "description": "How pyzed.agents finds model provider credentials (the system keychain, environment variables, sign-in tokens, Google Cloud credentials and workload identity federation), where Pyzed Design keeps the secrets of agents and MCP servers, and how to keep keys safe.",
    "path": "docs/src/content/docs/ai/api-keys.mdx"
   },
   {
@@ -555,7 +555,7 @@
   {
    "slug": "editor/ai-agents",
    "title": "AI agents",
-   "description": "The Agent panel of Pyzed Design: an AI agent that builds forms and components and writes their Python code, with inline assist and several model providers.",
+   "description": "The Agent panel of Pyzed Design: Claude Code, Codex, Gemini CLI or any agent of the Agent Client Protocol builds forms and components and writes their Python code, with inline assist.",
    "path": "docs/src/content/docs/editor/ai-agents.md"
   },
   {

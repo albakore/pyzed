@@ -8,7 +8,7 @@ import time
 import pytest
 
 from pyzed import _platform, agents
-from pyzed.agents import acp, llm, mcp_client, providers
+from pyzed.agents import acp, mcp_client, providers
 
 
 def test_tool_folders_put_the_newest_node_of_nvm_first(tmp_path, monkeypatch):
@@ -61,23 +61,19 @@ def test_an_agent_without_node_says_what_to_install(tmp_path, monkeypatch):
     events = []
     agent.run("hi", on_event=events.append)
     error = next(e.text for e in events if e.kind == "error")
-    assert "Claude Code needs Node.js 22 or later" in error and "Pyzed Agent" in error
+    assert "Claude Code needs Node.js 22 or later" in error and "nodejs.org" in error
 
 
-def test_retry_does_not_repeat_the_message_and_pyzed_agent_takes_over(tmp_path, monkeypatch):
+def test_retry_does_not_repeat_the_message(tmp_path, monkeypatch):
     from pyzed.designer import agent_thread
     from pyzed.designer.agent_panel import AgentController
     from pyzed.designer.app import Designer
 
     _no_node(monkeypatch)
 
-    def stream(model, system, messages, tools, *, settings, on_event, cancel, **kw):
-        return llm.Turn([{"type": "text", "text": "Hecho."}], "end_turn")
-
     d = Designer(tmp_path / "main.pzform", language_servers=False)
-    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"), stream=stream)
+    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"))
     monkeypatch.setattr(c, "save_settings", lambda: None)
-    monkeypatch.setattr(providers, "is_ready", lambda *a, **k: True)
     c.settings.acp_agents.append(acp.preset("claude-code"))
     c.set_model("acp:claude-code")
 
@@ -96,15 +92,11 @@ def test_retry_does_not_repeat_the_message_and_pyzed_agent_takes_over(tmp_path, 
     wait()
     assert c.needs_node and len(asked()) == 1
     t = d.theme
-    assert agent_thread.thread_view(c, t) is not None  # with Install Node.js and Use Pyzed Agent
+    assert agent_thread.thread_view(c, t) is not None  # with Install Node.js
     for _ in range(3):
         c.retry()
         wait()
     assert len(asked()) == 1  # the unanswered message is sent again, not added again
-    c.use_pyzed_agent()
-    wait()
-    assert not c.thread.model.startswith("acp:") and not c.error
-    assert len(asked()) == 1 and c.thread.messages[-1]["role"] == "assistant"
 
 
 def test_the_agent_settings_show_the_everyday_ones_first(tmp_path, monkeypatch):
@@ -116,8 +108,8 @@ def test_the_agent_settings_show_the_everyday_ones_first(tmp_path, monkeypatch):
     d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"))
     monkeypatch.setattr(c, "save_settings", lambda: None)
     t = d.theme
-    c.settings.model = "anthropic:claude-opus-5-5"
-    assert agent_panel.settings_view(d, t) is not None
+    assert agent_panel.settings_view(d, t) is not None  # no agent yet: Pick an AI agent
+    c.settings.acp_agents.append(acp.preset("claude-code"))
     c.settings.model = "acp:claude-code"
     assert agent_panel.settings_view(d, t) is not None
     assert not c.advanced_open

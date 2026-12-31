@@ -5,7 +5,6 @@ import json
 import os
 import sys
 import threading
-import time
 import urllib.error
 import urllib.request
 
@@ -13,6 +12,7 @@ import pytest
 
 from pyzed import agents
 from pyzed.agents import llm, login, providers, secrets
+import agent_fakes
 
 
 class FakeKeyring:
@@ -449,7 +449,6 @@ def _drain(d, limit=2000):
 
 
 def test_agent_panel_builds_a_form_and_can_reject_it(tmp_path):
-    from pyzed.designer.agent_panel import AgentController
     from pyzed.designer.app import Designer
 
     stream = scripted(
@@ -462,9 +461,7 @@ def test_agent_panel_builds_a_form_and_can_reject_it(tmp_path):
         [{"type": "text", "text": "Added a **Send** button."}],
     )
     d = Designer()
-    d.agent = AgentController(d, store=agents.ThreadStore(tmp_path), stream=stream)
-    d.agent.settings.model = "ollama:llama3"  # no key needed
-    d.agent.thread.model = "ollama:llama3"
+    d.agent = agent_fakes.panel(d, agents.ThreadStore(tmp_path), stream)
     d.layout.show("agent")
     d.agent.send("Add a send button")
     assert d.agent.running
@@ -481,7 +478,6 @@ def test_agent_panel_builds_a_form_and_can_reject_it(tmp_path):
 
 
 def test_agent_panel_asks_before_creating_files(tmp_path, monkeypatch):
-    from pyzed.designer.agent_panel import AgentController
     from pyzed.designer.app import Designer
 
     monkeypatch.chdir(tmp_path)
@@ -490,8 +486,7 @@ def test_agent_panel_asks_before_creating_files(tmp_path, monkeypatch):
         [{"type": "text", "text": "Done"}],
     )
     d = Designer()
-    d.agent = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"), stream=stream)
-    d.agent.thread.model = "ollama:llama3"
+    d.agent = agent_fakes.panel(d, agents.ThreadStore(tmp_path / "threads"), stream)
     d.agent.send("Make a user card")
     for _ in range(400):
         d.agent.poll()
@@ -506,7 +501,7 @@ def test_agent_panel_asks_before_creating_files(tmp_path, monkeypatch):
 
 
 def test_inline_assist_rewrites_the_open_code(tmp_path):
-    from pyzed.designer.agent_panel import AgentController, extract_code
+    from pyzed.designer.agent_panel import extract_code
     from pyzed.designer.app import Designer
 
     assert extract_code("Sure:\n```python\nx = 1\n```\n") == "x = 1\n"
@@ -516,9 +511,7 @@ def test_inline_assist_rewrites_the_open_code(tmp_path):
     d.open_default_event("button1")
     before = d.editing[1]
     new = "def button1_click(form, event):\n    print('hi')\n"
-    d.agent = AgentController(d, store=agents.ThreadStore(tmp_path),
-                              stream=scripted([{"type": "text", "text": f"```python\n{new}```"}]))
-    d.agent.thread.model = "ollama:llama3"
+    d.agent = agent_fakes.panel(d, agents.ThreadStore(tmp_path), scripted([{"type": "text", "text": f"```python\n{new}```"}]))
     d.agent.open_inline()
     d.agent.set_inline("print hi")
     d.agent.submit_inline()
@@ -592,83 +585,6 @@ def _until(check, d, limit=2000, commands=None):
     raise AssertionError("timed out")
 
 
-def test_signing_in_by_copying_a_key(tmp_path, monkeypatch, keychain):
-    from pyzed.designer import agent_panel
-    from pyzed.designer.agent_panel import AgentController
-    from pyzed.designer.app import Designer
-
-    opened = []
-
-    def fake_portal(pid, check, cancelled=lambda: False, **kw):  # the page waits until the clipboard wins
-        opened.append(pid)
-        while not cancelled():
-            time.sleep(0.01)
-
-    monkeypatch.setattr(login, "key_portal", fake_portal)
-    checked = []
-
-    def fake_models(pid, settings=None, key=None):
-        checked.append(key)
-        if key.endswith("bad"):
-            raise agents.AgentError("401")
-        return ["claude-opus-5-5", "claude-sonnet-5-5"]
-
-    monkeypatch.setattr(agent_panel._agents, "list_models", fake_models)
-    monkeypatch.setattr(providers, "config_path", lambda: tmp_path / "agents.json")
-    d = Designer()
-    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"))
-    assert not c.ready
-    d.view()  # the empty panel offers every main provider
-    c.connect("anthropic")
-    _until(lambda: opened, d)
-    assert opened == ["anthropic"] and c.capture is not None and c.active and c.view == "settings"
-    d.view()
-    c.capture.next_check = 0
-    assert c.poll() is not None  # reads the clipboard about once a second
-    c.on_clipboard("hello")  # not a key: ignored
-    assert not checked
-    c.on_clipboard("sk-ant-api03-" + "x" * 40 + "bad")
-    _until(lambda: c.busy_provider is None, d)
-    assert c.capture is not None and not providers.is_ready("anthropic")  # refused: still waiting
-    key = "sk-ant-api03-" + "y" * 40
-    c.on_clipboard(key)
-    commands = []
-    _until(lambda: c.capture is None, d, commands=commands)
-    assert providers.api_key("anthropic") == key and c.ready and len(checked) == 2
-    assert key in keychain.data.values() and key not in (tmp_path / "agents.json").read_text()
-    assert c.settings.models_of("anthropic")[:2] == ["claude-opus-5-5", "claude-sonnet-5-5"]
-    assert "window operation" in commands[-1] and not c.raise_window  # the designer comes back to the front
-
-
-def test_signing_in_on_the_local_page_brings_the_designer_back(tmp_path, monkeypatch, keychain):
-    from pyzed.designer import agent_panel
-    from pyzed.designer.agent_panel import AgentController
-    from pyzed.designer.app import Designer
-
-    key = "sk-ant-api03-" + "z" * 40
-
-    def fake_portal(pid, check, **kw):
-        assert check("sk-ant-api03-" + "x" * 40 + "bad") == "401"
-        assert check(key) is None
-        return key
-
-    def fake_models(pid, settings=None, key=None):
-        if key.endswith("bad"):
-            raise agents.AgentError("401")
-        return ["claude-opus-5-5"]
-
-    monkeypatch.setattr(login, "key_portal", fake_portal)
-    monkeypatch.setattr(agent_panel._agents, "list_models", fake_models)
-    monkeypatch.setattr(providers, "config_path", lambda: tmp_path / "agents.json")
-    d = Designer()
-    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"))
-    c.sign_in("anthropic")
-    commands = []
-    _until(lambda: c.capture is None, d, commands=commands)
-    assert providers.api_key("anthropic") == key and c.settings.models_of("anthropic")[0] == "claude-opus-5-5"
-    assert commands == ["Command.<window operation>(...)"] and not c.active  # back to the front, once
-
-
 def _portal_request(url, method="GET", data=None, headers=None):
     req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # straight to 127.0.0.1
@@ -718,13 +634,12 @@ def test_the_local_sign_in_page_takes_a_key_only_from_itself():
 
 
 def test_composer_mentions_commands_menus_and_expand(tmp_path):
-    from pyzed.designer.agent_panel import AgentController, model_label
+    from pyzed.designer.agent_panel import model_label
     from pyzed.designer.app import Designer
 
     stream = scripted([{"type": "text", "text": "Looked at it."}])
     d = Designer()
-    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path), stream=stream)
-    c.thread.model = c.settings.model = "ollama:llama3"
+    d.agent = c = agent_fakes.panel(d, agents.ThreadStore(tmp_path), stream)
     assert model_label("anthropic:claude-opus-5-5") == "Opus 5.5" and model_label("ollama:qwen3:8b") == "qwen3:8b"
     c.set_input("/ex")
     assert c.trigger() == ("slash", "ex") and [i[1] for i in c.popup_items()] == ["/explain"]
@@ -736,13 +651,11 @@ def test_composer_mentions_commands_menus_and_expand(tmp_path):
     c.send()  # Enter with the popup open picks its first row
     assert c.input.endswith("@code ") and c.mentions[0].kind == "code" and c.trigger() is None
     c.set_input(c.input + "and explain it")
-    for name in ("mode", "model", "effort"):
+    for name in ("mode", "model"):
         c.toggle_menu(name)
         d.view()
     c.set_mode("read")
     assert c.settings.profile == "ask" and c.menu is None
-    c.toggle_fast()
-    assert c.settings.fast
     c.toggle_expand()
     assert c.expanded
     d.view()

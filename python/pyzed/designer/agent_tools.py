@@ -173,10 +173,9 @@ def knowledge() -> str:
 
 
 EXTERNAL = """\
-These tools are Pyzed Design itself, the editor the user has open: through them you control it like its \
-built-in agent. Work on forms (.pzform) and components (.pzcomp) only with these tools, never by editing \
+These tools are Pyzed Design itself, the editor the user has open: through them you control it. Work on forms (.pzform) and components (.pzcomp) only with these tools, never by editing \
 those files by hand: the user sees every change live in the editor and can undo it. Use your own tools for \
-other files and commands. Everything below about the agent applies to you; the tool names are the same.
+other files and commands. Everything below about the agent applies to you.
 
 """
 

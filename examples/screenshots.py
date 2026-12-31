@@ -472,26 +472,33 @@ def agent_shots(scale):
     The thread is written out by hand (no model is called), so the images do not change between runs.
     """
     from pyzed import agents
+    from pyzed.agents import acp
 
-    os.environ.setdefault("ANTHROPIC_API_KEY", "sk-ant-screenshots")
     login = HERE / "designer" / "login.pzform"
     app = designer.Designer(login, language_servers=False)
     app.show_panel("agent")
-    thread = app.agent.thread
-    thread.model = "anthropic:claude-opus-5-5"
+    settings = app.agent.settings
+    added, model = list(settings.acp_agents), settings.model
+    settings.acp_agents = []
+    # nothing set up yet: the agents of the Agent Client Protocol to pick from
+    app.agent.thread = agents.Thread(model="acp:claude-code")
+    app.screenshot(OUT / "designer-agent-pick.png", size=(1440, 900), scale=scale)
+    settings.acp_agents = [acp.preset("claude-code"), acp.preset("codex")]
+    settings.model = "acp:claude-code"
+    thread = app.agent.thread = agents.Thread(model="acp:claude-code")
     thread.messages = [
         {"role": "user", "content": [{"type": "text", "text": "Add a 'Remember me' switch under the password and wire it"}]},
-        {"role": "assistant", "provider": "anthropic", "content": [
+        {"role": "assistant", "content": [
             {"type": "thinking", "thinking": "The form has email and password inputs; a switch goes below them."},
             {"type": "tool_use", "id": "a", "name": "get_document", "input": {}},
             {"type": "tool_use", "id": "b", "name": "add_control",
              "input": {"type": "switch", "name": "remember", "x": 24, "y": 180}}]},
         {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "a", "content": "{}"},
                                      {"type": "tool_result", "tool_use_id": "b", "content": "{}"}]},
-        {"role": "assistant", "provider": "anthropic", "content": [
+        {"role": "assistant", "content": [
             {"type": "tool_use", "id": "c", "name": "wire_event", "input": {"control": "remember", "event": "change"}}]},
         {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "c", "content": "{}"}]},
-        {"role": "assistant", "provider": "anthropic", "content": [{"type": "text", "text": (
+        {"role": "assistant", "content": [{"type": "text", "text": (
             "Added a **Remember me** switch (`remember`) under the password and wired `remember_change`, "
             "which keeps the choice in `form.state`.")}], "stats": {"seconds": 18.4, "tokens": 1240}},
     ]
@@ -499,34 +506,21 @@ def agent_shots(scale):
     app.agent.changed = True
     app.screenshot(OUT / "designer-agent.png", size=(1440, 900), scale=scale)
     app.agent.snapshot, app.agent.changed = [], False
-    app.agent.thread = agents.Thread(model="anthropic:claude-opus-5-5")
+    app.agent.thread = agents.Thread(model="acp:claude-code")
     app.screenshot(OUT / "designer-agent-empty.png", size=(1440, 900), scale=scale)
     app.agent.toggle_menu("model")
     app.screenshot(OUT / "designer-agent-models.png", size=(1440, 900), scale=scale)
     app.agent.set_input("Validate @")
     app.screenshot(OUT / "designer-agent-mention.png", size=(1440, 900), scale=scale)
     app.agent.set_input("")
-    app.agent.open_settings("openrouter")
+    app.agent.open_settings()
     app.screenshot(OUT / "designer-agent-settings.png", size=(1440, 900), scale=scale)
     app.agent.view = "thread"
-    # signing in to a provider that is not set up yet: the key page is open and the copied key is picked up
-    import time
-
-    from pyzed.designer.agent_panel import KeyCapture
-
-    key = os.environ.pop("ANTHROPIC_API_KEY", None)
-    app.agent.thread = agents.Thread(model="anthropic:claude-opus-5-5")
-    # nothing set up yet: the agents of the Agent Client Protocol first, then Pyzed Agent with a key
-    app.screenshot(OUT / "designer-agent-pick.png", size=(1440, 900), scale=scale)
-    app.agent.capture = KeyCapture("anthropic", deadline=time.monotonic() + 300)
-    app.screenshot(OUT / "designer-agent-connect.png", size=(1440, 900), scale=scale)
-    app.agent.capture = None
-    if key:
-        os.environ["ANTHROPIC_API_KEY"] = key
     app.open_default_event("sign_in")
     app.agent.open_inline()
     app.agent.set_inline("Validate the email before signing in")
     app.screenshot(OUT / "designer-agent-inline.png", size=(1440, 900), scale=scale)
+    settings.acp_agents, settings.model = added, model
 
 
 def main():
