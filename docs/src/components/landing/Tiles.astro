@@ -10,10 +10,10 @@ interface Props {
 const { items } = Astro.props;
 ---
 
-<div class="pz-tiles not-content">
+<div class="pz-tiles not-content" data-reveal-group>
 	{
 		items.map((item) => (
-			<a class:list={['pz-tile', { wide: item.wide, 'with-shot': item.shot }]} href={item.href}>
+			<a class:list={['pz-tile', { wide: item.wide, 'with-shot': item.shot }]} href={item.href} data-reveal>
 				<span class="icon">
 					<Icon name={item.icon} size="1.25rem" />
 				</span>

@@ -193,4 +193,29 @@ const command = 'pip install pyzed-ui';
 		font-size: var(--sl-text-xs);
 		color: var(--pz-muted);
 	}
+	/* On load, each line rises into place in turn, tilting back like the screenshot below it. */
+	@media (prefers-reduced-motion: no-preference) {
+		.copy > *,
+		.install {
+			animation: pz-hero-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+		}
+		.copy > :nth-child(2) {
+			animation-delay: 80ms;
+		}
+		.copy > :nth-child(3) {
+			animation-delay: 160ms;
+		}
+		.copy > :nth-child(4) {
+			animation-delay: 240ms;
+		}
+		.install {
+			animation-delay: 320ms;
+		}
+	}
+	@keyframes pz-hero-in {
+		from {
+			opacity: 0;
+			transform: perspective(900px) translateY(1.5rem) rotateX(18deg);
+		}
+	}
 </style>

@@ -22,7 +22,7 @@ const { id, eyebrow, title, icon, shot, light, alt, overlay, overlayAlt = '', re
 ---
 
 <section id={id} class:list={['pz-feature not-content', { reverse, 'has-overlay': overlay }]}>
-	<div class="pz-feature-text">
+	<div class="pz-feature-text" data-reveal>
 		<p class="pz-eyebrow">
 			{icon && <Icon name={icon} size="1.1em" />}
 			{eyebrow}
@@ -37,7 +37,7 @@ const { id, eyebrow, title, icon, shot, light, alt, overlay, overlayAlt = '', re
 			)
 		}
 	</div>
-	<div class="pz-feature-media">
+	<div class="pz-feature-media" data-reveal={reverse ? 'left' : 'right'} data-tilt="5">
 		<Shot name={shot} light={light} alt={alt} sizes="(min-width: 72rem) 40rem, (min-width: 50rem) 55vw, 100vw" />
 		{overlay && <Shot class="pz-overlay" name={overlay} alt={overlayAlt} sizes="(min-width: 50rem) 18rem, 50vw" />}
 	</div>
@@ -147,9 +147,9 @@ const { id, eyebrow, title, icon, shot, light, alt, overlay, overlayAlt = '', re
 	.pz-more span {
 		transition: transform 0.15s ease;
 	}
+	/* The screenshot leans toward the pointer (Motion.astro) and the smaller one floats in front of it. */
 	.pz-feature-media {
 		position: relative;
-		isolation: isolate;
 	}
 	.has-overlay .pz-feature-media {
 		padding-block-end: 2.5rem;
@@ -160,6 +160,7 @@ const { id, eyebrow, title, icon, shot, light, alt, overlay, overlayAlt = '', re
 		inset-block-end: 0;
 		inset-inline-end: -0.75rem;
 		box-shadow: var(--pz-shadow);
+		transform: translateZ(70px);
 	}
 	.reverse .pz-feature-media :global(.pz-overlay) {
 		inset-inline-end: auto;

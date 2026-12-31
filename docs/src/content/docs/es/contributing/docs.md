@@ -222,6 +222,30 @@ fotograma quieto para quien pida movimiento reducido:
 de la biblioteca para los de `public/library/` (tamaños de `public/library/manifest.json`). Lo que hace cada vista previa está en `docs/scripts/library_anim.py`;
 `library_shots.py --probe <slug>` imprime los textos y campos a los que puede apuntar un guion.
 
+## Movimiento y 3D
+
+La web se mueve como el diseñador: las piezas encajan en su sitio, nada brilla. Todo vive en
+`src/components/Motion.astro` (lo dibuja una vez la cabecera) y se activa con atributos, así que un
+componente solo marca lo que debe moverse:
+
+| Atributo | Qué hace |
+| --- | --- |
+| `data-reveal` | Sube a su sitio, inclinándose en 3D, la primera vez que entra en pantalla. `data-reveal="left"` o `"right"` gira desde ese lado. |
+| `data-reveal-group` | En un padre: sus hijos con `data-reveal` entran uno tras otro. |
+| `data-tilt="6"` | Se inclina hacia el puntero, hasta esos grados. Los hijos con `transform: translateZ()` flotan delante (el padre no debe tener `overflow: hidden`, `opacity` ni `isolation`, que aplanan el 3D). |
+| `data-count` | Un número que cuenta desde cero al aparecer (`90+`, `~2000`). |
+| `data-explode` | La vista despiezada de la portada (`landing/HeroShot.astro`): `--p` va de 0 (separada) a 1 (armada) con el scroll. |
+
+Además las páginas se funden entre sí con transiciones de vista entre documentos (la cabecera y el menú
+no se mueven), el progreso de lectura se ve como una línea bajo la cabecera y las capturas de una página
+se abren en grande al pulsarlas. La vista despiezada de la portada recorta `editor/form-view.png` y su
+gemela clara con `clip-path`; si las vuelves a capturar, comprueba que las regiones de `HeroShot.astro`
+siguen encajando.
+
+Dos reglas la hacen amable: con **movimiento reducido** nada se mueve y cada pieza empieza en su sitio, y
+sin scripts las páginas quedan quietas y completas (los estados ocultos de partida solo se aplican bajo
+`html.pz-motion`, que pone el script).
+
 ## Novedades y versiones
 
 ```mermaid

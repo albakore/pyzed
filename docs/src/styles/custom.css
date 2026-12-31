@@ -532,3 +532,56 @@ body {
 	border-top: 0;
 	padding-top: 0.5rem;
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * Reading the docs: a progress bar under the header, a track for the table of contents, the page
+ * title's section and the motion of src/components/Motion.astro.
+ * ---------------------------------------------------------------------------------------------- */
+
+/* How far down the page you are: a thin brand line under the header (browsers with scroll timelines). */
+@supports (animation-timeline: scroll()) {
+	:root[data-has-sidebar] header.header::after {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		bottom: -1px;
+		height: 2px;
+		background: var(--pz-brand);
+		transform-origin: 0 50%;
+		transform: scaleX(0);
+		animation: pz-read linear both;
+		animation-timeline: scroll(root block);
+		pointer-events: none;
+	}
+	:root[dir='rtl'][data-has-sidebar] header.header::after {
+		transform-origin: 100% 50%;
+	}
+}
+@keyframes pz-read {
+	to {
+		transform: scaleX(1);
+	}
+}
+
+/* Table of contents: a hairline track, and the current heading marked on it. */
+starlight-toc nav > ul {
+	border-inline-start: 1px solid var(--pz-border);
+}
+starlight-toc a {
+	position: relative;
+	transition: color 0.15s ease;
+}
+starlight-toc a::before {
+	content: '';
+	position: absolute;
+	inset-block: 0.2rem;
+	inset-inline-start: -1px;
+	width: 2px;
+	border-radius: 2px;
+	background: var(--pz-brand);
+	transform: scaleY(0);
+	transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+starlight-toc a[aria-current='true']::before {
+	transform: scaleY(1);
+}

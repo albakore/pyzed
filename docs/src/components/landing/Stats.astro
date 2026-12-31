@@ -7,7 +7,7 @@ interface Props {
 const { items } = Astro.props;
 ---
 
-<dl class="pz-stats not-content">
+<dl class="pz-stats not-content" data-reveal>
 	{
 		items.map(({ value, label }) => (
 			<div>
@@ -15,7 +15,7 @@ const { items } = Astro.props;
 					<span class="pz-led" />
 					{label}
 				</dt>
-				<dd>{value}</dd>
+				<dd data-count>{value}</dd>
 			</div>
 		))
 	}

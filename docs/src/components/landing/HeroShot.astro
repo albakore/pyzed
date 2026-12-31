@@ -1,56 +1,184 @@
 ---
-// The big screenshot under the landing hero, with a deep shadow and floating LED chips (like the SNAP and
-// GUIDES toggles of the designer).
-import Shot from './Shot.astro';
+// The big screenshot under the landing hero, as an exploded 3D view of Pyzed Design: the frame of the
+// window lies at the bottom, and the Insert panel, the Properties panel, the form and the selected button
+// float above it at different heights. As the page scrolls, the pieces fall into place and become the
+// flat screenshot (Motion.astro drives `--p` from 0, apart, to 1, assembled; the pointer tilts the view).
+// With "reduce motion" or without scripts it is the flat screenshot.
+//
+// Every piece is the same image cut out with clip-path, so the pieces line up exactly once assembled.
+// The regions below fit editor/form-view.png and its light twin (2880×1800); retake both together.
+import { Image } from 'astro:assets';
+import { shot } from './shots';
 
 interface Props {
 	name: string;
 	light?: string;
 	alt: string;
-	/** Short labels floating around the screenshot (hidden on small screens). */
+	/** Short labels riding on the pieces: Insert panel, Properties panel, the form and the window frame. */
 	tags?: string[];
 }
 
 const { name, light, alt, tags = [] } = Astro.props;
+const dark = shot(name);
+const lightImage = light ? shot(light) : undefined;
+const widths = [640, 960, 1440, 1920, 2880].filter((w) => w <= dark.width);
+const sizes = '(min-width: 72rem) 67rem, 100vw';
+
+/** The pieces, in percent of the screenshot, from the bottom up. `tag` is the index of its label. */
+const pieces = [
+	{ id: 'insert', x: 3.9, y: 3.68, w: 16.6, h: 93.28, z: 0.8, tag: 0 },
+	{ id: 'properties', x: 75, y: 3.68, w: 25, h: 93.28, z: 1, tag: 1 },
+	{ id: 'form', x: 32, y: 25.04, w: 30.75, h: 58.32, z: 1.5, tag: 2 },
+	{ id: 'selection', x: 35, y: 58.4, w: 24.6, h: 11, z: 2.2 },
+];
+const style = (p: (typeof pieces)[number]) =>
+	`--x:${p.x}%;--y:${p.y}%;--w:${p.w}%;--h:${p.h}%;--z:${p.z}`;
 ---
 
-<div class="pz-hero-shot not-content">
-	<Shot name={name} light={light} alt={alt} eager sizes="(min-width: 72rem) 67rem, 100vw" />
-	{
-		tags.length > 0 && (
-			<ul class="pz-hero-tags" aria-hidden="true">
-				{tags.map((tag, i) => (
-					<li class={`tag-${i}`}>
+<div class="pz-hero-shot not-content" data-explode>
+	<div class="stage">
+		<div class="socket" aria-hidden="true"></div>
+		<div class="piece base">
+			<div class="cut">
+				<Image src={dark} {alt} {widths} {sizes} loading="eager" fetchpriority="high" class={lightImage ? 'pz-only-dark' : undefined} />
+				{lightImage && <Image src={lightImage} {alt} {widths} {sizes} loading="eager" class="pz-only-light" />}
+			</div>
+			{
+				tags[3] && (
+					<span class="tag at-base" aria-hidden="true">
 						<span class="pz-led" />
-						{tag}
-					</li>
-				))}
-			</ul>
-		)
-	}
+						{tags[3]}
+					</span>
+				)
+			}
+		</div>
+		{
+			pieces.map((p) => (
+				<div class:list={['piece', p.id]} style={style(p)} aria-hidden="true">
+					<span class="plate" />
+					<div class="cut">
+						<Image src={dark} alt="" {widths} {sizes} loading="eager" class={lightImage ? 'pz-only-dark' : undefined} />
+						{lightImage && <Image src={lightImage} alt="" {widths} {sizes} loading="eager" class="pz-only-light" />}
+					</div>
+					{p.tag !== undefined && tags[p.tag] && (
+						<span class="tag">
+							<span class="pz-led" />
+							{tags[p.tag]}
+						</span>
+					)}
+				</div>
+			))
+		}
+	</div>
 </div>
 
 <style>
 	.pz-hero-shot {
+		/* 0 = exploded, 1 = assembled; without scripts (no .pz-js) it starts assembled. */
+		--p: 1;
+		--mx: 0;
+		--my: 0;
+		--q: calc(1 - var(--p));
 		position: relative;
 		margin-block: 0.5rem 0 !important;
+		perspective: 2000px;
+		perspective-origin: 50% 0%;
 	}
-	.pz-hero-shot :global(.pz-shot) {
+	@media (prefers-reduced-motion: no-preference) {
+		:global(.pz-js) .pz-hero-shot {
+			--p: 0;
+		}
+	}
+	.stage {
+		position: relative;
+		aspect-ratio: 16 / 10;
+		transform-style: preserve-3d;
+		transform-origin: 50% 40%;
+		transform: translateY(calc(var(--q) * 7%)) rotateX(calc(var(--q) * 38deg + var(--my) * -2.5deg))
+			rotateZ(calc(var(--q) * -12deg)) rotateY(calc(var(--mx) * 3deg)) scale(calc(1 - var(--q) * 0.1));
+		transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+		will-change: transform;
+	}
+	/* What shows through the holes of the frame while the pieces float: the dotted canvas of the designer. */
+	.socket {
+		position: absolute;
+		inset: 0;
 		border-radius: 0.875rem;
+		background-color: var(--pz-canvas);
+		background-image: radial-gradient(var(--pz-grid) 1px, transparent 1.3px);
+		background-size: 14px 14px;
 		box-shadow: var(--pz-shadow);
 	}
-	.pz-hero-tags {
+	.piece {
+		position: absolute;
+		inset: 0;
+		transform-style: preserve-3d;
+		/* A hair apart even when assembled, so coplanar pieces never flicker. */
+		transform: translateZ(calc(var(--z, 0) * (var(--q) * 160px + 0.6px)));
+		pointer-events: none;
+	}
+	.cut {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		border-radius: 0.875rem;
+		line-height: 0;
+	}
+	.cut :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	/* The frame with holes where the floating pieces were cut out (even-odd: each inner ring is a hole). */
+	.base .cut {
+		border: 0;
+		clip-path: polygon(
+			evenodd,
+			0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+			3.9% 3.68%, 3.9% 96.96%, 20.5% 96.96%, 20.5% 3.68%, 3.9% 3.68%, 0 0,
+			75% 3.68%, 75% 96.96%, 100% 96.96%, 100% 3.68%, 75% 3.68%, 0 0,
+			32% 25.04%, 32% 83.36%, 62.75% 83.36%, 62.75% 25.04%, 32% 25.04%, 0 0
+		);
+	}
+	.piece:not(.base) .cut {
+		clip-path: inset(var(--y) calc(100% - var(--x) - var(--w)) calc(100% - var(--y) - var(--h)) var(--x));
+	}
+	/* The form leaves a hole where the selected button floats above it. */
+	.piece.form .cut {
+		clip-path: polygon(
+			evenodd,
+			32% 25.04%, 62.75% 25.04%, 62.75% 83.36%, 32% 83.36%, 32% 25.04%,
+			35% 58.4%, 35% 69.4%, 59.6% 69.4%, 59.6% 58.4%, 35% 58.4%, 32% 25.04%
+		);
+	}
+	/* The edge and shadow of a floating piece, faded out once it is back in place. */
+	.plate {
+		position: absolute;
+		left: var(--x);
+		top: var(--y);
+		width: var(--w);
+		height: var(--h);
+		border-radius: 0.4rem;
+		outline: 1px solid var(--pz-brand-line);
+		box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.55);
+		opacity: calc(var(--q) * 1.6);
+	}
+	.selection .plate {
+		outline-color: var(--pz-brand);
+	}
+	:global(:root[data-theme='light']) .plate {
+		box-shadow: 0 30px 60px -24px rgb(15 23 42 / 0.3);
+	}
+
+	/* Labels riding on the pieces, like the SNAP and GUIDES toggles of the designer. */
+	.tag {
 		display: none;
 	}
 	@media (min-width: 64rem) {
-		.pz-hero-tags {
-			display: block;
-			list-style: none;
-			margin: 0;
-			padding: 0;
-		}
-		.pz-hero-tags li {
+		.tag {
 			position: absolute;
+			left: var(--x);
+			top: var(--y);
 			display: flex;
 			align-items: center;
 			gap: 0.5rem;
@@ -59,21 +187,35 @@ const { name, light, alt, tags = [] } = Astro.props;
 			font: 500 0.75rem var(--sl-font-mono);
 			letter-spacing: 0.04em;
 			text-transform: uppercase;
+			white-space: nowrap;
 			color: var(--sl-color-white);
 			background: var(--pz-panel);
 			border: 1px solid var(--pz-border);
 			box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
-			animation: pz-float 6s ease-in-out infinite;
+			transform: translate(-1rem, -50%) translateZ(2px);
 		}
-		.tag-0 { top: 14%; left: -1rem; }
-		.tag-1 { top: 42%; right: -1rem; animation-delay: -1.5s; }
-		.tag-2 { bottom: 16%; left: 4%; animation-delay: -3s; }
-		.tag-3 { bottom: 6%; right: 8%; animation-delay: -4.5s; }
+		.properties .tag {
+			left: auto;
+			right: 0;
+			transform: translate(1rem, -50%) translateZ(2px);
+		}
+		.form .tag {
+			top: auto;
+			bottom: calc(100% - var(--y) - var(--h));
+			left: calc(var(--x) + var(--w));
+			transform: translate(-50%, 50%) translateZ(2px);
+		}
+		.tag.at-base {
+			left: 6%;
+			top: auto;
+			bottom: 0;
+			transform: translate(0, 50%) translateZ(2px);
+		}
 	}
-	@keyframes pz-float {
-		50% { transform: translateY(-6px); }
-	}
+
 	@media (prefers-reduced-motion: reduce) {
-		.pz-hero-tags li { animation: none; }
+		.stage {
+			transition: none;
+		}
 	}
 </style>

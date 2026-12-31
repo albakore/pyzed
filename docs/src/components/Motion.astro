@@ -1,0 +1,383 @@
+---
+// The motion of the site, shared by every page (Header.astro renders it once):
+//
+// - `data-reveal`: the element rises into place, tilting back in 3D, the first time it scrolls into view.
+//   Give the children of a grid `data-reveal` and the parent `data-reveal-group` to reveal them one by one.
+// - `data-tilt="6"`: the element leans toward the pointer, up to that many degrees, like a card in your hand.
+//   Children with `transform: translateZ()` float above it (the parent keeps `transform-style: preserve-3d`).
+// - `data-count`: a number that counts up from zero when it first shows ("90+", "~2000").
+// - `data-explode`: the exploded 3D view of an interface (landing/HeroShot.astro): its `--p` goes from 0
+//   (exploded) to 1 (assembled) as it scrolls up the screen.
+// - Pages crossfade into each other (cross-document view transitions) and screenshots in the docs open
+//   large when clicked.
+//
+// Nothing moves with "reduce motion", and without scripts every page is still and complete: the hidden
+// starting states only apply under `html.pz-motion`, which this script sets.
+---
+
+<script>
+	const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+	const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+	const root = document.documentElement;
+
+	function inView(el: Element) {
+		const r = el.getBoundingClientRect();
+		return r.top < innerHeight && r.bottom > 0;
+	}
+
+	/* Reveal on scroll. */
+	function setupReveal() {
+		const items = [...document.querySelectorAll<HTMLElement>('[data-reveal]')];
+		if (reduce.matches || !('IntersectionObserver' in window)) {
+			items.forEach((el) => el.classList.add('pz-in'));
+			return;
+		}
+		// Stagger the children of a group by their order.
+		for (const group of document.querySelectorAll('[data-reveal-group]')) {
+			[...group.querySelectorAll<HTMLElement>(':scope > [data-reveal]')].forEach((el, i) =>
+				el.style.setProperty('--pz-delay', `${Math.min(i, 8) * 70}ms`),
+			);
+		}
+		// What is already on screen shows at once, so nothing blinks while the page loads.
+		items.filter(inView).forEach((el) => el.classList.add('pz-in', 'pz-instant', 'pz-settled'));
+		root.classList.add('pz-motion');
+		const io = new IntersectionObserver(
+			(entries) => {
+				for (const entry of entries) {
+					if (!entry.isIntersecting) continue;
+					const el = entry.target as HTMLElement;
+					el.classList.add('pz-in');
+					io.unobserve(el);
+					setTimeout(() => el.classList.add('pz-settled'), 1600);
+				}
+			},
+			{ rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
+		);
+		items.filter((el) => !el.classList.contains('pz-in')).forEach((el) => io.observe(el));
+	}
+
+	/* Tilt toward the pointer. */
+	function setupTilt() {
+		if (reduce.matches || !finePointer.matches) return;
+		for (const el of document.querySelectorAll<HTMLElement>('[data-tilt]')) {
+			const max = Number(el.dataset.tilt) || 6;
+			let frame = 0;
+			el.addEventListener('pointermove', (event) => {
+				const r = el.getBoundingClientRect();
+				const x = (event.clientX - r.left) / r.width - 0.5;
+				const y = (event.clientY - r.top) / r.height - 0.5;
+				cancelAnimationFrame(frame);
+				frame = requestAnimationFrame(() => {
+					el.style.setProperty('--pz-ry', `${(x * 2 * max).toFixed(2)}deg`);
+					el.style.setProperty('--pz-rx', `${(-y * 2 * max).toFixed(2)}deg`);
+					el.classList.add('pz-tilting');
+				});
+			});
+			el.addEventListener('pointerleave', () => {
+				cancelAnimationFrame(frame);
+				el.style.setProperty('--pz-ry', '0deg');
+				el.style.setProperty('--pz-rx', '0deg');
+				el.classList.remove('pz-tilting');
+			});
+		}
+	}
+
+	/* Numbers that count up. */
+	function setupCount() {
+		const items = [...document.querySelectorAll<HTMLElement>('[data-count]')];
+		if (reduce.matches || !('IntersectionObserver' in window)) return;
+		const run = (el: HTMLElement) => {
+			const text = el.textContent ?? '';
+			const match = text.match(/^(\D*)(\d[\d,]*)(.*)$/);
+			if (!match) return;
+			const [, before, digits, after] = match;
+			const target = Number(digits.replace(/,/g, ''));
+			const start = performance.now();
+			const duration = 1100 + Math.min(target, 2000) / 4;
+			const step = (now: number) => {
+				const t = Math.min(1, (now - start) / duration);
+				const eased = 1 - Math.pow(1 - t, 4);
+				el.textContent = `${before}${Math.round(target * eased).toLocaleString('en-US').replace(/,/g, digits.includes(',') ? ',' : '')}${after}`;
+				if (t < 1) requestAnimationFrame(step);
+			};
+			requestAnimationFrame(step);
+		};
+		const io = new IntersectionObserver((entries) => {
+			for (const entry of entries) {
+				if (!entry.isIntersecting) continue;
+				io.unobserve(entry.target);
+				run(entry.target as HTMLElement);
+			}
+		});
+		items.forEach((el) => io.observe(el));
+	}
+
+	/* The exploded interface: --p from 0 (apart) to 1 (assembled) while it scrolls up the screen. */
+	function setupExplode() {
+		const items = [...document.querySelectorAll<HTMLElement>('[data-explode]')];
+		if (!items.length) return;
+		if (reduce.matches) {
+			items.forEach((el) => el.style.setProperty('--p', '1'));
+			return;
+		}
+		let queued = false;
+		const update = () => {
+			queued = false;
+			for (const el of items) {
+				const top = el.getBoundingClientRect().top;
+				const p = Math.min(1, Math.max(0, (innerHeight * 0.88 - top) / (innerHeight * 0.62)));
+				el.style.setProperty('--p', p.toFixed(4));
+			}
+		};
+		const request = () => {
+			if (!queued) {
+				queued = true;
+				requestAnimationFrame(update);
+			}
+		};
+		update();
+		addEventListener('scroll', request, { passive: true });
+		addEventListener('resize', request);
+		for (const el of items) {
+			if (!finePointer.matches) continue;
+			el.addEventListener('pointermove', (event) => {
+				const r = el.getBoundingClientRect();
+				el.style.setProperty('--mx', (((event.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+				el.style.setProperty('--my', (((event.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+			});
+			el.addEventListener('pointerleave', () => {
+				el.style.setProperty('--mx', '0');
+				el.style.setProperty('--my', '0');
+			});
+		}
+	}
+
+	/* Screenshots in the docs open large when clicked, growing out of the page. */
+	function setupZoom() {
+		const selector = [
+			'.sl-markdown-content p > img',
+			'.sl-markdown-content img.shot',
+			'.sl-markdown-content .pz-media img',
+			'.sl-markdown-content .component-shot img',
+		].join(',');
+		const images = [...document.querySelectorAll<HTMLImageElement>(selector)].filter(
+			(img) => !img.closest('a') && (img.naturalWidth === 0 || img.naturalWidth >= 360),
+		);
+		if (!images.length) return;
+		const es = root.lang.startsWith('es');
+		const dialog = document.createElement('dialog');
+		dialog.className = 'pz-zoom';
+		dialog.setAttribute('aria-label', es ? 'Imagen ampliada' : 'Enlarged image');
+		dialog.innerHTML = `<img alt="" /><button type="button" class="pz-zoom-close" aria-label="${es ? 'Cerrar' : 'Close'}">×</button>`;
+		document.body.append(dialog);
+		const large = dialog.querySelector('img')!;
+		let source: HTMLImageElement | null = null;
+
+		const transition = (change: () => void) => {
+			const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+			if (reduce.matches || !doc.startViewTransition) return change();
+			doc.startViewTransition(change);
+		};
+		const open = (img: HTMLImageElement) => {
+			source = img;
+			img.style.viewTransitionName = 'pz-zoom';
+			transition(() => {
+				img.style.viewTransitionName = '';
+				// As large as the screen allows, from the image's biggest source.
+				const ratio = (img.naturalWidth || img.width) / (img.naturalHeight || img.height || 1);
+				const pad = Math.min(48, Math.max(16, Math.min(innerWidth, innerHeight) * 0.04)) * 2;
+				const width = Math.round(Math.min(innerWidth - pad, (innerHeight - pad) * ratio));
+				large.removeAttribute('srcset');
+				large.src = img.currentSrc || img.src;
+				if (img.srcset) {
+					large.srcset = img.srcset;
+					large.sizes = `${width}px`;
+				}
+				large.style.width = `${width}px`;
+				large.alt = img.alt;
+				large.style.viewTransitionName = 'pz-zoom';
+				dialog.showModal();
+			});
+		};
+		const close = () => {
+			if (!dialog.open) return;
+			transition(() => {
+				large.style.viewTransitionName = '';
+				dialog.close();
+				if (source) source.style.viewTransitionName = 'pz-zoom';
+			});
+			setTimeout(() => source && (source.style.viewTransitionName = ''), 600);
+		};
+		for (const img of images) {
+			img.classList.add('pz-zoomable');
+			img.tabIndex = 0;
+			img.setAttribute('role', 'button');
+			img.setAttribute('aria-label', `${es ? 'Ampliar' : 'Enlarge'}: ${img.alt}`);
+			img.addEventListener('click', () => open(img));
+			img.addEventListener('keydown', (event) => {
+				if (event.key === 'Enter' || event.key === ' ') {
+					event.preventDefault();
+					open(img);
+				}
+			});
+		}
+		dialog.addEventListener('click', close);
+		dialog.addEventListener('cancel', (event) => {
+			event.preventDefault();
+			close();
+		});
+	}
+
+	setupReveal();
+	setupExplode();
+	setupTilt();
+	setupCount();
+	setupZoom();
+</script>
+
+<style is:global>
+	/* ---- Reveal on scroll ---- */
+	@media (prefers-reduced-motion: no-preference) {
+		/* Until it settles, the reveal's transition wins over the element's own (hover...). */
+		.pz-motion [data-reveal]:not(.pz-settled) {
+			transition:
+				opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--pz-delay, 0ms),
+				transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--pz-delay, 0ms);
+		}
+		.pz-motion [data-reveal]:not(.pz-in) {
+			opacity: 0;
+			transform: perspective(1200px) translateY(2.25rem) rotateX(12deg);
+		}
+		/* A screenshot swings in from its side, like a panel opening on a hinge. */
+		.pz-motion [data-reveal='left']:not(.pz-in) {
+			transform: perspective(1400px) translateX(-2.5rem) rotateY(16deg);
+		}
+		.pz-motion [data-reveal='right']:not(.pz-in) {
+			transform: perspective(1400px) translateX(2.5rem) rotateY(-16deg);
+		}
+
+	}
+
+	@media print {
+		.pz-motion [data-reveal] {
+			opacity: 1 !important;
+			transform: none !important;
+		}
+	}
+
+	/* ---- Tilt toward the pointer ---- */
+	[data-tilt] {
+		--pz-rx: 0deg;
+		--pz-ry: 0deg;
+		transform-style: preserve-3d;
+		transform: perspective(1100px) rotateX(var(--pz-rx)) rotateY(var(--pz-ry));
+		transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	[data-tilt].pz-tilting {
+		transition: transform 0.12s ease-out;
+	}
+
+	/* ---- Page transitions: the header and the menu stay, the page slides in ---- */
+	@media (prefers-reduced-motion: no-preference) {
+		@view-transition {
+			navigation: auto;
+		}
+		header.header {
+			view-transition-name: pz-header;
+		}
+		.sidebar-pane {
+			view-transition-name: pz-sidebar;
+		}
+		.main-frame main {
+			view-transition-name: pz-main;
+		}
+		::view-transition-group(pz-header),
+		::view-transition-group(pz-sidebar) {
+			animation-duration: 0s;
+		}
+		::view-transition-old(pz-main) {
+			animation: 160ms cubic-bezier(0.4, 0, 1, 1) both pz-page-out;
+		}
+		::view-transition-new(pz-main) {
+			animation: 380ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both pz-page-in;
+		}
+		::view-transition-group(pz-main) {
+			animation-duration: 0s;
+		}
+	}
+	@keyframes pz-page-out {
+		to {
+			opacity: 0;
+			transform: translateY(-0.5rem);
+		}
+	}
+	@keyframes pz-page-in {
+		from {
+			opacity: 0;
+			transform: perspective(1400px) translateY(1.25rem) rotateX(4deg);
+			transform-origin: 50% 0;
+		}
+	}
+
+	/* ---- Enlarged screenshots ---- */
+	.pz-zoomable {
+		cursor: zoom-in;
+		transition:
+			transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+			box-shadow 0.25s ease;
+	}
+	.pz-zoomable:hover {
+		transform: translateY(-2px);
+		box-shadow: var(--pz-frame-shadow);
+	}
+	.pz-zoomable:focus-visible {
+		outline: 2px solid var(--pz-brand);
+		outline-offset: 3px;
+	}
+	dialog.pz-zoom {
+		width: 100vw;
+		height: 100dvh;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: clamp(1rem, 4vmin, 3rem);
+		border: 0;
+		background: transparent;
+		cursor: zoom-out;
+		display: none;
+		place-items: center;
+	}
+	dialog.pz-zoom[open] {
+		display: grid;
+	}
+	dialog.pz-zoom::backdrop {
+		background: color-mix(in srgb, var(--sl-color-black) 86%, transparent);
+		backdrop-filter: blur(6px);
+	}
+	dialog.pz-zoom img {
+		max-width: 100%;
+		max-height: 100%;
+		height: auto;
+		border-radius: 0.75rem;
+		border: 1px solid var(--pz-border);
+		box-shadow: var(--pz-shadow);
+	}
+	.pz-zoom-close {
+		position: fixed;
+		top: 1rem;
+		inset-inline-end: 1rem;
+		width: 2.5rem;
+		height: 2.5rem;
+		border-radius: 0.625rem;
+		border: 1px solid var(--pz-border);
+		background: var(--pz-panel);
+		color: var(--sl-color-white);
+		font-size: 1.5rem;
+		line-height: 1;
+		cursor: pointer;
+	}
+	::view-transition-group(pz-zoom) {
+		animation-duration: 0.38s;
+		animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+</style>
