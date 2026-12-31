@@ -12,7 +12,9 @@ commit messages when a version is released (see
 [CONTRIBUTING.md](CONTRIBUTING.md#commit-messages-and-pr-titles)); notes
 written by hand under `## [Unreleased]
 
-## [1.17.0] - 2026-12-31
+## [1.17.1] - 2026-12-31
+
+> 1.17.0 was tagged but never published: its macOS wheel tests and the Android engine build failed. 1.17.1 ships everything it had.
 
 ### Highlights
 
@@ -68,6 +70,8 @@ written by hand under `## [Unreleased]
 
 - ✅ Keyboard tests use Cmd+A on macOS, the never-ending handler test no longer hangs Python 3.10, and test jobs stop after 45 minutes. PRs [#268](https://github.com/albakore/pyzed/pull/268) and [#275](https://github.com/albakore/pyzed/pull/275) by [@albakore](https://github.com/albakore).
 - ⚡️ `benchmarks/phases.py` shows where a redraw spends its time. PR [#259](https://github.com/albakore/pyzed/pull/259) by [@albakore](https://github.com/albakore).
+- ✅ The `ui_tree` stand-in for `_core` gives cached functions their own cache, so a fake widget no longer reaches the tests after it (16 designer tests failed on macOS with 3 workers). PR [#280](https://github.com/albakore/pyzed/pull/280) by [@albakore](https://github.com/albakore).
+- 👷 `android/build_apk.py` loads `pyzed.android` again without the core built, which the release needs to build the Android engine, and RELEASING.md lists what stopped past releases. PR [#280](https://github.com/albakore/pyzed/pull/280) by [@albakore](https://github.com/albakore).
 
 ## [1.16.0] - 2026-11-28
 
