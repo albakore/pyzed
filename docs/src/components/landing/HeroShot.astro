@@ -95,11 +95,11 @@ const style = (p: (typeof pieces)[number]) =>
 		aspect-ratio: 16 / 10;
 		transform-style: preserve-3d;
 		/* How far apart the view goes; smaller on narrow screens so it never covers the hero or the stats. */
-		--tilt: 38deg;
-		--turn: -12deg;
-		--lift: 160px;
-		--shrink: 0.22;
-		--drop: 1.5%;
+		--tilt: 32deg;
+		--turn: -3deg;
+		--lift: 130px;
+		--shrink: 0.06;
+		--drop: 0%;
 		transform-origin: 50% 50%;
 		transform: translateY(calc(var(--q) * var(--drop))) rotateX(calc(var(--q) * var(--tilt) + var(--my) * -2.5deg))
 			rotateZ(calc(var(--q) * var(--turn))) rotateY(calc(var(--mx) * 3deg)) scale(calc(1 - var(--q) * var(--shrink)));
@@ -203,8 +203,8 @@ const style = (p: (typeof pieces)[number]) =>
 		}
 		.properties .tag {
 			left: auto;
-			right: 0;
-			transform: translate(1rem, -50%) translateZ(2px);
+			right: 0.75rem;
+			transform: translate(0, -50%) translateZ(2px);
 		}
 		.form .tag {
 			top: auto;
@@ -220,6 +220,11 @@ const style = (p: (typeof pieces)[number]) =>
 		}
 	}
 
+	@media (max-width: 72rem) {
+		.stage {
+			--shrink: 0.14;
+		}
+	}
 	@media (max-width: 50rem) {
 		.stage {
 			--tilt: 30deg;
