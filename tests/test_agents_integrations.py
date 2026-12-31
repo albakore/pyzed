@@ -515,9 +515,9 @@ def test_settings_add_mcp_servers_and_external_agents(tmp_path, monkeypatch, key
     assert "TOKEN=abc" in c.server_draft["secrets"]
     c.cancel_draft()
     c.new_server("acp", "gemini")
-    assert c.server_draft["command"] == "gemini --experimental-acp"
+    assert c.server_draft["command"] == "npx -y @google/gemini-cli@latest --acp"
     c.save_draft()
-    assert c.settings.acp_agent("gemini").args == ["--experimental-acp"] and "acp:gemini" in c.models()
+    assert c.settings.acp_agent("gemini").args == ["-y", "@google/gemini-cli@latest", "--acp"] and "acp:gemini" in c.models()
     d.view()
     c.toggle_menu("model")
     d.view()  # the model menu lists the external agent

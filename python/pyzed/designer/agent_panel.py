@@ -313,6 +313,11 @@ class AgentController:
         self.mcp_ok: set = set()  # servers that started and listed their tools
         self.server_draft: Optional[Dict[str, Any]] = None  # the MCP server or agent being added or edited
         self._acp: Dict[str, Any] = {}  # thread id -> ACPAgent
+        #: The editor's tools for agents outside the designer (``pyzed mcp`` in a terminal, Zed...), if served:
+        #: the server and the file that says where it listens.
+        self._outside_server: Any = None
+        #: Whether an agent outside the designer already used the editor (told once).
+        self.outside_seen = False
         self.google_projects: List[str] = []
         # the settings view: agents from the ACP registry, and the agent skills
         self.registry: List[Any] = []
@@ -337,8 +342,11 @@ class AgentController:
         self._tools: Optional[Dict[str, _agents.Tool]] = None
 
     def on_start(self) -> None:
-        """When the designer starts: adds Pyzed's MCP server to the AI agents found on this computer that do not
-        have it yet (once each), then asks to restart them."""
+        """When the designer starts: serves the editor to AI agents outside it (``serve_editor``), and adds
+        Pyzed's MCP server to the AI agents found on this computer that do not have it yet (once each), then
+        asks to restart them."""
+        if self.settings.serve_editor:
+            self.serve_outside(True)
         if not self.settings.install_pyzed_mcp:
             return
         from ..agents import mcp_install
@@ -424,6 +432,7 @@ class AgentController:
         if self._editor_server is not None:
             self._editor_server.close()
             self._editor_server = None
+        self.serve_outside(False)
 
     # -- setup ------------------------------------------------------------------------------------
     @property
@@ -480,7 +489,7 @@ class AgentController:
     # -- the worker's side -------------------------------------------------------------------------
     def _execute(self, fn: Callable[[], Any]) -> Any:
         box = _Box()
-        self._queue.put(("call", fn, box))
+        self._wake(("call", fn, box))
         box.done.wait()
         if box.error is not None:
             raise box.error
@@ -492,7 +501,7 @@ class AgentController:
         if threading.current_thread() is threading.main_thread():
             return fn()
         box = _Box()
-        self._queue.put(("read", fn, box))
+        self._wake(("read", fn, box))
         box.done.wait()
         if box.error is not None:
             raise box.error
@@ -505,7 +514,7 @@ class AgentController:
                 and not self.on_ui(lambda: any(doc is self.d.doc for doc in self.unseen)):
             return True  # it runs the form as you wrote it, or as you already let it run
         box = _Box()
-        self._queue.put(("confirm", tool, args, box))
+        self._wake(("confirm", tool, args, box))
         box.done.wait()
         return bool(box.value)
 
@@ -616,6 +625,15 @@ class AgentController:
                 self.pending = Confirmation(tool_, args, box)
                 _logs.event("agent", "Waiting for your OK to run %s", getattr(tool_, "title", "") or tool_.name)
                 self._notify_desktop(tr("The agent needs your OK"), getattr(tool_, "title", "") or tool_.name)
+            elif kind == "outside":
+                _, name, args = item
+                _logs.event("agent", "An agent outside Pyzed used %s%s", name,
+                            f" ({_log_args(args)})" if args else "")
+                if not self.outside_seen:
+                    self.outside_seen = True
+                    self.d.notify(tr("An AI agent is working in the editor"),
+                                  tr("It connected through Pyzed's MCP server; its steps are in Logs"), kind="info",
+                                  seconds=6)
             elif kind == "inline":
                 self._on_inline(*item[1:])
             elif kind == "provider":
@@ -724,10 +742,28 @@ class AgentController:
             _logs.log("agent").warning("%s needs you to sign in", getattr(config, "label", name))
             self.agent_auth = AgentAuth(name, getattr(config, "label", name), list(event.args.get("methods") or []),
                                         event.args.get("prompt"))
+        elif event.kind == "commands":
+            _logs.log("agent").debug("Agent commands: %s", ", ".join(c["name"] for c in event.args.get("commands") or []))
+        elif event.kind == "usage":
+            if event.args.get("used"):
+                self.thread.context = int(event.args["used"])
+            if event.args.get("size"):
+                self.thread.context_size = int(event.args["size"])
+        elif event.kind == "title":
+            if event.text and not self.thread.title:
+                self.thread.title = event.text[:80]
+        elif event.kind == "notice":
+            severity = str(event.args.get("severity") or "info")
+            _logs.log("agent").info("%s: %s", event.text, event.args.get("description") or "")
+            self.d.notify(event.text, str(event.args.get("description") or ""),
+                          kind={"error": "error", "warning": "warning"}.get(severity, "info"), seconds=6)
         elif event.kind == "error":
             _logs.log("agent").error("The agent stopped: %s", event.text)
             self.error = event.text
         elif event.kind == "done":
+            session = getattr(self._agent, "session", None)
+            if session and getattr(self._agent, "config", None) is not None:
+                self.thread.acp_session = str(session)  # the next message (or the next launch) continues it
             _logs.event("agent", "Finished in %.1f s", time.monotonic() - self.started)
             if self.error:
                 self._notify_desktop(tr("The agent stopped"), self.error)
@@ -767,6 +803,9 @@ class AgentController:
         self.close_external_agents()
         self.mcp.close()
         self.agent_auth = None
+        if self._outside_server is not None:  # agents outside find the designer by its project
+            self.serve_outside(False)
+            self.serve_outside(True)
         key = self.project_key()
         if not self.thread.messages:
             self.thread.project = key
@@ -995,11 +1034,18 @@ class AgentController:
         if found is not None:
             found.close()
         servers = _acp.mcp_entries(self.settings.mcp_servers)
+        prompt = ""
         if self.settings.share_pyzed_mcp:  # the editor itself: the open form, its code, the project, Pyzed's docs
             editor = self.editor_server()
             servers[:0] = [entry for entry in (editor.acp_entry(), editor.bridge_entry()) if entry is not None]
+            prompt = agent_tools.external_prompt(self.d)
+        if self.settings.rules.strip():  # the user's own rules (the project's AGENTS.md the agent reads itself)
+            prompt = f"{prompt}\n\n# The user's rules\n{self.settings.rules.strip()}".strip()
+        # the same agent goes on with its own session (after a restart too), when it can
+        session = self.thread.acp_session if self.thread.model == f"acp:{name}" else ""
         agent = _acp.ACPAgent(config, cwd=self.project_root(), settings=self.settings, confirm=self._confirm,
-                              messages=self.thread.messages, mcp_servers=servers)
+                              messages=self.thread.messages, mcp_servers=servers, system_prompt=prompt,
+                              session=session)
         self._acp[self.thread.id] = agent
         return agent
 
@@ -1018,6 +1064,43 @@ class AgentController:
             self._editor_server = mcp_host.ToolServer(runner, name="pyzed_editor",
                                                       instructions=agent_tools.external_prompt(self.d))
         return self._editor_server
+
+    def serve_outside(self, on: bool) -> None:
+        """Serves the editor's tools to AI agents that run outside the designer (Claude Code or Codex in a
+        terminal, Zed, Cursor...), through Pyzed's MCP server, or stops. What they change shows live and can be
+        rejected like the built-in agent's work; files and running code ask here first."""
+        from ..agents import mcp_host
+
+        if not on:
+            if self._outside_server is not None:
+                server, path = self._outside_server
+                mcp_host.unpublish(path)
+                server.close()
+                self._outside_server = None
+            return
+        if self._outside_server is not None:
+            return
+        from ..agents.tools import file_tools
+
+        own_files = {t.name for t in file_tools(self.project_root())}
+        tools = [t for t in agent_tools.designer_tools(self.d) if t.name not in own_files]
+        runner = _agents.Agent(tools=tools, settings=self.settings, confirm=self._confirm, executor=self._execute)
+        try:
+            server = mcp_host.ToolServer(runner, name="pyzed_designer", instructions=agent_tools.external_prompt(self.d),
+                                         on_call=lambda name, args: self._wake(("outside", name, args)))
+        except OSError as err:  # no local port: the designer works without it
+            _logs.log("agent").warning("Could not serve the editor to other agents: %s", err)
+            return
+        self._outside_server = (server, mcp_host.publish(server, self.project_key()))
+
+    def _wake(self, item: Tuple[Any, ...]) -> None:
+        """Hands ``item`` to the UI thread and wakes it (when nothing runs, the poll is not on)."""
+        self._queue.put(item)
+        if not self.running:
+            try:
+                _core.post(lambda: None)
+            except RuntimeError:  # no app running (tests)
+                pass
 
     def close_external_agents(self, keep: Optional[str] = None) -> None:
         """Stops the external agents' programs (all but the one of thread ``keep``)."""
@@ -1552,11 +1635,31 @@ class AgentController:
             return []
         kind, query = trig
         if kind == "slash":
-            return [(icon, f"/{name}", tr(text), lambda name=name, prompt=prompt: self.run_command(name, prompt))
+            rows = [(icon, f"/{name}", tr(text), lambda name=name, prompt=prompt: self.run_command(name, prompt))
                     for name, icon, text, prompt in SLASH_COMMANDS if name.startswith(query)]
+            own = {name for name, *_ in SLASH_COMMANDS}
+            # the external agent's own commands (Claude Code's /compact, /review...): sent to it as a message
+            rows += [("terminal", f"/{c['name']}", c["description"] or c["hint"],
+                      lambda c=c: self.agent_command(c))
+                     for c in self.agent_commands if c["name"].lower().startswith(query) and c["name"] not in own]
+            return rows
         rows = [(m.icon, m.label, detail, lambda m=m: self.add_mention(m))
                 for m, detail in self.mention_candidates() if query in m.label.lower()]
         return rows[:40]
+
+    @property
+    def agent_commands(self) -> List[Dict[str, str]]:
+        """The slash commands the external agent of the thread announced (``acp.commands_of``)."""
+        found = self._acp.get(self.thread.id)
+        return list(getattr(found, "commands", []) or []) if found is not None else []
+
+    def agent_command(self, command: Dict[str, str]) -> Any:
+        """Picks one of the external agent's slash commands: one that takes text waits for it in the message
+        box, else it is sent right away."""
+        self.picked = 0
+        if command.get("hint"):
+            return self.compose(f"/{command['name']} ")
+        return self.send(f"/{command['name']}")
 
     def run_command(self, name: str, prompt: Optional[str]) -> Any:
         clear = self._box("")
@@ -2225,6 +2328,24 @@ class AgentController:
             return
         self.open_claude_login()
 
+    def use_agent(self, name: str) -> Any:
+        """Starts a thread with a ready-made external agent (``acp.PRESETS``), adding it first: Claude Code goes
+        through the Claude subscription's sign-in; the others sign in on their first message (ACP's own
+        ways), with Pyzed's tools and knowledge."""
+        if name == "claude-code":
+            self.use_claude_subscription()
+            return self.new_thread("acp:claude-code") if self.settings.acp_agent("claude-code") else None
+        if _platform.which("npx") is None:
+            self.d.notify(tr("{name} needs Node.js 22 or later", name=_acp.PRESETS[name][0]),
+                          tr("Install it, then try again."), kind="warning", seconds=8)
+            _agents.login.open_browser(NODE_URL)
+            return None
+        if self.settings.acp_agent(name) is None:
+            self.settings.acp_agents.append(_acp.preset(name))
+        self.settings.share_pyzed_mcp = True
+        self.save_settings()
+        return self.new_thread(f"acp:{name}")
+
     def open_claude_login(self) -> None:
         """Opens Claude Code in a terminal so the user signs in to their Claude account; the panel waits for it."""
         from .file_ops import run_in_terminal
@@ -2276,7 +2397,10 @@ class AgentController:
 
     @property
     def context_window(self) -> int:
-        """The context window of the thread's model (0 when unknown, or for an external agent)."""
+        """The context window of the thread's model (for an external agent, the size it reported; 0 when
+        unknown)."""
+        if (self.thread.model or self.settings.model).startswith("acp:"):
+            return self.thread.context_size
         return _providers.context_window(self.thread.model or self.settings.model)
 
     # -- following the agent, like Zed's "Follow" -------------------------------------------------------
@@ -2715,6 +2839,11 @@ class AgentController:
         setattr(self.settings, key, value)
         self.save_settings()
 
+    def set_serve_editor(self, on: bool) -> None:
+        """Turns serving the editor to agents outside the designer on or off, right away."""
+        self.set_setting("serve_editor", bool(on))
+        self.serve_outside(bool(on))
+
 
 # -- views -------------------------------------------------------------------------------------------
 
@@ -2821,19 +2950,30 @@ def _empty(c: AgentController, t: Theme) -> Any:
             _icon("chevron-right", size=12, color=t.text_placeholder)], spacing=8, align="center"),
             lambda pid=pid: c.connect(pid), padding=(6, 8), width="fill", bg=None, hover_bg=t.element_hover,
             radius=t.radius) for pid in QUICK_PROVIDERS]
-        quick.insert(0, _core.button(_core.row([
-            _icon("sparkles", size=14, color=t.text_accent),
-            _core.column([ui.label(tr("Use my Claude subscription"), size="sm", theme=t),
-                          ui.label(tr(SUBSCRIPTION_TEXT), size="xs", color="text_muted", theme=t)], width="fill"),
+        # the agents of the Agent Client Protocol come first: the user's own subscription, every tool of the editor
+        agents_ = [_core.button(_core.row([
+            _icon("terminal", size=14, color=t.text_accent),
+            _core.column([ui.label(_acp.PRESETS[name][0], size="sm", theme=t),
+                          ui.label(tr(_acp.PRESET_NOTES[name]), size="xs", color="text_muted", theme=t)],
+                         width="fill"),
             _icon("chevron-right", size=12, color=t.text_placeholder)], spacing=8, align="center"),
-            c.use_claude_subscription, padding=(6, 8), width="fill", bg=None, hover_bg=t.element_hover,
-            radius=t.radius))
+            lambda name=name: c.use_agent(name), padding=(6, 8), width="fill", bg=None, hover_bg=t.element_hover,
+            radius=t.radius) for name in _acp.PRESETS]
+        agents_.append(_core.button(_core.row([
+            _icon("plus", size=14, color=t.text_muted),
+            _core.container(ui.label(tr("Any other ACP agent…"), size="sm", theme=t), width="fill"),
+            _icon("chevron-right", size=12, color=t.text_placeholder)], spacing=8, align="center"),
+            lambda: c.open_settings(section="agents"), padding=(6, 8), width="fill", bg=None,
+            hover_bg=t.element_hover, radius=t.radius))
         return _core.column([
-            _core.column([_icon("key-round", size=22, color=t.text_accent),
-                          ui.label(tr("Connect a model"), weight="semibold", theme=t),
-                          ui.label(tr("Sign in with the browser or paste a key. Keys are kept in the system "
-                                      "keychain."), size="sm", color="text_muted", theme=t)],
+            _core.column([_icon("bot", size=22, color=t.text_accent),
+                          ui.label(tr("Pick an AI agent"), weight="semibold", theme=t),
+                          ui.label(tr("Claude Code, Codex, Gemini CLI or any agent of the Agent Client Protocol "
+                                      "works here with your own account, and controls the whole editor."), size="sm",
+                                   color="text_muted", theme=t)],
                          spacing=6, align="center", width="fill", padding=(20, 12, 10, 12)),
+            _core.column(agents_, spacing=2, width="fill"),
+            _menu_header(tr("Or Pyzed Agent with an API key"), t),
             _core.column(quick, spacing=2, width="fill"),
             _core.container(ui.button(tr("All providers…"), c.open_settings, icon="settings-2", variant="ghost",
                                       size="sm", theme=t), width="fill", align_x="center"),
@@ -2924,7 +3064,7 @@ def _menu_header(text: str, t: Theme) -> Any:
 def _model_menu(c: AgentController, t: Theme) -> Any:
     """Every provider with its models, then the external agents; one not set up offers to connect it."""
     current = c.thread.model or c.settings.model
-    rows: List[Any] = []
+    rows: List[Any] = _external_rows(c, t, current)
     for pid, p in _providers.PROVIDERS.items():
         if pid == "acp":
             continue
@@ -2940,18 +3080,25 @@ def _model_menu(c: AgentController, t: Theme) -> Any:
             full = f"{pid}:{name}"
             rows.append(_menu_row(None, model_label(full), name if model_label(full) != name else "",
                                   lambda full=full: c.set_model(full), t, checked=full == current))
-    rows.append(_menu_header(tr("External agents"), t))
-    if c.settings.acp_agent("claude-code") is None:
-        rows.append(_menu_row("sparkles", tr("Use my Claude subscription…"), tr(SUBSCRIPTION_TEXT),
-                              c.use_claude_subscription, t))
+    return _menu_card(_core.column(rows, spacing=0, width="fill"), t, height=320)
+
+
+def _external_rows(c: AgentController, t: Theme, current: str) -> List[Any]:
+    """The external agents (ACP) at the top of the model menu: the ones added, the ready-made ones not added
+    yet, and any other one."""
+    rows: List[Any] = [_menu_header(tr("External agents"), t)]
     for a in c.settings.acp_agents:
         if a.enabled:
             full = f"acp:{a.name}"
             rows.append(_menu_row("terminal", a.label, " ".join([a.command, *a.args])[:60],
                                   lambda full=full: c.set_model(full), t, checked=full == current))
-    rows.append(_menu_row("plus", tr("Add an external agent…"), tr("Claude Code, Gemini CLI, Codex or any ACP agent"),
+    for name, (title, _command, _args) in _acp.PRESETS.items():
+        if c.settings.acp_agent(name) is None:
+            rows.append(_menu_row("sparkles" if name == "claude-code" else "terminal", title,
+                                  tr(_acp.PRESET_NOTES[name]), lambda name=name: c.use_agent(name), t))
+    rows.append(_menu_row("plus", tr("Add an external agent…"), tr("Any agent of the ACP registry, or your own"),
                           lambda: c.connect("acp"), t))
-    return _menu_card(_core.column(rows, spacing=0, width="fill"), t, height=320)
+    return rows
 
 
 def _add_menu(c: AgentController, t: Theme) -> Any:
@@ -3444,6 +3591,10 @@ def _agent_rows(c: AgentController, t: Theme) -> List[Any]:
         c.settings.share_pyzed_mcp, lambda v: c.set_setting("share_pyzed_mcp", v), theme=t), description=tr(
         "Gives them the built-in agent's tools over MCP: the open form and its code, the project, running the "
         "app, and Pyzed's components and docs"), theme=t))
+    rows.append(ui.field(tr("Let agents outside Pyzed control the editor"), ui.switch(
+        c.settings.serve_editor, c.set_serve_editor, theme=t), description=tr(
+        "Claude Code, Codex, Gemini CLI or any agent with Pyzed's MCP server, in a terminal, Zed or another "
+        "editor, works on what is open here, like the agents of this panel"), theme=t))
     return rows
 
 

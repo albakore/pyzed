@@ -30,6 +30,10 @@ class Thread:
     context: int = 0
     #: The folder of the project the thread works on (``""``: none), so each project has its own threads.
     project: str = ""
+    #: The session of the external agent (ACP) that holds the conversation, to continue it later.
+    acp_session: str = ""
+    #: The size of an external agent's context in tokens, as it reported it (0: unknown).
+    context_size: int = 0
 
     @property
     def display_title(self) -> str:
@@ -53,7 +57,8 @@ class Thread:
         return cls(id=str(data.get("id") or uuid.uuid4().hex[:12]), title=str(data.get("title") or ""),
                    model=str(data.get("model") or ""), messages=messages if isinstance(messages, list) else [],
                    created=float(data.get("created") or time.time()), updated=float(data.get("updated") or time.time()),
-                   context=int(data.get("context") or 0), project=str(data.get("project") or ""))
+                   context=int(data.get("context") or 0), project=str(data.get("project") or ""),
+                   acp_session=str(data.get("acp_session") or ""), context_size=int(data.get("context_size") or 0))
 
 
 class ThreadStore:

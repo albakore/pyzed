@@ -516,6 +516,8 @@ def agent_shots(scale):
 
     key = os.environ.pop("ANTHROPIC_API_KEY", None)
     app.agent.thread = agents.Thread(model="anthropic:claude-opus-5-5")
+    # nothing set up yet: the agents of the Agent Client Protocol first, then Pyzed Agent with a key
+    app.screenshot(OUT / "designer-agent-pick.png", size=(1440, 900), scale=scale)
     app.agent.capture = KeyCapture("anthropic", deadline=time.monotonic() + 300)
     app.screenshot(OUT / "designer-agent-connect.png", size=(1440, 900), scale=scale)
     app.agent.capture = None

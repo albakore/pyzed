@@ -86,16 +86,21 @@ TITLE_ID = "agent-title"
 
 def new_menu(c: "AgentController", t: Theme) -> Any:
     """The + menu, like Zed's: Pyzed's own agent, the external agents, and Add more agents."""
+    from ..agents import acp as _acp
+
     current = c.thread.model or c.settings.model
-    items: List[Any] = [ui.MenuItem(tr("Pyzed Agent"), lambda: c.new_thread(""), icon="sparkles",
-                                    checked=not current.startswith("acp:"))]
+    items: List[Any] = [tr("External Agents")]
     agents = [a for a in c.settings.acp_agents if a.enabled]
-    if agents:
-        items += [ui.SEPARATOR, tr("External Agents")]
-        for agent in sorted(agents, key=lambda a: a.label.lower()):
-            items.append(ui.MenuItem(agent.label, lambda name=agent.name: c.new_thread(f"acp:{name}"),
-                                     icon="terminal", checked=current == f"acp:{agent.name}"))
-    items += [ui.SEPARATOR, ui.MenuItem(tr("Add more agents"), lambda: c.open_settings(section="agents"),
+    for agent in sorted(agents, key=lambda a: a.label.lower()):
+        items.append(ui.MenuItem(agent.label, lambda name=agent.name: c.new_thread(f"acp:{name}"),
+                                 icon="terminal", checked=current == f"acp:{agent.name}"))
+    for name, (title, _command, _args) in _acp.PRESETS.items():  # one click adds and starts them
+        if c.settings.acp_agent(name) is None:
+            items.append(ui.MenuItem(title, lambda name=name: c.use_agent(name), icon="terminal",
+                                     description=tr("Add")))
+    items += [ui.SEPARATOR, ui.MenuItem(tr("Pyzed Agent"), lambda: c.new_thread(""), icon="sparkles",
+                                        checked=not current.startswith("acp:"), description=tr("API key")),
+              ui.SEPARATOR, ui.MenuItem(tr("Add more agents"), lambda: c.open_settings(section="agents"),
                                         icon="plus")]
     return ui.menu(items, width=240, theme=t)
 

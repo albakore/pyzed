@@ -10,14 +10,24 @@ what you want and it reads the open form, adds and arranges controls, wires even
 new forms and components, and checks its own code. Every change it makes is an ordinary undo step, and you can
 reject the whole run at once.
 
+The agent can be **any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com)** (ACP):
+Claude Code, Codex (ChatGPT), Gemini CLI, GitHub Copilot or any of the [ACP registry](#external-agents), with your
+own account and plan. Pyzed hands it the whole editor and all of Pyzed's knowledge. **Pyzed Agent**, the built-in
+one, works with an API key of any provider instead.
+
 ![The agent added a switch and wired its event](../../../../screenshots/designer-agent.png)
 
 ## Getting started
 
 1. Open the panel: the **Agent** tab in the right dock, **View → Panels → Agent**, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>.
-2. The first time, the panel asks you to **connect a model** and lists the main providers. Click one to
-   [sign in with the browser](#signing-in), or **All providers…** for the rest.
+2. The first time, the panel asks you to **pick an AI agent**. **Claude Code**, **Codex**, **Gemini CLI** and
+   **GitHub Copilot** are one click away: Pyzed adds the agent and starts a thread with it, and the agent asks you to
+   sign in with your account the first time ([how](#external-agents)). They need [Node.js](https://nodejs.org) 22
+   or later. **Any other ACP agent…** opens the registry. Below, **Or Pyzed Agent with an API key** lists the main
+   providers: click one to [sign in with the browser](#signing-in), or **All providers…** for the rest.
 3. Type what you want and press <kbd>Enter</kbd>.
+
+![The first time: Claude Code, Codex, Gemini CLI or GitHub Copilot in one click, or Pyzed Agent with an API key](../../../../screenshots/designer-agent-pick.png)
 
 Claude needs the optional dependencies (`anthropic` and `keyring`); the compiled Pyzed Design already has them:
 
@@ -105,7 +115,7 @@ bar (**1 Queued Message**), and it is sent when the agent finishes. Unfold it to
 editor) or remove a message. **Send Now** stops the agent so the next message goes right away; **Clear All**
 empties the queue. A run that stops with an error or waits for a sign-in leaves the queue waiting.
 
-![Every provider in the model picker](../../../../screenshots/designer-agent-models.png)
+![The model picker: the external agents first, then every provider](../../../../screenshots/designer-agent-models.png)
 
 Each message carries a short note of where you are (the project and its environment, the open document with its
 controls and code, the selected controls, the handler in the code editor), so "align these" or "validate this
@@ -139,6 +149,9 @@ Type <kbd>/</kbd> at the start of the message:
 | `/tidy` | Aligns the controls and evens out the margins. |
 | `/look` | Takes a screenshot of the form, looks at it and improves its layout and design. |
 
+An [external agent](#external-agents) adds its own commands to the list (Claude Code's `/compact` or `/review`,
+for example): picking one sends it to the agent, or waits for its text when it takes some.
+
 ### What the agent can do
 
 | Tool | Does |
@@ -154,6 +167,11 @@ Type <kbd>/</kbd> at the start of the message:
 | `screenshot_form` | Renders the open form to a picture and looks at it, to check the layout as you see it, in its size or in a narrower or larger window. |
 | `run_app` | Runs the app (the project's main form, or another form) in the project's own environment without showing a window, and returns what it printed (errors and tracebacks included) and a picture of its window. |
 | `update_plan` | Shows the agent's plan as a checklist above the message box and keeps it current. |
+| `list_commands`, `run_command` | Run any command of the menus and the command palette that works on the design: undo and redo, group the selection in a row, column or grid, bring to front, add auto layout, zoom, [Several sizes](/pyzed/editor/several-sizes/), show or hide docks, the grid or the quick bar. Saving, running and dialogs keep their own tools or stay yours. |
+| `list_tabs`, `switch_tab`, `close_tab` | See the open tabs, bring one to the front, close one (never one with unsaved changes). |
+| `try_form` | [Tries the form on the canvas](/pyzed/editor/try-on-the-canvas/) with its code, or goes back to its design. It runs code, so it asks first. |
+| `update_control` with `animations` | Gives a control its [animations](/pyzed/editor/animations-and-effects/): a preset and a trigger (appearing, hover, a click, a new value, another control's event...). |
+| `set_component_property`, `set_component_event`, `bind_property` | In a [component](/pyzed/editor/component-designer/): add, change or remove its properties and events, and bind a control's prop to them. |
 | `get_project`, `create_project`, `add_dependency`, `check_project`, `open_document` | Read the open project (forms, components, dependencies, entry point), create a new one and open it, add a package with uv, run the project's checks and open any of its files in a tab. |
 | `list_examples`, `read_example`, `new_form` | Pyzed's examples to learn from, and a starting form written for a description. |
 | `mcp_<server>_<tool>` | The tools of the [MCP servers](#mcp-servers) you added. |
@@ -322,12 +340,35 @@ Under WSL the browser and the terminal are the ones of Windows. Pyzed answers it
 the ones that may hold secrets, and asks before acting according to the profile (**Ask** allows
 only reads, **Minimal** refuses every tool).
 
+The **+** menu and the model picker list **Claude Code**, **Codex**, **Gemini CLI** and **GitHub Copilot** even
+before you add them: one click adds the agent and starts a thread with it. Codex signs in with your ChatGPT
+account, Gemini CLI with your Google account and Copilot with your GitHub account, on their first message.
+
+What the agent reports shows in the panel as with the built-in agent: its own `/` commands in the
+[command list](#commands-with-), how full its context is in the meter under the message box, the title it gives
+the thread and its notices. A thread keeps the agent's session: when you come back to it (after closing Pyzed
+Design too), the agent goes on with its own memory of the conversation if it can (ACP `session/resume` or
+`session/load`); if it can't, the new session gets what was said so far as context.
+
 With **Let external agents control the editor** on (the default), the agent gets the built-in agent's tools over
-MCP: it reads and changes the open form and its code, creates forms and components, runs the app with `run_app`,
-keeps a plan and knows Pyzed's components and docs. Its changes show up live in the editor, and **Keep** and
+MCP: it reads and changes the open form and its code, creates forms and components, runs any command of the
+editor, tries the form on the canvas, runs the app with `run_app`, keeps a plan and knows Pyzed's components and
+docs. Everything the built-in agent knows (how the editor works, the Insert panel's types, the themes, the
+components and Pyzed's best practices) goes in the agent's instructions when it takes them (ACP `systemPrompt`),
+and with the MCP server otherwise; your [rules](#settings) go with it. Its changes show up live in the editor, and **Keep** and
 **Reject** work as with the built-in agent. Pyzed serves these tools on `127.0.0.1` at a one-time address with a
 token only that agent receives (agents that only start local servers get a small bridge program). Its own file
 and shell tools stay its own. The plan the agent follows shows in the **Plan** card.
+
+### Agents outside Pyzed Design
+
+An agent you use somewhere else (Claude Code or Codex in a terminal, Zed, Cursor, VS Code...) can control the open
+designer too, through [Pyzed's MCP server](/pyzed/ai/mcp/#control-the-open-designer). With **Let agents outside
+Pyzed control the editor** on (the default), Pyzed Design serves its tools on `127.0.0.1` with a one-time token
+and writes where in a file of its settings folder that only your user can read. The MCP server's
+`designer_status` and `designer` tools find it and use the same tools as the agents of the panel: what they change
+shows live, and **Keep** and **Reject** work the same. Writing files and running code ask here first, in the
+Agent panel; their steps are in **Logs**. Turn the switch off and no agent outside reaches the editor.
 
 ### Pyzed's MCP in your agents
 

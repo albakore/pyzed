@@ -65,9 +65,32 @@ run `pip install "pyzed-ui[mcp]"` (Python 3.10 or newer) and use `pyzed mcp` as 
 | Plan | `plan_app` | Find the blocks, examples, components and guides an app needs, and the steps to build it. |
 | Build | `project_info`, `create_project`, `list_files`, `read_file`, `write_files`, `add_dependency`, `check_project`, `run_tests`, `screenshot_project`, `project_settings`, `set_project_settings` | Create a project, write it, add libraries, check, test and look at it, set its renderer and shared settings, in the folder the server runs in and the project's own environment. |
 | Watch | `start_live_preview`, `live_preview_status`, `stop_live_preview` | Open the app in a window with hot reload, so you see it change as the agent writes each file. |
+| Drive the designer | `designer_status`, `designer` | Work in the [Pyzed Design that is open](#control-the-open-designer): its forms, components, code, commands and tabs, live. |
 
 The prompts `create_app`, `create_component`, `create_form`, `build_project` (a whole app, end to end) and `polish_design` (a design review and fixes) start a task with the right steps, and resources
 such as `pyzed://best-practices`, `pyzed://design`, `pyzed://app-architecture` and `pyzed://docs/{slug}` can be attached by clients that support them.
+
+## Control the open designer
+
+When Pyzed Design is open on the same computer, the agent can work in it instead of on files: it sees what you
+see and changes it live, with every change an undo step you can **Keep** or **Reject**.
+
+- `designer_status` says whether the designer is open, on which project, and lists its tools with their
+  arguments, with instructions on how the editor works.
+- `designer(tool, arguments)` calls one of them: `get_document`, `add_controls`, `update_control` (props, style,
+  anchors, animations), `set_form`, `wire_event`, `set_handler`, `new_document`, `open_document`, `save_document`,
+  `list_tabs`, `switch_tab`, `run_command` (undo, group in a row, bring to front, Several sizes, zoom...),
+  `try_form`, `screenshot_form`, `run_app`, and for components `set_component_property`, `set_component_event`
+  and `bind_property`.
+
+Pyzed Design serves these tools on `127.0.0.1` with a token it writes in a file of its settings folder that only
+your user can read; the MCP server finds the designer whose project holds the folder it runs in. Writing files and
+running code ask in the designer's Agent panel first. To turn it off: **Agent panel → Settings → Let agents
+outside Pyzed control the editor**. A prompt that uses it: *"Pyzed Design is open: use designer_status, then build
+the login form in it with the designer tools."*
+
+Inside Pyzed Design, the [agents of the Agent panel](/pyzed/editor/ai-agents/#external-agents) (Claude Code,
+Codex, Gemini CLI or any [ACP](https://agentclientprotocol.com) agent) get these tools directly.
 
 ## Prompts that use the server well
 
@@ -91,8 +114,10 @@ More in the [prompting guide](/pyzed/ai/prompting/), including a full session wi
   untrusted prompts.
 - The project tools read and write files only inside the folder the server was started in (or `--root PATH`),
   never files that may hold secrets (`.env`, keys...), and run uv, ruff, ty and pytest there.
-- `pyzed mcp --transport streamable-http` serves it on `127.0.0.1` without authentication; there `screenshot` and
-  the project tools are off unless you add `--allow-code`.
+- `pyzed mcp --transport streamable-http` serves it on `127.0.0.1` without authentication; there `screenshot`,
+  the project tools and the designer tools are off unless you add `--allow-code`.
+- The designer's own server listens on `127.0.0.1` only and wants its token; files and running code ask you in
+  the designer, and **Let agents outside Pyzed control the editor** turns it off.
 
 ## Troubleshooting
 

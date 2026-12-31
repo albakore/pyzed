@@ -10,14 +10,25 @@ Describe lo que quieres y lee el formulario abierto, añade y ordena controles, 
 manejadores, crea formularios y componentes nuevos y revisa su propio código. Cada cambio que hace es un paso
 normal de deshacer, y puedes rechazar toda la ejecución de una vez.
 
+El agente puede ser **cualquier agente que hable el [Agent Client Protocol](https://agentclientprotocol.com)**
+(ACP): Claude Code, Codex (ChatGPT), Gemini CLI, GitHub Copilot o cualquiera del [registro ACP](#agentes-externos),
+con tu propia cuenta y tu plan. Pyzed le da todo el editor y todo el conocimiento de Pyzed. **Agente de Pyzed**, el
+integrado, funciona en cambio con una clave de API de cualquier proveedor.
+
 ![El agente añadió un interruptor y conectó su evento](../../../../../screenshots/designer-agent.png)
 
 ## Primeros pasos
 
 1. Abre el panel: la pestaña **Agente** del dock derecho, **Ver → Paneles → Agente** o <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>.
-2. La primera vez el panel te pide **conectar un modelo** y muestra los proveedores principales. Pulsa uno para
-   [iniciar sesión con el navegador](#iniciar-sesión), o **Todos los proveedores…** para el resto.
+2. La primera vez el panel te pide **elegir un agente de IA**. **Claude Code**, **Codex**, **Gemini CLI** y
+   **GitHub Copilot** están a un clic: Pyzed añade el agente y empieza una conversación con él, y el agente te pide
+   entrar con tu cuenta la primera vez ([cómo](#agentes-externos)). Necesitan [Node.js](https://nodejs.org) 22 o
+   posterior. **Cualquier otro agente ACP…** abre el registro. Debajo, **O el agente de Pyzed con una clave de API**
+   muestra los proveedores principales: pulsa uno para [iniciar sesión con el navegador](#iniciar-sesión), o
+   **Todos los proveedores…** para el resto.
 3. Escribe lo que quieres y pulsa <kbd>Intro</kbd>.
+
+![La primera vez: Claude Code, Codex, Gemini CLI o GitHub Copilot con un clic, o el agente de Pyzed con una clave de API](../../../../../screenshots/designer-agent-pick.png)
 
 Claude necesita las dependencias opcionales (`anthropic` y `keyring`); el Pyzed Design compilado ya las trae:
 
@@ -108,7 +119,7 @@ barra de actividad (**1 mensaje en cola**), y se envía cuando el agente termina
 momento; **Vaciar** borra la cola. Una ejecución que se para con un error o que espera un inicio de sesión deja la
 cola esperando.
 
-![Todos los proveedores en el selector de modelos](../../../../../screenshots/designer-agent-models.png)
+![El selector de modelos: primero los agentes externos, luego cada proveedor](../../../../../screenshots/designer-agent-models.png)
 
 Cada mensaje lleva una nota breve de dónde estás (el proyecto y su entorno, el documento abierto con sus controles y
 su código, los controles seleccionados, el manejador del editor de código), así que "alinea estos" o "valida este
@@ -143,6 +154,9 @@ Escribe <kbd>/</kbd> al principio del mensaje:
 | `/tidy` | Alinea los controles e iguala los márgenes. |
 | `/look` | Hace una captura del formulario, la mira y mejora su distribución y su diseño. |
 
+Un [agente externo](#agentes-externos) añade sus propios comandos a la lista (`/compact` o `/review` de Claude Code,
+por ejemplo): al elegir uno se envía al agente, o espera su texto si lleva.
+
 ### Qué puede hacer el agente
 
 | Herramienta | Hace |
@@ -158,6 +172,11 @@ Escribe <kbd>/</kbd> al principio del mensaje:
 | `screenshot_form` | Dibuja el formulario abierto en una imagen y la mira, para revisar la distribución tal como la ves, en su tamaño o en una ventana más estrecha o más grande. |
 | `run_app` | Ejecuta la app (el formulario principal del proyecto u otro) en el entorno del propio proyecto sin mostrar ninguna ventana, y devuelve lo que imprimió (errores y trazas incluidos) y una imagen de su ventana. |
 | `update_plan` | Muestra el plan del agente como una lista sobre el cuadro de mensaje y lo mantiene al día. |
+| `list_commands`, `run_command` | Ejecuta cualquier comando de los menús y de la paleta de comandos que trabaje sobre el diseño: deshacer y rehacer, agrupar la selección en una fila, columna o cuadrícula, traer al frente, añadir auto layout, zoom, [Varios tamaños](/pyzed/es/editor/several-sizes/), mostrar u ocultar docks, la cuadrícula o la barra rápida. Guardar, ejecutar y los diálogos tienen sus propias herramientas o siguen siendo tuyos. |
+| `list_tabs`, `switch_tab`, `close_tab` | Ve las pestañas abiertas, trae una al frente o cierra una (nunca una con cambios sin guardar). |
+| `try_form` | [Prueba el formulario en el lienzo](/pyzed/es/editor/try-on-the-canvas/) con su código, o vuelve a su diseño. Ejecuta código, así que pregunta antes. |
+| `update_control` con `animations` | Da a un control sus [animaciones](/pyzed/es/editor/animations-and-effects/): un preset y un disparador (al aparecer, al pasar el ratón, un clic, un valor nuevo, el evento de otro control...). |
+| `set_component_property`, `set_component_event`, `bind_property` | En un [componente](/pyzed/es/editor/component-designer/): añade, cambia o quita sus propiedades y eventos, y enlaza la prop de un control con ellas. |
 | `get_project`, `create_project`, `add_dependency`, `check_project`, `open_document` | Leen el proyecto abierto (formularios, componentes, dependencias, punto de entrada), crean uno nuevo y lo abren, añaden un paquete con uv, ejecutan las comprobaciones del proyecto y abren cualquiera de sus archivos en una pestaña. |
 | `list_examples`, `read_example`, `new_form` | Los ejemplos de Pyzed para aprender de ellos, y un formulario inicial escrito a partir de una descripción. |
 | `mcp_<servidor>_<herramienta>` | Las herramientas de los [servidores MCP](#servidores-mcp) que añadiste. |
@@ -333,13 +352,37 @@ Pyzed responde a sus peticiones: lee y escribe archivos solo dentro del
 proyecto y nunca los que pueden tener secretos, y pregunta antes de actuar según el perfil (**Preguntar**
 solo permite leer, **Mínimo** rechaza todas las herramientas).
 
+El menú **+** y el selector de modelos muestran **Claude Code**, **Codex**, **Gemini CLI** y **GitHub Copilot**
+aunque todavía no los hayas añadido: un clic añade el agente y empieza una conversación con él. Codex entra con tu
+cuenta de ChatGPT, Gemini CLI con tu cuenta de Google y Copilot con tu cuenta de GitHub, en su primer mensaje.
+
+Lo que cuenta el agente se ve en el panel como con el agente integrado: sus propios comandos `/` en la
+[lista de comandos](#comandos-con-), lo lleno que está su contexto en el medidor bajo el cuadro de mensaje, el
+título que le da a la conversación y sus avisos. Una conversación guarda la sesión del agente: cuando vuelves a
+ella (también tras cerrar Pyzed Design), el agente sigue con su propia memoria de la conversación si puede (ACP
+`session/resume` o `session/load`); si no, la sesión nueva recibe como contexto lo dicho hasta entonces.
+
 Con **Dejar que los agentes externos controlen el editor** activado (por defecto), el agente recibe por MCP las
 herramientas del agente integrado: lee y cambia el formulario abierto y su código, crea formularios y componentes,
-ejecuta la app con `run_app`, lleva un plan y conoce los componentes y la documentación de Pyzed. Sus cambios se ven
+ejecuta cualquier comando del editor, prueba el formulario en el lienzo, ejecuta la app con `run_app`, lleva un plan
+y conoce los componentes y la documentación de Pyzed. Todo lo que sabe el agente integrado (cómo funciona el editor,
+los tipos del panel Insertar, los temas, los componentes y las buenas prácticas de Pyzed) va en las instrucciones
+del agente cuando las admite (ACP `systemPrompt`), y con el servidor MCP si no; tus [reglas](#ajustes) van con ello. Sus cambios se ven
 en vivo en el editor, y **Conservar** y **Rechazar** funcionan como con el agente integrado. Pyzed sirve estas
 herramientas en `127.0.0.1`, en una dirección de un solo uso y con un token que solo recibe ese agente (los agentes
 que solo arrancan servidores locales reciben un pequeño programa puente). Sus propias herramientas de archivos y de
 terminal siguen siendo suyas. El plan que sigue el agente se ve en la tarjeta **Plan**.
+
+### Agentes fuera de Pyzed Design
+
+Un agente que usas en otro sitio (Claude Code o Codex en una terminal, Zed, Cursor, VS Code...) también puede
+controlar el diseñador abierto, a través del [servidor MCP de Pyzed](/pyzed/es/ai/mcp/#controlar-el-diseñador-abierto).
+Con **Dejar que agentes de fuera de Pyzed controlen el editor** activado (por defecto), Pyzed Design sirve sus
+herramientas en `127.0.0.1` con un token de un solo uso y escribe dónde en un archivo de su carpeta de ajustes que
+solo tu usuario puede leer. Las herramientas `designer_status` y `designer` del servidor MCP lo encuentran y usan las
+mismas herramientas que los agentes del panel: lo que cambian se ve en vivo, y **Conservar** y **Rechazar** funcionan
+igual. Escribir archivos y ejecutar código preguntan aquí antes, en el panel del agente; sus pasos están en
+**Logs**. Apaga el interruptor y ningún agente de fuera llega al editor.
 
 ### El MCP de Pyzed en tus agentes
 

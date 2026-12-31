@@ -4,14 +4,20 @@ does, answers its permission requests and reads and writes files for it, never o
 
     from pyzed.agents import acp, providers
 
-    config = providers.ACPAgentConfig("gemini", "gemini", ["--experimental-acp"])
+    config = providers.ACPAgentConfig("gemini", "npx", ["-y", "@google/gemini-cli@latest", "--acp"])
     agent = acp.ACPAgent(config, cwd="my-project")
     print(agent.run("Explain this project"))
     agent.close()
 
 ``ACPAgent`` has the same shape as ``pyzed.agents.Agent`` (``run``, ``stop``, ``messages`` and the same
 events), so the designer's Agent panel shows both alike. Pyzed's own MCP server (components, docs,
-generators, checks) and the MCP servers of the settings are handed to the agent, so it knows Pyzed.
+generators, checks) and the MCP servers of the settings are handed to the agent, so it knows Pyzed, and
+``system_prompt`` is added to the agent's own instructions when it takes one (ACP ``systemPrompt``).
+
+What the agent reports besides its answer is kept too: its slash commands (``commands``), how full its
+context is (``usage``), the title it gives the conversation (``title``) and its notices. A conversation
+saved with its ``session`` id continues where it was (``session/resume`` or ``session/load``) when the agent
+can; otherwise the new session gets the start of the conversation as context.
 """
 
 from __future__ import annotations
@@ -37,16 +43,28 @@ PROTOCOL_VERSION = 1
 #: new versions (and with them new models, such as Claude's) instead of keeping the one it downloaded first.
 PRESETS: Dict[str, "tuple[str, str, List[str]]"] = {
     "claude-code": ("Claude Code", "npx", ["-y", "@agentclientprotocol/claude-agent-acp@latest"]),
-    "gemini": ("Gemini CLI", "gemini", ["--experimental-acp"]),
     "codex": ("Codex", "npx", ["-y", "@agentclientprotocol/codex-acp@latest"]),
+    "gemini": ("Gemini CLI", "npx", ["-y", "@google/gemini-cli@latest", "--acp"]),
+    "copilot": ("GitHub Copilot", "npx", ["-y", "@github/copilot@latest", "--acp"]),
 }
+
+#: How each ready-made agent is paid for, as the panel says it (any other comes from the ACP registry).
+PRESET_NOTES: Dict[str, str] = {
+    "claude-code": "Anthropic's agent: your Claude subscription (Pro or Max) or an API key",
+    "codex": "OpenAI's agent: sign in with ChatGPT or an API key",
+    "gemini": "Google's agent: sign in with Google or an API key",
+    "copilot": "GitHub's agent: your Copilot plan",
+}
+
+#: The characters of an earlier conversation handed to a new session that cannot continue the old one.
+HISTORY_CHARS = 24_000
 
 #: What each permission mode lets an external agent do without asking (ACP tool kinds).
 _READ_KINDS = ("read", "search", "think", "fetch")
 
 
 def preset(name: str) -> _providers.ACPAgentConfig:
-    """The settings entry of a ready-made agent (``"claude-code"``, ``"gemini"`` or ``"codex"``)."""
+    """The settings entry of a ready-made agent (``"claude-code"``, ``"codex"``, ``"gemini"`` or ``"copilot"``)."""
     title, command, args = PRESETS[name]
     return _providers.ACPAgentConfig(name, command, list(args), title=title)
 
@@ -99,7 +117,8 @@ def mcp_entries(configs: Sequence[_providers.MCPServerConfig],
             continue
         values = [{"name": k, "value": v} for k, v in mcp_client.get_secrets(c.name, store).items()]
         if c.url:
-            out.append({"type": "http", "name": c.name, "url": c.url, "headers": values})
+            kind = "sse" if c.url.rstrip("/").endswith("/sse") else "http"
+            out.append({"type": kind, "name": c.name, "url": c.url, "headers": values})
         else:
             out.append({"name": c.name, "command": c.command, "args": list(c.args), "env": values})
     return out
@@ -214,6 +233,37 @@ def _describe(block: Dict[str, Any], update: Dict[str, Any]) -> None:
         block["progress"] = text[-4000:]
 
 
+def commands_of(update: Dict[str, Any]) -> List[Dict[str, str]]:
+    """An agent's slash commands (ACP ``available_commands_update``) as ``{"name", "description", "hint"}``;
+    the user sends one as a message that starts with ``/name``."""
+    out: List[Dict[str, str]] = []
+    for item in update.get("availableCommands") or []:
+        if isinstance(item, dict) and item.get("name"):
+            hint = (item.get("input") or {}).get("hint") if isinstance(item.get("input"), dict) else ""
+            out.append({"name": str(item["name"]).lstrip("/"), "description": str(item.get("description") or ""),
+                        "hint": str(hint or "")})
+    return out
+
+
+def transcript(messages: Sequence[Dict[str, Any]], limit: int = HISTORY_CHARS) -> str:
+    """The text of a conversation (who said what, and the tools used), its end kept when it is longer than
+    ``limit`` characters."""
+    lines: List[str] = []
+    for message in messages:
+        content = message.get("content")
+        blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content or []
+        for block in blocks:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "text" and str(block.get("text") or "").strip():
+                who = "User" if message.get("role") == "user" else "Assistant"
+                lines.append(f"{who}: {str(block['text']).strip()}")
+            elif block.get("type") == "tool_use":
+                lines.append(f"(Assistant used {block.get('name') or 'a tool'})")
+    text = "\n\n".join(lines)
+    return text if len(text) <= limit else "…" + text[-limit:]
+
+
 def session_options(result: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The options an agent offers for its session, from ``session/new`` (or a ``configOptions`` update), in
     one shape: ``{"id", "name", "category", "current", "via", "choices": [{"value", "name", "description"}]}``.
@@ -264,7 +314,8 @@ class ACPAgent:
                  settings: Optional[_providers.AgentSettings] = None,
                  confirm: Optional[Callable[[Tool, Dict[str, Any]], bool]] = None,
                  messages: Optional[List[Dict[str, Any]]] = None, mcp_servers: Optional[List[Dict[str, Any]]] = None,
-                 store: Optional[_secrets.SecretStore] = None) -> None:
+                 store: Optional[_secrets.SecretStore] = None, system_prompt: str = "",
+                 session: str = "") -> None:
         self.config = config
         self.root = Path(cwd).resolve()
         self.settings = settings or _providers.load()
@@ -282,6 +333,20 @@ class ACPAgent:
         self._store = store
         self._rpc: Optional[mcp_client.JsonRpcProcess] = None
         self.session: Optional[str] = None
+        #: Instructions added to the agent's own (Pyzed's knowledge, the editor) when it takes them.
+        self.system_prompt = system_prompt
+        #: The session of an earlier conversation to continue (``session/resume`` or ``session/load``).
+        self.resume = session
+        #: How the session opened: ``"new"``, ``"resumed"`` or ``"loaded"`` (``""`` until it does).
+        self.opened = ""
+        #: The agent's slash commands (``commands_of``), as it last announced them.
+        self.commands: List[Dict[str, str]] = []
+        #: How full the agent's context is: ``{"used", "size"}`` in tokens and ``"cost"`` when it says.
+        self.context: Dict[str, Any] = {}
+        #: The title the agent gave the conversation ("" until it does).
+        self.title = ""
+        self._replaying = False
+        self._history = ""
         self.capabilities: Dict[str, Any] = {}
         self.auth_methods: List[Dict[str, Any]] = []
         self._emit: Callable[[Event], None] = lambda e: None
@@ -343,7 +408,8 @@ class ACPAgent:
 
             info = self._rpc.request("initialize", {
                 "protocolVersion": PROTOCOL_VERSION,
-                "clientCapabilities": {"fs": {"readTextFile": True, "writeTextFile": True}, "terminal": False},
+                "clientCapabilities": {"fs": {"readTextFile": True, "writeTextFile": True}, "terminal": False,
+                                       "auth": {"terminal": True}},
                 "clientInfo": {"name": "Pyzed", "version": _version()}}, timeout=120) or {}
             self.capabilities = info.get("agentCapabilities") or {}
             self.auth_methods = [m for m in info.get("authMethods") or [] if isinstance(m, dict)]
@@ -351,9 +417,19 @@ class ACPAgent:
             self.close()
             raise ACPError(f"{self.config.label}: {err}") from err
 
+    def _session_capability(self, name: str) -> bool:
+        found = (self.capabilities.get("sessionCapabilities") or {}).get(name)
+        return found is not None and found is not False
+
     def _new_session(self) -> str:
         assert self._rpc is not None
-        params = {"cwd": str(self.root), "mcpServers": self._servers()}
+        params: Dict[str, Any] = {"cwd": str(self.root), "mcpServers": self._servers()}
+        if self.system_prompt.strip() and self._session_capability("systemPrompt"):
+            params["systemPrompt"] = {"mode": "append", "content": [{"type": "text", "text": self.system_prompt}]}
+        if self.resume:
+            found = self._continue(params)
+            if found:
+                return found
         try:
             result = self._rpc.request("session/new", params, timeout=120) or {}
         except mcp_client.MCPError as err:
@@ -363,10 +439,35 @@ class ACPAgent:
         session = result.get("sessionId")
         if not session:
             raise ACPError(f"{self.config.label} did not open a session")
+        self.opened = "new"
+        # a conversation that went on before (in another session, or with another agent): its start goes with
+        # the next message, so the agent knows what was said
+        self._history = transcript(self.messages[:-1] if self.running else self.messages)
         self.options = session_options(result)
         if self.options:
             self._emit(Event("options"))
         return str(session)
+
+    def _continue(self, params: Dict[str, Any]) -> Optional[str]:
+        """Opens the session ``resume`` again when the agent can (``session/resume``, else ``session/load``,
+        whose replay of the conversation is skipped: Pyzed has it already); ``None`` when it cannot."""
+        assert self._rpc is not None
+        method = "session/resume" if self._session_capability("resume") else \
+            "session/load" if self.capabilities.get("loadSession") else ""
+        if not method:
+            return None
+        self._replaying = method == "session/load"
+        try:
+            result = self._rpc.request(method, {**params, "sessionId": self.resume}, timeout=120) or {}
+        except mcp_client.MCPError:
+            return None  # gone (another computer, cleaned up): a new one
+        finally:
+            self._replaying = False
+        self.opened = "resumed" if method == "session/resume" else "loaded"
+        self.options = session_options(result)
+        if self.options:
+            self._emit(Event("options"))
+        return self.resume
 
     # -- the agent's options -----------------------------------------------------------------------
     def set_option(self, option_id: str, value: str) -> None:
@@ -417,11 +518,12 @@ class ACPAgent:
     def _servers(self) -> List[Dict[str, Any]]:
         """The MCP servers the agent can start. A server given twice by name (over HTTP and as a local bridge)
         goes over HTTP when the agent supports it, else through the bridge."""
-        http = bool((self.capabilities.get("mcpCapabilities") or {}).get("http"))
-        if not http:
-            return [s for s in self.mcp_servers if s.get("type") != "http"]
-        remote = {s.get("name") for s in self.mcp_servers if s.get("type") == "http"}
-        return [s for s in self.mcp_servers if s.get("type") == "http" or s.get("name") not in remote]
+        can = self.capabilities.get("mcpCapabilities") or {}
+        servers = [s for s in self.mcp_servers if s.get("type") != "sse" or can.get("sse")]
+        if not can.get("http"):
+            return [s for s in servers if s.get("type") != "http"]
+        remote = {s.get("name") for s in servers if s.get("type") == "http"}
+        return [s for s in servers if s.get("type") == "http" or s.get("name") not in remote]
 
     def close(self) -> None:
         """Stops the program."""
@@ -450,8 +552,14 @@ class ACPAgent:
             self.start()
             assert self._rpc is not None
             images = bool((self.capabilities.get("promptCapabilities") or {}).get("image"))
-            result = self._rpc.request("session/prompt", {"sessionId": self.session,
-                                                          "prompt": _blocks(content, images)}, timeout=6 * 3600) or {}
+            blocks = _blocks(content, images)
+            if self._history:
+                blocks.insert(0, {"type": "text", "text": "<context>This conversation started earlier; what was said "
+                                  f"so far:\n{self._history}\n</context>"})
+                self._history = ""
+            result = self._rpc.request("session/prompt", {"sessionId": self.session, "prompt": blocks},
+                                       timeout=6 * 3600) or {}
+            self._usage(result.get("usage"))
             stop = str(result.get("stopReason") or "end_turn")
             last = self._flush()
             self._emit(Event("turn"))
@@ -499,11 +607,45 @@ class ACPAgent:
         return text
 
     # -- what the agent sends ---------------------------------------------------------------------
+    def _usage(self, usage: Any) -> None:
+        """Keeps what a ``usage_update`` (or a prompt's answer) says about the tokens."""
+        if not isinstance(usage, dict):
+            return
+        if usage.get("size") is not None or usage.get("used") is not None:
+            self.context = {"used": int(usage.get("used") or 0), "size": int(usage.get("size") or 0)}
+            cost = usage.get("cost")
+            if isinstance(cost, dict) and cost.get("amount") is not None:
+                self.context["cost"] = {"amount": cost.get("amount"), "currency": str(cost.get("currency") or "")}
+        tokens = {"input": usage.get("inputTokens"), "output": usage.get("outputTokens")}
+        for key, value in tokens.items():
+            if isinstance(value, int):
+                self.usage[key] = self.usage.get(key, 0) + value
+        self._emit(Event("usage", args=dict(self.context)))
+
     def _on_notify(self, method: str, params: Any) -> None:
         if method != "session/update" or not isinstance(params, dict):
             return
         update = params.get("update") or {}
         kind = update.get("sessionUpdate")
+        if kind == "available_commands_update":
+            self.commands = commands_of(update)
+            self._emit(Event("commands", args={"commands": list(self.commands)}))
+            return
+        if kind == "usage_update":
+            self._usage(update)
+            return
+        if kind == "session_info_update":
+            if "title" in update:
+                self.title = str(update.get("title") or "")
+                self._emit(Event("title", self.title))
+            return
+        if kind == "notice":
+            self._emit(Event("notice", str(update.get("title") or ""),
+                             args={"severity": str(update.get("severity") or "info"),
+                                   "description": str(update.get("description") or "")}))
+            return
+        if self._replaying:  # session/load tells the whole conversation again: Pyzed has it
+            return
         if kind == "current_mode_update":
             for option in self.options:
                 if option["via"] == "mode":
