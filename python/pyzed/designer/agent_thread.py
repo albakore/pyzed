@@ -85,16 +85,19 @@ TITLE_ID = "agent-title"
 
 
 def new_menu(c: "AgentController", t: Theme) -> Any:
-    """The + menu, like Zed's: Pyzed's own agent, the external agents, and Add more agents."""
+    """The + menu, like Zed's: the ACP agents (the ready-made ones not added yet too), and Add more agents."""
+    from ..agents import acp as _acp
+
     current = c.thread.model or c.settings.model
-    items: List[Any] = [ui.MenuItem(tr("Pyzed Agent"), lambda: c.new_thread(""), icon="sparkles",
-                                    checked=not current.startswith("acp:"))]
+    items: List[Any] = [tr("AI agents")]
     agents = [a for a in c.settings.acp_agents if a.enabled]
-    if agents:
-        items += [ui.SEPARATOR, tr("External Agents")]
-        for agent in sorted(agents, key=lambda a: a.label.lower()):
-            items.append(ui.MenuItem(agent.label, lambda name=agent.name: c.new_thread(f"acp:{name}"),
-                                     icon="terminal", checked=current == f"acp:{agent.name}"))
+    for agent in sorted(agents, key=lambda a: a.label.lower()):
+        items.append(ui.MenuItem(agent.label, lambda name=agent.name: c.new_thread(f"acp:{name}"),
+                                 icon="terminal", checked=current == f"acp:{agent.name}"))
+    for name, (title, _command, _args) in _acp.PRESETS.items():  # one click adds and starts them
+        if c.settings.acp_agent(name) is None:
+            items.append(ui.MenuItem(title, lambda name=name: c.use_agent(name), icon="terminal",
+                                     description=tr("Add")))
     items += [ui.SEPARATOR, ui.MenuItem(tr("Add more agents"), lambda: c.open_settings(section="agents"),
                                         icon="plus")]
     return ui.menu(items, width=240, theme=t)
@@ -530,10 +533,10 @@ def selector(label: str, on_press: Any, t: Theme, *, icon: Optional[str] = None,
 
 def message_editor(c: "AgentController", t: Theme, *, fill: bool = False) -> Any:
     """Zed's message editor: the text across the panel (Enter sends, Shift+Enter breaks the line), the
-    expand button, then the bottom row: add context, follow the agent, fast mode and thinking on the left;
-    tokens used, profile, model and Send (Stop while it works) on the right. An external agent shows its
-    own options (its modes, models…) in place of the profile and the model."""
-    from .agent_panel import INPUT_ID, MODE_TEXT, _mentions_row, model_label
+    expand button, then the bottom row: add context and follow the agent on the left; how full the context
+    is, the agent's own options (its modes, models…) or the agent picker, and Send (Stop while it works) on
+    the right."""
+    from .agent_panel import INPUT_ID, _mentions_row, _option_chip
 
     s = c.settings
     lines = 26 if c.editor_expanded else BOX_LINES
@@ -550,9 +553,7 @@ def message_editor(c: "AgentController", t: Theme, *, fill: bool = False) -> Any
                      height="fill" if fill else None)
     model = c.thread.model or s.model
     provider_id, name = _providers.split_model(model)
-    external = provider_id == "acp"
-    agent = s.acp_agent(name) if external else None
-    claude = _providers.PROVIDERS[provider_id].protocol == "anthropic"
+    agent = s.acp_agent(name) if provider_id == "acp" else None
     left: List[Any] = [
         ui.icon_button("plus", c.toggle_add_menu, size="sm", selected=c.menu == "add", tooltip=tr("Add Context"),
                        theme=t),
@@ -560,35 +561,14 @@ def message_editor(c: "AgentController", t: Theme, *, fill: bool = False) -> Any
                 tr("Stop Following the Agent") if s.follow_agent else tr("Follow the Agent"), t),
     ]
     right: List[Any] = []
-    if not external:
-        fast_ok = name in _providers.FAST_MODELS
-        if fast_ok:
-            left.append(_toggle("fast-forward", s.fast, c.toggle_fast,
-                                tr("Disable Fast Mode") if s.fast else tr("Enable Fast Mode"), t))
-        if claude:
-            left.append(_toggle("brain", s.thinking, c.toggle_thinking,
-                                tr("Disable Thinking Mode") if s.thinking else tr("Enable Thinking Mode"), t))
-            if s.thinking:
-                from .agent_panel import EFFORT_TEXT
-
-                left.append(selector(tr(EFFORT_TEXT[s.effort]), lambda: c.toggle_menu("effort"), t,
-                                     opened=c.menu == "effort", tooltip=tr("Change Thinking Effort")))
-        if c.thread.context and c.context_window:
-            right.append(ui.context_meter(c.thread.context, c.context_window, theme=t))
-        profile = PROFILE_TEXT[s.profile]
-        right.append(selector(tr(profile[0]), lambda: c.toggle_menu("mode"), t, icon=profile[1],
-                              opened=c.menu == "mode", tooltip=tr(MODE_TEXT[s.mode][2])))
-        right.append(selector(model_label(model), lambda: c.toggle_menu("model"), t, opened=c.menu == "model",
-                              tooltip=tr("Change Model")))
+    if c.thread.context and c.context_window:
+        right.append(ui.context_meter(c.thread.context, c.context_window, theme=t))
+    options = c.agent_options()
+    if options:
+        right += [_option_chip(c, o, t) for o in options]
     else:
-        from .agent_panel import _option_chip
-
-        options = c.agent_options()
-        if options:
-            right += [_option_chip(c, o, t) for o in options]
-        else:
-            right.append(selector(agent.label if agent else name, lambda: c.toggle_menu("model"), t,
-                                  icon="terminal", opened=c.menu == "model", tooltip=tr("Change Agent")))
+        right.append(selector(agent.label if agent else tr("Pick an AI agent"), lambda: c.toggle_menu("model"), t,
+                              icon="terminal", opened=c.menu == "model", tooltip=tr("Change Agent")))
     if c.running and not c.input.strip():
         send = ui.icon_button("square", c.stop, size="sm", tint="error", tooltip=tr("Stop Generation"),
                               theme=t)
@@ -601,7 +581,7 @@ def message_editor(c: "AgentController", t: Theme, *, fill: bool = False) -> Any
     # the toggles on the left, the pickers next (wrapping into more lines in a narrow panel: an external agent
     # may have many options, so they start right after the toggles) and Send always in the bottom right corner
     pickers = _core.container(_core.row(right, spacing=2, align="center", wrap=True), width="fill",
-                              align_x="start" if external else "end")
+                              align_x="start")
     bottom = _core.row([_core.row(left, spacing=2, align="center"), pickers, send], spacing=4, align="end")
     column = _core.column([_mentions_row(c, t), text, bottom], spacing=8, width="fill",
                           height="fill" if fill else None)
@@ -634,13 +614,10 @@ def profile_menu(c: "AgentController", t: Theme) -> Any:
 
 def thread_view(c: "AgentController", t: Theme) -> Any:
     """The thread with its activity bar and message editor; an empty thread is all message editor, like
-    Zed's (with the providers to connect first when none is set up)."""
-    from .agent_panel import SCROLL_ID, _auth_card, _capture_callout, _claude_login_callout, _device_callout, \
-        _empty, _popup
+    Zed's (with the agents to pick first when none is set up)."""
+    from .agent_panel import SCROLL_ID, _auth_card, _claude_login_callout, _empty, _popup
 
     above: List[Any] = []  # sign-ins and notices, over the activity bar
-    if c.capture is not None:
-        above.append(_capture_callout(c, t))
     if c.claude_login is not None:
         above.append(_claude_login_callout(c, t))
     if c.agent_auth is not None:
@@ -652,8 +629,6 @@ def thread_view(c: "AgentController", t: Theme) -> Any:
             ui.button(tr("Restart agents"), c.restart_agents, icon="refresh-cw", variant="tinted", size="sm",
                       theme=t),
             ui.button(tr("Later"), c.dismiss_mcp_added, variant="ghost", size="sm", theme=t)], theme=t))
-    if c.device is not None:
-        above.append(_device_callout(c, t))
     error = _error(c, t)
     empty = not c.thread.messages and not c.running
     if empty and c.ready and not above and error is None:
@@ -715,14 +690,14 @@ def _close_then(c: "AgentController", result: Any) -> Any:
 def _with_menu(c: "AgentController", t: Theme, base: Any, *, popup: Any = None, bottom_gap: float = 0) -> Any:
     """``base`` with the open picker of the message editor floating over its bottom, like Zed's popovers
     (the @ / slash list too); ``bottom_gap`` keeps that much of the bottom uncovered."""
-    from .agent_panel import _add_menu, _effort_menu, _model_menu, _option_menu
+    from .agent_panel import _add_menu, _model_menu, _option_menu
 
-    menus = {"mode": profile_menu, "model": _model_menu, "effort": _effort_menu, "add": _add_menu}
+    menus = {"mode": profile_menu, "model": _model_menu, "add": _add_menu}
     content = None
     align = "end"
     if c.menu in menus:
         content = menus[c.menu](c, t)
-        align = "start" if c.menu in ("add", "effort") else "end"
+        align = "start" if c.menu == "add" else "end"
     elif c.menu and c.menu.startswith("option:"):
         content = _option_menu(c, t, c.menu[len("option:"):])
     elif popup is not None:
@@ -750,7 +725,6 @@ def _error(c: "AgentController", t: Theme) -> Optional[Any]:
         actions = [
             ui.button(tr("Install Node.js"), lambda: _agents.login.open_browser(NODE_URL), icon="download",
                       variant="tinted", size="sm", theme=t),
-            ui.button(tr("Use Pyzed Agent"), c.use_pyzed_agent, variant="ghost", size="sm", theme=t),
             *actions]
     if c.needs_claude_login:
         actions.insert(0, ui.button(tr("Sign in to Claude"), c.open_claude_login, icon="log-in",

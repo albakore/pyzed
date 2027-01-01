@@ -200,7 +200,7 @@ The repository's test also starts a tiny local HTTP server that speaks server-se
 ## With `pyzed.agents`: providers and tools
 
 For more than one provider, keys in the system keychain and **tools** (functions the model can call), use
-[`pyzed.agents`](/pyzed/guides/agents/), the engine of Pyzed Design's agent. `Agent.run` blocks, so run it in a
+[`pyzed.agents`](/pyzed/guides/agents/), the library behind Pyzed Design's agents. `Agent.run` blocks, so run it in a
 worker with `pz.Command.perform` and forward its events to `update` with `pz.post`, which is safe from any thread:
 
 ```python

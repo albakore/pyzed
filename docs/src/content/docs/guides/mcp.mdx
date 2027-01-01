@@ -122,6 +122,18 @@ With these the agent builds a whole app in a folder, from the project to a clean
 | `project_settings`, `set_project_settings` | The project's own settings: its [renderer](/pyzed/editor/settings/#rendering) (GPU or CPU, graphics API, GPU, vsync, in `[tool.pyzed.rendering]`) and the editor and designer preferences it shares in `.pyzed/settings.json` (tab size, grid...). |
 | `start_live_preview`, `live_preview_status`, `stop_live_preview` | Open the app in a real window with hot reload while the agent builds it: every file it writes updates the window on save, so you watch the app take shape. The status returns what the app printed, tracebacks included. |
 
+### Designer tools
+
+When [Pyzed Design](/pyzed/editor/) is open on the same computer, `designer_status` says so (its project, its
+tools and how the editor works) and `designer(tool, arguments)` calls one of its tools, so the agent works on what
+you see, live and undoable, like the agents of its [Agent panel](/pyzed/editor/ai-agents/#agents-outside-pyzed-design):
+`get_document`, `add_controls`, `update_control`, `set_form`, `wire_event`, `set_handler`, `set_code`,
+`new_document`, `open_document`, `save_document`, `list_tabs`, `switch_tab`, `close_tab`, `list_commands`,
+`run_command`, `try_form`, `screenshot_form`, `run_app`, `set_component_property`, `set_component_event` and
+`bind_property`. The designer serves them on `127.0.0.1` with a token only your user can read, picks the one whose
+project holds the server's folder, and asks you before writing files or running code. They are left out with
+`allow_code=False`.
+
 ### Resources and prompts
 
 Clients that support resources can attach `pyzed://guide`, `pyzed://best-practices`,

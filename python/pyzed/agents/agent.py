@@ -207,7 +207,10 @@ class Event:
     (an external agent's plan: ``args["steps"]``), ``"file"`` (an external agent wrote the file ``text``, or edits
     there: ``args["written"]``, ``args["line"]``), ``"options"`` (an external agent's ``options`` changed),
     ``"auth"`` (an external agent wants a sign-in first: ``args["methods"]`` and the ``args["prompt"]`` to send
-    again), ``"error"`` (``text``) or ``"done"``.
+    again), ``"commands"`` (an external agent's slash commands changed: ``args["commands"]``), ``"usage"`` (how full
+    its context is: ``args["used"]``, ``args["size"]``), ``"title"`` (the title it gave the conversation, in
+    ``text``), ``"notice"`` (something it tells the user: ``text``, ``args["severity"]``, ``args["description"]``),
+    ``"error"`` (``text``) or ``"done"``.
     """
 
     kind: str

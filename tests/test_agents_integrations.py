@@ -16,6 +16,7 @@ import pytest
 
 from pyzed import agents
 from pyzed.agents import acp, llm, login, mcp_client, providers, secrets
+import agent_fakes
 
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
@@ -446,13 +447,11 @@ def _until(check, d, limit=3000):
 
 def test_message_box_keys_attachments_and_images(tmp_path):
     from pyzed import _core
-    from pyzed.designer.agent_panel import AgentController
     from pyzed.designer.app import Designer
 
     stream = scripted([{"type": "text", "text": "Nice picture."}])
     d = Designer()
-    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path), stream=stream)
-    c.thread.model = c.settings.model = "ollama:llama3"
+    d.agent = c = agent_fakes.panel(d, agents.ThreadStore(tmp_path), stream)
     d.layout.show("agent")
     c.set_input("first line\nsecond line")
     assert d.focus == "agent" and c.captured_keys() == ["enter"]
@@ -509,15 +508,15 @@ def test_settings_add_mcp_servers_and_external_agents(tmp_path, monkeypatch, key
     assert server is not None and server.command == sys.executable and server.secret_names == ["OTHER", "TOKEN"]
     assert "abc" not in (tmp_path / "agents.json").read_text()
     assert json.loads(keychain.data[("pyzed", "agents.mcp.fake-server")]) == {"TOKEN": "abc", "OTHER": "2"}
-    _until(lambda: c.busy_provider is None, d)
+    _until(lambda: c.busy is None, d)
     assert c.mcp_status["fake-server"] == "3 tools"
     c.edit_server("mcp", "fake-server")
     assert "TOKEN=abc" in c.server_draft["secrets"]
     c.cancel_draft()
     c.new_server("acp", "gemini")
-    assert c.server_draft["command"] == "gemini --experimental-acp"
+    assert c.server_draft["command"] == "npx -y @google/gemini-cli@latest --acp"
     c.save_draft()
-    assert c.settings.acp_agent("gemini").args == ["--experimental-acp"] and "acp:gemini" in c.models()
+    assert c.settings.acp_agent("gemini").args == ["-y", "@google/gemini-cli@latest", "--acp"] and "acp:gemini" in c.models()
     d.view()
     c.toggle_menu("model")
     d.view()  # the model menu lists the external agent
@@ -527,21 +526,14 @@ def test_settings_add_mcp_servers_and_external_agents(tmp_path, monkeypatch, key
     c.toggle_server("mcp", "fake-server")
     assert not c.settings.mcp_server("fake-server").enabled
     c.remove_server("acp", "gemini")
-    assert c.settings.acp_agent("gemini") is None and c.thread.model == providers.DEFAULT_MODEL
+    assert c.settings.acp_agent("gemini") is None and not c.ready and not c.models()
     c.remove_server("mcp", "fake-server")
     assert ("pyzed", "agents.mcp.fake-server") not in keychain.data
-    for pid in ("github", "vertex", "anthropic"):
-        c.toggle_provider(pid)
-        d.view()
-    c.set_federation("rule_id", "fdrl_9")
-    c.set_federation("organization_id", "org")
-    assert providers.load(tmp_path / "agents.json").federation.rule_id == "fdrl_9"
     c.shutdown()
 
 
 def test_the_agent_uses_mcp_tools_and_knows_the_project(tmp_path):
     from pyzed.designer import agent_tools
-    from pyzed.designer.agent_panel import AgentController
     from pyzed.designer.app import Designer
 
     script = tmp_path / "server.py"
@@ -550,8 +542,7 @@ def test_the_agent_uses_mcp_tools_and_knows_the_project(tmp_path):
                        {"type": "tool_use", "id": "2", "name": "get_project", "input": {}}],
                       [{"type": "text", "text": "Done."}])
     d = Designer()
-    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path), stream=stream)
-    c.thread.model = c.settings.model = "ollama:llama3"
+    d.agent = c = agent_fakes.panel(d, agents.ThreadStore(tmp_path), stream)
     c.settings.mcp_servers = [providers.MCPServerConfig("fake", sys.executable, [str(script)])]
     c.mcp.update(c.settings.mcp_servers)
     try:
@@ -571,13 +562,11 @@ def test_the_agent_uses_mcp_tools_and_knows_the_project(tmp_path):
 
 def test_slash_app_and_screenshot_mention(tmp_path, monkeypatch):
     from pyzed.designer import agent_tools
-    from pyzed.designer.agent_panel import AgentController
     from pyzed.designer.app import Designer
 
     stream = scripted([{"type": "text", "text": "Seen."}])
     d = Designer()
-    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path), stream=stream)
-    c.thread.model = c.settings.model = "ollama:llama3"
+    d.agent = c = agent_fakes.panel(d, agents.ThreadStore(tmp_path), stream)
     c.set_input("/app")
     assert [i[1] for i in c.popup_items()] == ["/app"]
     c.send()
@@ -624,7 +613,6 @@ def test_release_builds_bundle_the_oauth_apps(tmp_path, monkeypatch):
 
 def test_the_agent_plans_builds_and_runs_an_app_on_its_own(tmp_path):
     from pyzed.designer import agent_thread, agent_tools
-    from pyzed.designer.agent_panel import AgentController
     from pyzed.designer.app import Designer
 
     plan = [{"step": "Build the form", "status": "done"}, {"step": "Run the app", "status": "in_progress"}]
@@ -640,8 +628,7 @@ def test_the_agent_plans_builds_and_runs_an_app_on_its_own(tmp_path):
           "input": {"steps": [dict(s, status="done") for s in plan]}}],
         [{"type": "text", "text": "The app runs."}])
     d = Designer(tmp_path / "main.pzform", language_servers=False)
-    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"), stream=stream)
-    c.thread.model = c.settings.model = "ollama:llama3"
+    d.agent = c = agent_fakes.panel(d, agents.ThreadStore(tmp_path / "threads"), stream)
     c.settings.mode = "bypass"
     c.send("Build me an app")
     _until(lambda: agent_tools.plan_of(c.thread.messages) == plan, d)
@@ -894,11 +881,11 @@ def test_panel_menus_history_and_settings_view_like_zed(tmp_path, monkeypatch):
     d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"))
     c.settings.acp_agents.append(acp.preset("gemini"))
     c.toggle_menu("new")
-    d.view()  # the + menu lists the built-in agent and the external ones
+    d.view()  # the + menu lists the ACP agents
     c.new_thread("acp:gemini")
     assert c.thread.model == "acp:gemini" and c.settings.model == "acp:gemini" and c.menu is None
-    c.new_thread("")  # the built-in agent again, with a model of its own
-    assert not c.thread.model.startswith("acp:")
+    c.new_thread()  # the default agent again
+    assert c.thread.model == "acp:gemini"
     c.thread.messages = [{"role": "user", "content": [{"type": "text", "text": "Make a login form"}]},
                          {"role": "assistant", "content": [{"type": "text", "text": "Done."},
                                                            {"type": "tool_use", "id": "t1", "name": "add_control",
@@ -1206,7 +1193,6 @@ def test_project_rules_files_like_zed(tmp_path):
 def test_the_agents_follow_the_active_project(tmp_path, monkeypatch):
     import types
 
-    from pyzed.designer.agent_panel import AgentController
     from pyzed.designer.app import Designer
 
     one, two = tmp_path / "one", tmp_path / "two"
@@ -1221,9 +1207,8 @@ def test_the_agents_follow_the_active_project(tmp_path, monkeypatch):
         return llm.Turn([{"type": "text", "text": "ok"}], "end_turn", {"input": 10, "output": 5})
 
     d = Designer(tmp_path / "main.pzform", language_servers=False)
-    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"), stream=fake)
+    d.agent = c = agent_fakes.panel(d, agents.ThreadStore(tmp_path / "threads"), fake)
     monkeypatch.setattr(c, "save_settings", lambda: None)
-    c.thread.model = c.settings.model = "ollama:llama3"
     monkeypatch.setattr(providers, "is_ready", lambda *a, **k: True)
     environment = lambda: types.SimpleNamespace(describe=lambda: "This computer (Linux).", is_wsl=False)  # noqa: E731
     project = lambda root: types.SimpleNamespace(root=root, environment=environment(), name=root.name,  # noqa: E731
@@ -1249,7 +1234,8 @@ def test_the_agents_follow_the_active_project(tmp_path, monkeypatch):
     assert c.thread.id != first and not c.thread.messages and c.thread.project == str(two.resolve())
     assert first not in [th.id for th in c.threads()]  # the history shows this project's threads
     run("add a button")
-    assert "Name buttons with a _button suffix." in stream[-1] and c.project_rules().name == "AGENTS.md"
+    # the ACP agent reads the project's AGENTS.md itself (Pyzed does not hand it a copy)
+    assert "Name buttons with a _button suffix." not in stream[-1] and c.project_rules().name == "AGENTS.md"
     d.projects.project = project(one)
     c.project_changed(d.projects.project)
     assert first in [th.id for th in c.threads()]

@@ -293,10 +293,12 @@ def settings():
     app.close_dialog()
     keymap_editor(app)
 
-    for provider in (None, "anthropic", "openrouter"):
-        app.agent.provider_open = provider
-        app.agent.open_settings(provider)
-        save(app, EDITOR / f"agent-settings{'-' + provider if provider else ''}.png")
+    from pyzed.agents import acp
+
+    app.agent.settings.acp_agents = [acp.preset("claude-code"), acp.preset("codex")]
+    app.agent.settings.model = "acp:claude-code"
+    app.agent.open_settings()
+    save(app, EDITOR / "agent-settings.png")
     app.agent.back()
 
 

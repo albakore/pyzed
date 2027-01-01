@@ -65,9 +65,34 @@ instalado, `"command": "pyzed", "args": ["mcp"]` también sirve.
 | Planificar | `plan_app` | Encontrar los bloques, ejemplos, componentes y guías que necesita una app, y los pasos para construirla. |
 | Construir | `project_info`, `create_project`, `list_files`, `read_file`, `write_files`, `add_dependency`, `check_project`, `run_tests`, `screenshot_project`, `project_settings`, `set_project_settings` | Crear un proyecto, escribirlo, añadir librerías, revisarlo, probarlo, mirarlo, elegir su renderizador y sus ajustes compartidos, en la carpeta donde corre el servidor y en el entorno del propio proyecto. |
 | Ver en vivo | `start_live_preview`, `live_preview_status`, `stop_live_preview` | Abrir la app en una ventana con hot reload, para verla cambiar mientras el agente escribe cada archivo. |
+| Manejar el diseñador | `designer_status`, `designer` | Trabajar en el [Pyzed Design que está abierto](#controlar-el-diseñador-abierto): sus formularios, componentes, código, comandos y pestañas, en vivo. |
 
 Los prompts `create_app`, `create_component`, `create_form`, `build_project` (una app completa, de principio a fin) y `polish_design` (revisión y mejora del diseño) empiezan una tarea con los pasos correctos, y los
 clientes que admiten recursos pueden adjuntar `pyzed://best-practices`, `pyzed://design`, `pyzed://app-architecture` o `pyzed://docs/{slug}`.
+
+## Controlar el diseñador abierto
+
+Cuando Pyzed Design está abierto en el mismo ordenador, el agente puede trabajar en él en vez de en los archivos: ve
+lo que tú ves y lo cambia en vivo, y cada cambio es un paso de deshacer que puedes **Conservar** o **Rechazar**.
+
+- `designer_status` dice si el diseñador está abierto, con qué proyecto, y lista sus herramientas con sus
+  argumentos, junto con instrucciones de cómo funciona el editor.
+- `designer(tool, arguments)` llama a una de ellas: `get_document`, `add_controls`, `update_control` (props,
+  estilo, anclajes, animaciones), `set_form`, `wire_event`, `set_handler`, `new_document`, `open_document`,
+  `save_document`, `list_tabs`, `switch_tab`, `run_command` (deshacer, agrupar en una fila, traer al frente, Varios
+  tamaños, zoom...), `try_form`, `screenshot_form`, `run_app`, y para componentes `set_component_property`,
+  `set_component_event` y `bind_property`.
+
+Pyzed Design sirve estas herramientas en `127.0.0.1` con un token que escribe en un archivo de su carpeta de ajustes
+que solo tu usuario puede leer; el servidor MCP encuentra el diseñador cuyo proyecto contiene la carpeta donde
+corre. Escribir archivos y ejecutar código preguntan antes en el panel del agente del diseñador. Para apagarlo:
+**Panel del agente → Ajustes → Dejar que agentes de fuera de Pyzed controlen el editor**. Una petición que lo usa:
+*"Pyzed Design está abierto: usa designer_status y luego crea en él el formulario de login con las herramientas del
+diseñador."*
+
+Dentro de Pyzed Design, los [agentes del panel del agente](/pyzed/es/editor/ai-agents/#agentes-externos) (Claude
+Code, Codex, Gemini CLI o cualquier agente [ACP](https://agentclientprotocol.com)) reciben estas herramientas
+directamente.
 
 ## Peticiones que aprovechan el servidor
 
@@ -91,8 +116,10 @@ Más en la [guía de prompts](/pyzed/es/ai/prompting/), con una sesión completa
   con prompts que no sean de confianza.
 - Las herramientas de proyecto solo leen y escriben dentro de la carpeta donde arrancó el servidor (o `--root RUTA`),
   nunca archivos que puedan guardar secretos (`.env`, claves...), y ejecutan uv, ruff, ty y pytest ahí.
-- `pyzed mcp --transport streamable-http` lo sirve en `127.0.0.1` sin autenticación; ahí `screenshot` y las
-  herramientas de proyecto están desactivados salvo que añadas `--allow-code`.
+- `pyzed mcp --transport streamable-http` lo sirve en `127.0.0.1` sin autenticación; ahí `screenshot`, las
+  herramientas de proyecto y las del diseñador están desactivadas salvo que añadas `--allow-code`.
+- El servidor propio del diseñador solo escucha en `127.0.0.1` y pide su token; los archivos y ejecutar código te
+  preguntan en el diseñador, y **Dejar que agentes de fuera de Pyzed controlen el editor** lo apaga.
 
 ## Problemas frecuentes
 

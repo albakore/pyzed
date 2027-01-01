@@ -13,6 +13,10 @@ like the built-in agent does.
 The server listens on ``127.0.0.1`` at a random port and path and wants a bearer token, so only the
 agent it was handed to can call it. Agents that only start local servers get ``bridge_entry()``: a small
 program (``python -m pyzed.agents.mcp_host URL``) that relays stdin/stdout to it.
+
+Agents that run outside the designer (Claude Code or Codex in a terminal, Zed, Cursor...) reach it through
+Pyzed's own MCP server (``pyzed mcp``): the designer publishes where its server listens in a file only
+the user can read, and ``designers()`` / ``LiveDesigner`` find it and call its tools.
 """
 
 from __future__ import annotations
@@ -23,9 +27,11 @@ import os
 import secrets as _random
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
 
 from . import _localhttp
 from .agent import Agent
@@ -51,10 +57,13 @@ def mcp_content(result: Dict[str, Any]) -> Dict[str, Any]:
 class ToolServer:
     """An agent's tools served over MCP's Streamable HTTP on ``127.0.0.1`` (answers as plain JSON)."""
 
-    def __init__(self, agent: Agent, *, name: str = "pyzed_editor", instructions: str = "") -> None:
+    def __init__(self, agent: Agent, *, name: str = "pyzed_editor", instructions: str = "",
+                 on_call: Optional[Callable[[str, Dict[str, Any]], None]] = None) -> None:
         self.agent = agent
         self.name = name
         self.instructions = instructions
+        #: Told about every tool call (its name and arguments), before it runs.
+        self.on_call = on_call
         self.token = _random.token_urlsafe(24)
         self.path = f"/mcp/{_random.token_urlsafe(12)}"
         server = self
@@ -146,7 +155,10 @@ class ToolServer:
                               for t in self.agent.active_tools()]}
         if method == "tools/call":
             name, args = str(params.get("name") or ""), params.get("arguments") or {}
-            return mcp_content(self.agent.call_tool(name, args if isinstance(args, dict) else {}))
+            args = args if isinstance(args, dict) else {}
+            if self.on_call is not None:
+                self.on_call(name, args)
+            return mcp_content(self.agent.call_tool(name, args))
         raise LookupError(f"Unknown method {method}")
 
     # -- handing it to an agent -------------------------------------------------------------------
@@ -165,6 +177,144 @@ class ToolServer:
     def close(self) -> None:
         self._httpd.shutdown()
         self._httpd.server_close()
+
+
+# -- agents outside the designer ---------------------------------------------------------------------------
+def live_dir() -> Path:
+    """Where running designers say where their editor's server listens (one file each, only the user's)."""
+    from ..designer.settings import config_dir
+
+    return config_dir() / "agents" / "live"
+
+
+def publish(server: ToolServer, project: str = "", *, folder: Optional[Path] = None) -> Optional[Path]:
+    """Writes where ``server`` listens (its address and token, the project open) for ``designers()``; the file
+    is readable by the user only and goes away with ``unpublish``. ``None`` when it could not be written."""
+    folder = folder or live_dir()
+    path = folder / f"{os.getpid()}-{server.name}.json"
+    data = {"url": server.url, "token": server.token, "name": server.name, "project": project, "pid": os.getpid(),
+            "started": time.time()}
+    try:
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            json.dump(data, file)
+        os.chmod(path, 0o600)
+    except OSError:
+        return None
+    return path
+
+
+def unpublish(path: Optional[Path]) -> None:
+    if path is not None:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+
+        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        ctypes.windll.kernel32.CloseHandle(handle)
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:  # someone else's process: it exists
+        return True
+    return True
+
+
+def _contains(project: str, folder: Path) -> bool:
+    if not project:
+        return False
+    try:
+        root = Path(project).resolve()
+    except OSError:
+        return False
+    return folder == root or root in folder.parents
+
+
+def designers(folder: Optional[Path] = None, *, near: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """The designers running on this computer that serve their editor: the one whose project holds ``near``
+    (a folder) first, then the most recently started. Files of designers that ended are removed."""
+    folder = folder or live_dir()
+    found: List[Dict[str, Any]] = []
+    try:
+        paths = sorted(folder.glob("*.json"))
+    except OSError:
+        return []
+    for path in paths:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or not data.get("url") or not data.get("token"):
+            continue
+        if not _pid_alive(int(data.get("pid") or 0)):
+            unpublish(path)
+            continue
+        found.append(data)
+    where = near.resolve() if near is not None else None
+    found.sort(key=lambda d: (not (where is not None and _contains(str(d.get("project") or ""), where)),
+                              -float(d.get("started") or 0)))
+    return found
+
+
+class LiveDesigner:
+    """A client of a running designer's editor server (``designers()`` gives the entries): lists and calls its
+    tools as Pyzed's MCP server does for agents outside the designer."""
+
+    def __init__(self, entry: Dict[str, Any]) -> None:
+        url = str(entry["url"])
+        if not url.startswith("http://127.0.0.1:"):
+            raise ValueError("a designer serves its editor on 127.0.0.1 only")
+        self.url = url
+        self.token = str(entry["token"])
+        self.project = str(entry.get("project") or "")
+        self.pid = int(entry.get("pid") or 0)
+        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self._next = 0
+
+    def request(self, method: str, params: Optional[Dict[str, Any]] = None, *, timeout: float = 3600) -> Any:
+        """One JSON-RPC call; raises ``RuntimeError`` with the designer's error, or when it is not reachable."""
+        self._next += 1
+        body = json.dumps({"jsonrpc": "2.0", "id": self._next, "method": method, "params": params or {}}).encode()
+        request = urllib.request.Request(self.url, data=body, method="POST", headers={
+            "Content-Type": "application/json", "Accept": "application/json",
+            "Authorization": f"Bearer {self.token}"})
+        try:
+            with self._opener.open(request, timeout=timeout) as response:
+                answer = json.loads(response.read() or b"null")
+        except (urllib.error.URLError, OSError, ValueError) as err:
+            raise RuntimeError(f"Pyzed Design is not reachable: {err}") from err
+        if not isinstance(answer, dict):
+            raise RuntimeError("Pyzed Design gave no answer")
+        if answer.get("error"):
+            raise RuntimeError(str((answer["error"] or {}).get("message") or answer["error"]))
+        return answer.get("result")
+
+    def tools(self) -> List[Dict[str, Any]]:
+        """The editor's tools: ``name``, ``description``, ``inputSchema``..."""
+        return list((self.request("tools/list", timeout=30) or {}).get("tools") or [])
+
+    def instructions(self) -> str:
+        """How to use the editor (the designer's own instructions for agents)."""
+        info = self.request("initialize", {"protocolVersion": VERSIONS[0], "capabilities": {},
+                                           "clientInfo": {"name": "pyzed-mcp", "version": "1"}}, timeout=30) or {}
+        return str(info.get("instructions") or "")
+
+    def call(self, name: str, arguments: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Calls tool ``name``; the MCP result (``content`` blocks and ``isError``)."""
+        return self.request("tools/call", {"name": name, "arguments": arguments or {}}) or {}
 
 
 def bridge(url: str, token: str, stdin: Any = None, stdout: Any = None) -> None:

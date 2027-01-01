@@ -33,6 +33,9 @@ class Document:
     the form on ``save``. ``selection`` holds control names, primary first.
     """
 
+    #: How many times the designer saved it: a change on disk after a save is the designer's own.
+    saves = 0
+
     def __init__(self, form: Optional[Form] = None, path: Optional[Union[str, Path]] = None,
                  code: Optional[str] = None) -> None:
         self.form = form or Form()
@@ -89,6 +92,7 @@ class Document:
         if self.code.strip() or module.exists():
             module.write_text(self.code, encoding="utf-8")
         self.dirty = False
+        self.saves += 1
         return self.path
 
     # -- changes and undo ---------------------------------------------------

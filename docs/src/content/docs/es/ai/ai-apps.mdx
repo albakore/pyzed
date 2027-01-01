@@ -201,7 +201,7 @@ El test del repositorio también levanta un pequeño servidor HTTP local que hab
 ## Con `pyzed.agents`: proveedores y herramientas
 
 Para varios proveedores, claves en el llavero del sistema y **herramientas** (funciones que el modelo puede llamar),
-usa [`pyzed.agents`](/pyzed/es/guides/agents/), el motor del agente de Pyzed Design. `Agent.run` bloquea, así que
+usa [`pyzed.agents`](/pyzed/es/guides/agents/), la biblioteca detrás de los agentes de Pyzed Design. `Agent.run` bloquea, así que
 ejecútalo en un hilo con `pz.Command.perform` y pasa sus eventos a `update` con `pz.post`, que es seguro desde
 cualquier hilo:
 

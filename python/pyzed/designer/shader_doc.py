@@ -86,6 +86,7 @@ class ShaderDocument(Document):
             self.form.name = self.graph.name
         self.graph.save(self.path)
         self.dirty = False
+        self.saves += 1
         return self.path
 
     # -- changes and undo --------------------------------------------------------------

@@ -1,17 +1,20 @@
 ---
 title: Claves de API y credenciales
-description: "Cómo encuentran Pyzed Design y pyzed.agents las credenciales de los proveedores de modelos: el llavero del sistema, variables de entorno, inicio de sesión con el navegador, credenciales de Google Cloud y federación de identidades, y cómo mantener las claves seguras."
+description: "Cómo encuentra pyzed.agents las credenciales de los proveedores de modelos (el llavero del sistema, variables de entorno, tokens de inicio de sesión, credenciales de Google Cloud y federación de identidades), dónde guarda Pyzed Design los secretos de agentes y servidores MCP, y cómo mantener las claves seguras."
 sidebar:
   order: 2.5
 ---
 
 import Commands from '../../../../components/Commands.astro';
 
-El agente de [Pyzed Design](/pyzed/es/editor/ai-agents/) y la biblioteca
-[`pyzed.agents`](/pyzed/es/guides/agents/) necesitan una credencial del proveedor de modelos que elijas: una clave
-de API, un token de inicio de sesión o, para Claude, la federación de identidad de cargas de trabajo. Esta página
-explica dónde las busca Pyzed, cómo dársela sin escribirla en un archivo y cómo mantenerla segura. Los modelos
-locales (Ollama, LM Studio) no necesitan nada.
+La biblioteca [`pyzed.agents`](/pyzed/es/guides/agents/) necesita una credencial del proveedor de modelos que
+elijas: una clave de API, un token de inicio de sesión o, para Claude, la federación de identidad de cargas de
+trabajo. Esta página explica dónde las busca Pyzed, cómo dársela sin escribirla en un archivo y cómo mantenerla
+segura. Los modelos locales (Ollama, LM Studio) no necesitan nada.
+
+Los agentes de [Pyzed Design](/pyzed/es/editor/ai-agents/) (Claude Code, Codex, Gemini CLI o cualquier agente ACP)
+entran con tu propia cuenta y no necesitan ninguna clave de Pyzed; un secreto que uno de ellos, o un servidor MCP,
+lee de una variable también va al llavero (ver [Servidores MCP y agentes externos](#servidores-mcp-y-agentes-externos)).
 
 ## Dónde busca Pyzed
 
@@ -29,37 +32,36 @@ En cada petición Pyzed usa la primera credencial que encuentra, en este orden:
    `gcloud auth application-default login`. Anthropic también usa un perfil de la CLI de Anthropic
    (`ant auth login`) y las variables `ANTHROPIC_FEDERATION_RULE_ID` / `ANTHROPIC_ORGANIZATION_ID`.
 
-Una clave guardada siempre gana: si defines una variable de entorno y parece que se ignora, abre el proveedor en los
-ajustes y pulsa **Quitar la clave**. Cada proveedor tiene en los ajustes un distintivo que dice de dónde sale su
-credencial, y **Probar la conexión** comprueba que funciona:
+Una clave guardada siempre gana: si defines una variable de entorno y parece que se ignora, borra la guardada con
+`agents.delete_key(proveedor)`. `providers.credential_source(proveedor)` dice de dónde sale la credencial:
 
-| Distintivo | Significado |
+| Valor | Significado |
 | --- | --- |
-| **Clave guardada en el llavero del sistema** | Una clave que pegaste, guardada en el llavero. |
-| **Clave solo para esta sesión** | No se encontró un llavero: la clave vive en memoria hasta que cierres el diseñador. |
-| **Sesión iniciada** | Un token de inicio de sesión (OAuth o el flujo de dispositivo de GitHub) en el llavero. |
-| **Clave del entorno** | La variable de entorno del proveedor. |
-| **Federación de identidad de cargas de trabajo** | Claude mediante federación, sin clave. |
-| **Sesión con el perfil de la CLI de Anthropic** | Un perfil de `ant auth login` en este equipo. |
-| **Credenciales de Google Cloud de este equipo** | Vertex AI con las credenciales predeterminadas de `gcloud`. |
-| **No necesita clave** | Ollama, LM Studio o un servidor compatible con OpenAI sin clave. |
+| `"keychain"` | Una clave que guardaste, en el llavero. |
+| `"session"` | No se encontró un llavero: la clave vive en memoria hasta que termina el programa. |
+| `"oauth"` | Un token de inicio de sesión (OAuth o el flujo de dispositivo de GitHub) en el llavero. |
+| `"env"` | La variable de entorno del proveedor. |
+| `"federation"` | Claude mediante federación, sin clave. |
+| `"ant"` | Un perfil de `ant auth login` en este equipo. |
+| `"gcloud"` | Vertex AI con las credenciales predeterminadas de `gcloud`. |
+| `"none needed"` | Ollama, LM Studio o un servidor compatible con OpenAI sin clave. |
 
 ## Variables de entorno por proveedor
 
 | Proveedor | Prefijo del modelo | Variable de entorno | Otras formas |
 | --- | --- | --- | --- |
-| Anthropic | `anthropic:` | `ANTHROPIC_API_KEY` | Iniciar sesión con el navegador, federación, `ant auth login` |
-| OpenAI | `openai:` | `OPENAI_API_KEY` | Iniciar sesión con el navegador |
-| Google Gemini (AI Studio) | `google:` | `GEMINI_API_KEY` | Iniciar sesión con el navegador |
+| Anthropic | `anthropic:` | `ANTHROPIC_API_KEY` | Federación, `ant auth login` |
+| OpenAI | `openai:` | `OPENAI_API_KEY` | |
+| Google Gemini (AI Studio) | `google:` | `GEMINI_API_KEY` | |
 | Google Vertex AI | `vertex:` | ninguna | Iniciar sesión con Google, `gcloud auth application-default login` o un archivo de cuenta de servicio en `GOOGLE_APPLICATION_CREDENTIALS`; el proyecto sale de los ajustes o de `GOOGLE_CLOUD_PROJECT` |
 | GitHub Copilot (GitHub Models) | `github:` | `GITHUB_TOKEN` | Iniciar sesión con GitHub (flujo de dispositivo), un token detallado con el permiso **Models** |
-| OpenRouter | `openrouter:` | `OPENROUTER_API_KEY` | Iniciar sesión con el navegador (OAuth con PKCE) |
-| xAI | `xai:` | `XAI_API_KEY` | Iniciar sesión con el navegador |
-| Mistral | `mistral:` | `MISTRAL_API_KEY` | Iniciar sesión con el navegador |
-| DeepSeek | `deepseek:` | `DEEPSEEK_API_KEY` | Iniciar sesión con el navegador |
-| Groq | `groq:` | `GROQ_API_KEY` | Iniciar sesión con el navegador |
+| OpenRouter | `openrouter:` | `OPENROUTER_API_KEY` | Inicio de sesión con OAuth y PKCE |
+| xAI | `xai:` | `XAI_API_KEY` | |
+| Mistral | `mistral:` | `MISTRAL_API_KEY` | |
+| DeepSeek | `deepseek:` | `DEEPSEEK_API_KEY` | |
+| Groq | `groq:` | `GROQ_API_KEY` | |
 | Ollama, LM Studio | `ollama:`, `lmstudio:` | ninguna | Nada: corren en tu equipo |
-| Compatible con OpenAI | `custom:` | `PYZED_AGENT_API_KEY` | Una clave en los ajustes, solo si el servidor la necesita |
+| Compatible con OpenAI | `custom:` | `PYZED_AGENT_API_KEY` | Una clave guardada, solo si el servidor la necesita |
 
 Otras variables que lee Pyzed: `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`,
 `ANTHROPIC_IDENTITY_TOKEN_FILE` y `ANTHROPIC_IDENTITY_TOKEN` (federación), `PYZED_GITHUB_CLIENT_ID`,
@@ -69,20 +71,7 @@ Otras variables que lee Pyzed: `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANI
 
 ## La forma recomendada: el llavero
 
-No escribas las claves en archivos ni en la terminal: deja que Pyzed Design las guarde en el llavero.
-
-1. Abre **Ajustes → Agentes de IA → Ajustes de los agentes de IA…** (también el engranaje del panel del agente, o
-   `/settings`).
-2. En **Proveedores**, pulsa el proveedor para abrirlo.
-3. Pulsa **Iniciar sesión con el navegador** (Pyzed abre la página de claves del proveedor y recoge la clave cuando
-   pulsas su botón **Copiar**; consulta [Iniciar sesión](/pyzed/es/editor/ai-agents/#iniciar-sesión)), o pega la
-   clave en **Clave de API** y pulsa **Guardar**.
-4. Un aviso dice **Clave guardada en el llavero del sistema**, y el distintivo del proveedor lo mismo.
-
-La clave nunca va a `agents.json`, a las conversaciones ni a tu proyecto, y después el campo solo muestra una vista
-enmascarada (`sk-ant…a1b2`). **Quitar la clave** la borra del llavero.
-
-Desde código, el mismo almacén está a una llamada:
+No escribas las claves en archivos ni en la terminal: guárdalas en el llavero, a una llamada:
 
 ```python
 from pyzed import agents
@@ -93,12 +82,12 @@ agents.delete_key("anthropic")
 ```
 
 Ejecútalo una vez desde una consola de Python, no desde un archivo que guardes, para que la clave nunca se escriba en
-disco.
+disco. La clave nunca va a `agents.json`, a las conversaciones ni a tu proyecto.
 
 ### "Clave solo para esta sesión"
 
-Si los ajustes muestran **No se encontró un llavero del sistema** y el distintivo dice **Clave solo para esta
-sesión**, Pyzed no pudo usar un llavero, así que una clave que pegues dura hasta que cierres el diseñador. Nunca se
+Si `agents.set_key` devuelve `False` (y los ajustes de agentes de Pyzed Design dicen **No se encontró un llavero
+del sistema**), Pyzed no pudo usar un llavero, así que una clave dura hasta que se cierra el programa. Nunca se
 guarda en texto plano como alternativa. Para arreglarlo:
 
 - **Si usas Pyzed desde pip o uv:** instala el extra que trae `keyring`:
@@ -123,20 +112,21 @@ cifrar.
 Una variable de entorno es práctica en un runner de CI, en un contenedor o si ya guardas las claves en un gestor de
 contraseñas que las exporta. Pyzed solo la lee.
 
-Desde una terminal, defínela y abre el diseñador desde esa misma terminal:
+Desde una terminal, defínela y abre tu app desde esa misma terminal:
 
 ```bash
 export ANTHROPIC_API_KEY="sk-ant-…"   # macOS y Linux (bash, zsh)
-pyzed design
+python main.py
 ```
 
 ```powershell
 $env:ANTHROPIC_API_KEY = "sk-ant-…"   # Windows PowerShell, solo esta ventana
-pyzed design
+python main.py
 ```
 
 Las apps que abres desde el Finder, el menú Inicio o un lanzador del escritorio no leen el `~/.zshrc` ni el
-`~/.bashrc` de tu shell, así que el Pyzed Design compilado no ve una variable definida ahí. Defínela donde las apps
+`~/.bashrc` de tu shell, así que no ven una variable definida ahí, ni tampoco los agentes que arranca el Pyzed
+Design compilado. Defínela donde las apps
 gráficas toman su entorno y luego cierra y vuelve a abrir Pyzed Design:
 
 - **macOS:** `launchctl setenv ANTHROPIC_API_KEY "sk-ant-…"`. Dura hasta que reinicies el Mac; para conservarla,
@@ -157,11 +147,10 @@ déjalo fuera de git (añádelo a `.gitignore`).
 
 La federación de identidad de cargas de trabajo cambia un token de corta duración de tu proveedor de identidad
 (GitHub Actions, Google Cloud, Azure, Okta, Kubernetes…) por un token de Claude de corta duración, así que no se
-guarda ninguna clave de Anthropic. Configúrala en la Claude Console y luego rellena **Anthropic → Federación de
-identidad de cargas de trabajo** en los ajustes, o define `ANTHROPIC_FEDERATION_RULE_ID`,
-`ANTHROPIC_ORGANIZATION_ID` y `ANTHROPIC_IDENTITY_TOKEN_FILE`. El token de identidad puede salir de un archivo, de
-un comando que imprime uno nuevo (`gcloud auth print-identity-token`) o de una variable. Los campos se explican en
-[Claude sin clave de API](/pyzed/es/editor/ai-agents/#claude-sin-clave-de-api), y la versión en código en
+guarda ninguna clave de Anthropic. Configúrala en la Claude Console y luego define `ANTHROPIC_FEDERATION_RULE_ID`,
+`ANTHROPIC_ORGANIZATION_ID` y `ANTHROPIC_IDENTITY_TOKEN_FILE`, o rellena la `federation` de los ajustes en código.
+El token de identidad puede salir de un archivo, de un comando que imprime uno nuevo
+(`gcloud auth print-identity-token`) o de una variable. Consulta
 [Agentes de IA en tu app](/pyzed/es/guides/agents/#claude-sin-clave-de-api).
 
 La federación solo se usa si no hay una clave guardada: quita la clave de Anthropic guardada para pasar a ella.
@@ -170,19 +159,19 @@ La federación solo se usa si no hay una clave guardada: quita la clave de Anthr
 
 - **OpenRouter** inicia sesión con OAuth y PKCE; la clave que emite para Pyzed va al llavero.
 - **GitHub Copilot** inicia sesión con el flujo de dispositivo de GitHub (escribes un código corto en
-  `github.com/login/device`). Necesita el client ID de una GitHub App en los ajustes del proveedor o
-  `PYZED_GITHUB_CLIENT_ID`; sin él, pega un token de acceso personal detallado con el permiso **Models**.
+  `github.com/login/device`). Necesita el client ID de una GitHub App
+  (`PYZED_GITHUB_CLIENT_ID`); sin él, guarda un token de acceso personal detallado con el permiso **Models**.
 - **Google Vertex AI** inicia sesión con Google (OAuth con PKCE) o usa las credenciales de `gcloud`. Iniciar sesión
   con tu propio cliente OAuth necesita su secreto, que también va al llavero.
 
 Los tokens se guardan en el llavero como la entrada del proveedor, se renuevan poco antes de caducar y
-**Cerrar sesión** los borra.
+`agents.delete_key(proveedor)` los borra.
 
 ## Servidores MCP y agentes externos
 
 Los [servidores MCP](/pyzed/es/editor/ai-agents/#servidores-mcp) y los
 [agentes externos](/pyzed/es/editor/ai-agents/#agentes-externos) suelen necesitar su propio token (`GITHUB_TOKEN`
-para el servidor MCP de GitHub, una clave para un agente externo). Ponlos en el campo **Secretos** como pares
+para el servidor MCP de GitHub, una clave que un agente lee de una variable). Ponlos en el campo **Secretos** como pares
 `NOMBRE=valor` separados por `;`. Se guardan en el llavero, nunca en `agents.json`, y se pasan al servidor como
 variables de entorno (o como cabeceras HTTP para un servidor remoto) cuando arranca. En código:
 
@@ -222,8 +211,8 @@ la clave y cualquier otra cabecera que pueda identificarte, y se rechazan las di
   que una filtración o un bucle descontrolado tengan techo.
 - **Nunca pongas una clave en el código**, en un `.pzform`, en `agents.json` ni en ningún lugar del repositorio. Si
   llega a un commit, borrar el commit no basta: revócala.
-- **Rota una clave que creas filtrada**: revócala en la consola del proveedor, crea una nueva y pégala otra vez
-  (**Quitar la clave** y luego **Guardar**).
+- **Rota una clave que creas filtrada**: revócala en la consola del proveedor, crea una nueva y guárdala otra vez
+  (`agents.set_key`).
 - **Prefiere credenciales de corta duración** cuando puedas: tokens de inicio de sesión, credenciales de Google
   Cloud o la federación de Claude en lugar de una clave de API de larga duración, sobre todo en equipos compartidos
   y en CI.

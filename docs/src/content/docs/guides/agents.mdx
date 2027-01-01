@@ -167,13 +167,21 @@ Gemini CLI, Codex…) as their own program and streams their work as the same ev
 ```python
 from pyzed.agents import acp
 
-config = acp.preset("claude-code")        # or "gemini", "codex", or providers.ACPAgentConfig(name, command, args)
+config = acp.preset("claude-code")        # "codex", "gemini", "copilot", or providers.ACPAgentConfig(name, command, args)
 own = acp.pyzed_mcp_server()              # Pyzed's MCP server, or None without the mcp package
 agent = acp.ACPAgent(config, cwd="my_app", confirm=lambda tool, args: True,
-                     mcp_servers=[own] if own else [])
+                     mcp_servers=[own] if own else [],
+                     system_prompt="Answer in Spanish.")   # added to the agent's instructions when it takes them
 print(agent.run("Add a dark theme to the app", on_event=print))
 agent.close()
 ```
+
+Besides its answer, the agent reports its slash commands (`agent.commands`, `"commands"` events), how full its
+context is (`agent.context`: `used` and `size` in tokens, `"usage"` events), the title it gives the conversation
+(`agent.title`, `"title"`) and notices (`"notice"`). Keep `agent.session` to continue the conversation later:
+`ACPAgent(config, cwd=..., session=saved, messages=saved_messages)` reopens it with `session/resume` or
+`session/load` when the agent can, and otherwise hands the new session the conversation so far
+(`acp.transcript(messages)`) with the next message.
 
 The agent reads and writes files through Pyzed, only inside `cwd` and never `SECRET_FILES`. Its permission
 requests follow `settings.mode`: `"bypass"` allows them, `"read"` allows reads only, `"chat"` refuses them and

@@ -275,6 +275,7 @@ class SceneDocument(Document):
         assert module is not None
         module.write_text(self.code, encoding="utf-8")
         self.dirty = False
+        self.saves += 1
         from .scene_runtime import scenes
 
         scenes.overrides.pop(self.path.resolve(), None)

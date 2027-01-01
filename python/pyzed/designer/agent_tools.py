@@ -110,7 +110,8 @@ opens the code of its main event. The switch of the toolbar shows One size, Seve
 and large next to the design, a ⚠ over what does not fit) or Try (F6: the form works there with its code and a list \
 of its events; Esc goes back). F5 runs it in its own window. While the user is trying a form, what you change shows in \
 the running one; if you change its code, it goes back to the design. A folder from somewhere else is in restricted \
-mode until the user trusts it: nothing in it runs, so screenshot_form and run_app don't either."""
+mode until the user trusts it: nothing in it runs, so screenshot_form and run_app don't either.
+You drive the whole editor: run_command runs what the menus and the command palette do to the design (undo, redo, group the selection in a row, column or grid, bring to front, auto layout, zoom, Several sizes, docks; list_commands lists them), list_tabs / switch_tab / close_tab move between documents, try_form tries the form on the canvas, update_control(animations=[...]) animates a control, and in a component set_component_property, set_component_event and bind_property shape its properties, events and bindings."""
 
 
 def system_prompt(d: "Designer") -> str:
@@ -172,10 +173,9 @@ def knowledge() -> str:
 
 
 EXTERNAL = """\
-These tools are Pyzed Design itself, the editor the user has open: through them you control it like its \
-built-in agent. Work on forms (.pzform) and components (.pzcomp) only with these tools, never by editing \
+These tools are Pyzed Design itself, the editor the user has open: through them you control it. Work on forms (.pzform) and components (.pzcomp) only with these tools, never by editing \
 those files by hand: the user sees every change live in the editor and can undo it. Use your own tools for \
-other files and commands. Everything below about the agent applies to you; the tool names are the same.
+other files and commands. Everything below about the agent applies to you.
 
 """
 
@@ -207,7 +207,18 @@ def _control_info(c: Any) -> Dict[str, Any]:
         info["visible"] = False
     if not c.enabled:
         info["enabled"] = False
+    if getattr(c, "animations", None):
+        info["animations"] = c.animations
     return info
+
+
+def _component_info(doc: Any) -> Dict[str, Any]:
+    """A component's properties, events and bindings (nothing for a form)."""
+    if not getattr(doc, "is_scene", False):
+        return {}
+    return {"properties": [{"name": m.name, "type": m.type, "default": m.default_source, "public": m.public,
+                            "description": m.description} for m in doc.members],
+            "custom_events": doc.custom_events, "bindings": dict(doc.scene.bindings)}
 
 
 def _misfits(form: Any) -> Dict[str, List[str]]:
@@ -227,6 +238,69 @@ def _place_in_layout(control: Any, anchor: Any, layout: Optional[Dict[str, Any]]
             control.layout.pop(key, None)
         else:
             control.layout[key] = value
+
+
+#: Commands of the menus and the palette the agent may run with run_command: editing, arranging and what the
+#: editor shows. Left out: files (save_document and new_document do that), running code (run_app, try_form),
+#: dialogs that wait for the user, the clipboard and the window itself.
+AGENT_COMMANDS = frozenset({
+    "undo", "redo", "duplicate", "delete", "select_all", "group_row", "group_column", "group_grid", "group",
+    "ungroup", "bring_forward", "send_backward", "bring_to_front", "send_to_back", "auto_layout",
+    "convert_to_tabs", "convert_to_spaces", "left_dock", "right_dock", "bottom_dock", "animation_panel", "console",
+    "logs", "toolbar", "status_bar", "grid", "snap", "guides", "hidden", "quick_bar", "several_sizes", "zoom_in",
+    "zoom_out", "zoom_100", "zoom_fit", "zoom_selection", "reset_layout", "stop", "code_file", "shortcuts",
+    "reference",
+})
+
+
+def _check_animations(animations: Any) -> List[Dict[str, Any]]:
+    """A control's animations as the agent gives them, checked: each needs a known ``preset`` and trigger."""
+    from .. import animation as _animation
+    from . import motion as _motion
+
+    if not isinstance(animations, list):
+        raise ValueError("animations must be a list of {\"preset\", \"on\", ...}")
+    out: List[Dict[str, Any]] = []
+    for i, entry in enumerate(animations):
+        if not isinstance(entry, dict) or not entry.get("preset"):
+            raise ValueError(f"animations[{i}] needs a preset")
+        if entry["preset"] not in _animation.PRESETS:
+            raise ValueError(f"animations[{i}]: unknown preset {entry['preset']!r}; some are "
+                             f"{', '.join(sorted(_animation.PRESETS)[:30])}")
+        trigger = str(entry.get("on") or "mount")
+        if trigger not in _motion.TRIGGER_LABELS:
+            raise ValueError(f"animations[{i}]: unknown trigger {trigger!r}; use {', '.join(_motion.TRIGGER_LABELS)}")
+        out.append({**entry, "on": trigger})
+    return out
+
+
+def _tabs(d: "Designer") -> List[Dict[str, Any]]:
+    """The open tabs of the main window, as the agent reads them."""
+    out = []
+    for index, doc in enumerate(d.docs):
+        kind = "shader" if getattr(doc, "is_shader", False) else "component" if getattr(doc, "is_scene", False) \
+            else "form"
+        out.append({"index": index, "name": doc.display_name, "kind": kind,
+                    "file": str(doc.path) if getattr(doc, "path", None) else None,
+                    "unsaved": bool(getattr(doc, "dirty", False)), "active": index == d.active_doc})
+    return out
+
+
+def _tab_index(d: "Designer", tab: str) -> int:
+    """The index of the tab ``tab`` names: its index, its name or its file."""
+    tabs = _tabs(d)
+    for t in tabs:
+        if tab == str(t["index"]) or tab == t["name"] or (t["file"] and Path(t["file"]).name == Path(tab).name
+                                                          and (Path(tab).name == tab or str(t["file"]).endswith(tab))):
+            return int(t["index"])
+    raise ValueError(f"no open tab {tab!r}; the tabs are {[t['name'] for t in tabs]}")
+
+
+def _scene_doc(d: "Designer") -> Any:
+    doc = _doc(d)
+    if not getattr(doc, "is_scene", False):
+        raise ValueError("the open document is a form; open a component (.pzcomp) first")
+    return doc
 
 
 def _types() -> List[str]:
@@ -268,6 +342,7 @@ def designer_tools(d: "Designer") -> List[Tool]:
             "selection": list(doc.selection),
             "code": doc.code,
             "open_tabs": [x.display_name for x in d.panes.all_docs()],
+            **_component_info(doc),
         }
 
     @tool(ui=True, edits=True, title="Adding a control")
@@ -369,20 +444,27 @@ def designer_tools(d: "Designer") -> List[Tool]:
                        x: Optional[float] = None, y: Optional[float] = None, width: Optional[float] = None,
                        height: Optional[float] = None, new_name: str = "", parent: Optional[str] = None,
                        visible: Optional[bool] = None, enabled: Optional[bool] = None,
-                       anchor: Optional[List[str]] = None, layout: Optional[Dict[str, Any]] = None) -> Any:
+                       anchor: Optional[List[str]] = None, layout: Optional[Dict[str, Any]] = None,
+                       animations: Optional[List[Dict[str, Any]]] = None) -> Any:
         """Changes a control: some props (others are kept), style and layout keys (null removes one), its rect,
-        anchor, name, container or visibility.
+        anchor, name, container, visibility or animations.
 
         name: the control to change.
         parent: move it into this container ("" moves it to the form).
         anchor: the edges of its container it follows when the window changes size, e.g. ["right", "bottom"].
         layout: {"min_width", "max_width", "min_height", "max_height"}, and "grow" inside a row or column.
+        animations: replaces its animations (the Animation section), e.g. [{"preset": "fade_in_up", "on": "mount",
+        "duration": 280}, {"preset": "shake", "on": "invalid"}, {"preset": "pulse", "on": "event", "source": "save",
+        "event": "click"}]; on is a trigger (mount, hover, press, focus, click, double_click, change, submit,
+        invalid, event, manual...); [] removes them.
         """
         doc = _doc(d)
         control = doc.form.get(name)
         if control is None:
             raise ValueError(f"there is no control named {name!r}; the controls are {doc.form.names()}")
         _check_props(control.type, props or {})
+        if animations is not None:
+            control.animations = _check_animations(animations)
         _place_in_layout(control, anchor, layout)
         control.props.update(props or {})
         for key, value in (style or {}).items():
@@ -627,9 +709,183 @@ pending, in_progress or done.
     update_plan.schema["properties"]["steps"]["items"] = {
         "type": "object", "required": ["step", "status"],
         "properties": {"step": {"type": "string"}, "status": {"type": "string", "enum": list(PLAN_STATUSES)}}}
+    @tool(ui=True, title="Listing the editor's commands")
+    def list_commands() -> Any:
+        """The commands of the designer's menus and command palette that run_command takes: id, label, menu,
+        key binding, whether it can run now and, for toggles, whether it is on."""
+        from . import commands as _commands
+
+        out = []
+        for action in _commands.ACTIONS:
+            if action.id not in AGENT_COMMANDS:
+                continue
+            item: Dict[str, Any] = {"id": action.id, "label": action.text, "menu": action.group,
+                                    "enabled": bool(action.enabled(d))}
+            if action.keys:
+                item["keys"] = action.keys
+            if action.checked is not None:
+                item["on"] = bool(action.checked(d))
+            out.append(item)
+        return out
+
+    @tool(ui=True, edits=True, title="Running an editor command")
+    def run_command(command: str) -> Any:
+        """Runs a command of the designer's menus or command palette, as the user would: undo, redo, group the
+        selection in a row, column or grid, bring to front, add auto layout, zoom, show or hide a dock, the grid,
+        the quick bar, Several sizes... It works on the open document and its selection (select_controls first).
+
+        command: an id of list_commands, e.g. "undo", "group_row", "several_sizes", "zoom_fit".
+        """
+        from . import commands as _commands
+
+        if command not in AGENT_COMMANDS or command not in _commands.BY_ID:
+            raise ValueError(f"unknown command {command!r}; use one of: {', '.join(sorted(AGENT_COMMANDS))}")
+        action = _commands.BY_ID[command]
+        if not action.enabled(d):
+            raise ValueError(f"{action.text} cannot run now (nothing selected, or no form open)")
+        d.later(d.run_action(command))
+        if command in ("undo", "redo"):
+            _sync_editor(d)
+        out: Dict[str, Any] = {"ran": command}
+        if action.checked is not None:
+            out["on"] = bool(action.checked(d))
+        if not d.nothing_open and not getattr(d.doc, "is_shader", False):
+            out["selection"] = list(d.doc.selection)
+        return out
+
+    @tool(ui=True, title="Listing the tabs")
+    def list_tabs() -> Any:
+        """The documents open in the editor's tabs: index, name, kind (form, component or shader), file,
+        whether it has unsaved changes and which one is in front."""
+        return _tabs(d)
+
+    @tool(ui=True, title="Switching tabs")
+    def switch_tab(tab: str) -> Any:
+        """Brings an open tab to the front, so the other tools work on its document.
+
+        tab: its index, name or file, as list_tabs gives them.
+        """
+        d.select_doc(_tab_index(d, tab))
+        return {"active": d.doc.display_name}
+
+    @tool(ui=True, edits=True, title="Closing a tab")
+    def close_tab(tab: str = "") -> Any:
+        """Closes an open tab (the one in front when tab is ""). A tab with unsaved changes is not closed: save
+        it first (save_document), or ask the user.
+
+        tab: its index, name or file, as list_tabs gives them.
+        """
+        index = _tab_index(d, tab) if tab else d.active_doc
+        doc = d.docs[index]
+        if getattr(doc, "dirty", False):
+            raise ValueError(f"{doc.display_name} has unsaved changes; save it first or ask the user")
+        d.later(d.close_doc(index))
+        return {"closed": doc.display_name, "tabs": [t["name"] for t in _tabs(d)]}
+
+    @tool(ui=True, runs=True, title="Trying the form on the canvas")
+    def try_form(on: bool = True) -> Any:
+        """Runs the open form or component on the canvas with its code, so the user (and you, with
+        screenshot_form) can use it; on=False goes back to its design. Save nothing first: it runs what is in
+        the editor.
+
+        on: True tries it, False ends trying it.
+        """
+        from . import try_mode
+
+        if on:
+            d.later(try_mode.start(d))
+        else:
+            d.later(try_mode.stop(d))
+        return {"trying": try_mode.active(d)}
+
+    @tool(ui=True, edits=True, title="Changing the component's properties")
+    def set_component_property(name: str, type: str = "", default: Optional[str] = None,  # noqa: A002
+                               public: Optional[bool] = None, description: Optional[str] = None,
+                               new_name: str = "", remove: bool = False) -> Any:
+        """Adds, changes or removes a property of the open component (.pzcomp): a public one is a prop its
+        parent passes, a private one is its state. It is written in the component's class.
+
+        name: the property; a new one is added when the component has none called that.
+        type: its Python type: "str", "int", "float", "bool", "Color", "list[str]", "Choice['a', 'b']"...
+        default: its default as Python source, e.g. "'Send'", "3", "True", "[]".
+        new_name: renames it (its bindings follow).
+        remove: removes it.
+        """
+        doc = _scene_doc(d)
+        found = doc.member(name)
+        if remove:
+            if found is None:
+                raise ValueError(f"the component has no property {name!r}")
+            doc.remove_member(name)
+        else:
+            if found is None:
+                found = doc.add_member(name, type or "str", public=True if public is None else public,
+                                       description=description or "")
+                name = found.name
+            changes: Dict[str, Any] = {}
+            if type and type != found.type:
+                changes["type"] = type
+            if public is not None:
+                changes["public"] = public
+            if description is not None:
+                changes["description"] = description
+            if changes:
+                name = doc.update_member(name, **changes)
+            if default is not None:
+                doc.set_member_source(name, default)
+            if new_name and new_name != name:
+                name = doc.update_member(name, name=new_name)
+        d.agent.wrote_code(doc)
+        _sync_editor(d)
+        return _component_info(doc)
+
+    @tool(ui=True, edits=True, title="Changing the component's events")
+    def set_component_event(name: str, description: Optional[str] = None, new_name: str = "",
+                            remove: bool = False) -> Any:
+        """Declares, renames or removes an event of the open component, which its parent wires like any
+        control's event (the component raises it with self.emit("name", value)).
+
+        name: the event; it is declared when the component has none called that.
+        """
+        doc = _scene_doc(d)
+        events = doc.custom_events
+        if remove:
+            if name not in events:
+                raise ValueError(f"the component has no event {name!r}")
+            doc.remove_event(name)
+        elif name not in events:
+            doc.add_event(name, description or "")
+        else:
+            doc.update_event(name, new_name=new_name or None, description=description)
+        d.agent.wrote_code(doc)
+        _sync_editor(d)
+        return _component_info(doc)
+
+    @tool(ui=True, edits=True, title="Binding a property")
+    def bind_property(control: str, prop: str, expression: str = "") -> Any:
+        """Makes a prop of a control inside the open component follow one of its properties (or any Python
+        expression of them), so the component shows what its parent passes; "" removes the binding.
+
+        control: a control of the component.
+        prop: the control's prop, e.g. "text", "value", "visible".
+        expression: e.g. "title", "f'{count} items'", "not loading".
+        """
+        doc = _scene_doc(d)
+        found = doc.form.get(control)
+        if found is None:
+            raise ValueError(f"there is no control named {control!r}")
+        if prop not in ("visible", "enabled") and _components.get(found.type).prop(prop) is None:
+            raise ValueError(f"{found.type} has no prop {prop!r}")
+        if expression:
+            ast.parse(expression, mode="eval")
+        doc.set_binding(control, prop, expression or None)
+        return {"bindings": dict(doc.scene.bindings)}
+
     tools = [get_document, add_control, add_controls, update_control, remove_controls, set_form, select_controls, wire_event,
              set_handler, set_code, new_document, save_document, screenshot_form, get_project, create_project,
-             add_dependency, check_project, open_document, run_app, update_plan]
+             add_dependency, check_project, open_document, run_app, update_plan, list_commands, run_command,
+             list_tabs, switch_tab, close_tab, try_form, set_component_property, set_component_event,
+             bind_property]
     root = d.agent.project_root()
     return tools + pyzed_tools() + file_tools(root)
 

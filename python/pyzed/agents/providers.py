@@ -260,6 +260,9 @@ class AgentSettings:
     acp_agents: List[ACPAgentConfig] = field(default_factory=list)
     #: Give external agents Pyzed's own MCP server (components, docs, generators, checks).
     share_pyzed_mcp: bool = True
+    #: Let AI agents that run outside the designer (in a terminal, Zed, Cursor...) control it through Pyzed's MCP
+    #: server, like the agents of the Agent panel.
+    serve_editor: bool = True
     #: Agent skills (``agents.skills``) the built-in agent must not use, by name.
     disabled_skills: List[str] = field(default_factory=list)
     #: Open the files the agent writes (and where an external agent edits) as it works, like Zed's "Follow".

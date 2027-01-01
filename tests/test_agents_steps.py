@@ -11,6 +11,7 @@ import pytest
 
 from pyzed import agents, ui
 from pyzed.agents import acp, llm, mcp_install, providers, secrets
+import agent_fakes
 
 
 @pytest.fixture(autouse=True)
@@ -131,11 +132,10 @@ def test_tool_calls_render_with_diffs_and_progress():
 # -- the panel ------------------------------------------------------------------------------------------------
 
 def _designer(tmp_path, monkeypatch, stream):
-    from pyzed.designer.agent_panel import AgentController
     from pyzed.designer.app import Designer
 
     d = Designer(tmp_path / "main.pzform", language_servers=False)
-    d.agent = c = AgentController(d, store=agents.ThreadStore(tmp_path / "threads"), stream=stream)
+    d.agent = c = agent_fakes.panel(d, agents.ThreadStore(tmp_path / "threads"), stream)
     monkeypatch.setattr(c, "save_settings", lambda: None)
     monkeypatch.setattr(providers, "is_ready", lambda *a, **k: True)
     return d, c
@@ -151,7 +151,7 @@ def _run(c, text):
     raise AssertionError("timed out")
 
 
-def test_the_built_in_agent_knows_the_editor_and_builds_in_one_call(tmp_path, monkeypatch):
+def test_the_agent_knows_the_editor_and_builds_in_one_call(tmp_path, monkeypatch):
     from pyzed.designer import agent_panel, agent_tools
 
     seen = []
@@ -168,16 +168,13 @@ def test_the_built_in_agent_knows_the_editor_and_builds_in_one_call(tmp_path, mo
         return llm.Turn([{"type": "text", "text": "Built."}], "end_turn")
 
     d, c = _designer(tmp_path, monkeypatch, stream)
-    c.thread.model = c.settings.model = "anthropic:claude-opus-5-5"
-    c.toggle_thinking()
     events = []
     real = c._on_event
     monkeypatch.setattr(c, "_on_event", lambda e: (events.append((e.kind, e.tool)), real(e)))
     _run(c, "make a sign-in form")
-    system, messages, thinking = seen[0]
+    system, messages, _thinking = seen[0]
     assert "- button (" in system and "best practices" in system.lower() and "add_controls" in system
     assert "Its controls:" in messages[0]["content"][-1]["text"]  # the open document came with the message
-    assert thinking is False
     assert ("tool_input", "add_controls") in events
     names = [x.name for x in d.doc.form.controls]
     assert names[-3:] == ["box", "email", "send_button"] and d.doc.form["email"].parent == "box"
@@ -203,15 +200,13 @@ def test_the_agent_steps_go_to_the_logs_panel(tmp_path, monkeypatch):
         return llm.Turn([{"type": "text", "text": "Done."}], "end_turn")
 
     d, c = _designer(tmp_path, monkeypatch, stream)
-    c.thread.model = c.settings.model = "anthropic:claude-opus-5-5"
     _run(c, "select the button")
-    c.toggle_thinking()
     entries = [(e.level, e.source, e.text) for e in d.logs.log.entries if e.source == "agent"]
     texts = [text for _, _, text in entries]
-    assert ("event", "agent", "Asked anthropic:claude-opus-5-5: select the button") in entries
+    assert ("event", "agent", "Asked acp:scripted: select the button") in entries
     assert ("event", "agent", "Tool select (name='nope')") in entries
     assert any(level == "warning" and text.startswith("Tool select failed") for level, _, text in entries)
-    assert any(text.startswith("Finished in ") for text in texts) and "Thinking off" in texts
+    assert any(text.startswith("Finished in ") for text in texts)
     d.logs.uninstall()
 
 

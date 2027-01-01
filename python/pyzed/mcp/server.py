@@ -67,6 +67,14 @@ What to do for each kind of request:
   resolve it in [id] and (group) folders; shared code lives next to app/ (`import api`). Topics: "data-fetching", "actions", "state", "rendering", "middleware", "notifications",
   "routing-best-practices", "nextjs".
 - "How does X work": get_guide(topic) (list_guides), search_reference / read_reference, read_docs.
+- Pyzed Design is open (the user works in the visual designer, or asks you to "do it in the designer"):
+  designer_status says whether it is open, on which project and document, and lists its tools; call them with
+  designer(tool, arguments). They act on what the user sees, live and undoable: get_document, add_controls,
+  update_control (props, style, anchors, animations), set_form, wire_event / set_handler / set_code,
+  new_document / open_document / save_document, list_tabs / switch_tab, run_command (undo, group in a row,
+  bring to front, Several sizes, zoom...), try_form, screenshot_form, run_app, and for a component
+  set_component_property / set_component_event / bind_property. Edit forms (.pzform) and components (.pzcomp)
+  through these tools while the designer has them open, never by writing their files.
 
 Knowledge: get_guide("overview"), "best-practices", "design" (UI/UX), "app-architecture" and "cookbook"
 (runnable recipes), list_components /
@@ -78,6 +86,11 @@ project shares, like its tab size).
 Project tools work in the folder the server runs in and in the project's own environment (its .venv through
 uv run; project_info shows it, WSL included). Code goes in the project's files: the entry is its script
 (`script` in [tool.pyzed]) or its main form; forms, components and shaders are files of the project."""
+
+
+def _designer_text(result: Dict[str, Any]) -> str:
+    """The text of a designer tool's MCP result."""
+    return "\n".join(str(b.get("text") or "") for b in result.get("content") or [] if b.get("type") == "text")
 
 
 def _json(data: Any) -> str:
@@ -443,6 +456,63 @@ def create(allow_code: bool = True, root: Optional[str] = None) -> Any:
         from . import live
 
         return _json(live.stop(target))
+
+    # -- Pyzed Design, open on this computer -----------------------------------------------------------
+    def _designer() -> Any:
+        from ..agents import mcp_host
+
+        found = mcp_host.designers(near=base)
+        if not found:
+            raise RuntimeError("Pyzed Design is not open on this computer (or it does not let agents outside it "
+                               "control it: Agent panel → Settings → Let agents outside Pyzed control the editor). "
+                               "Ask the user to open it with `pyzed design`, or work on the files.")
+        return mcp_host.LiveDesigner(found[0])
+
+    @gated()
+    def designer_status() -> str:
+        """Whether Pyzed Design (the visual designer) is open on this computer, its project and open document,
+        and the tools that control it (name, description and arguments), to call with designer(tool, arguments).
+        Read its "instructions" once: how the editor works."""
+        from ..agents import mcp_host
+
+        if not mcp_host.designers(near=base):
+            return _json({"open": False, "hint": "Ask the user to open Pyzed Design (`pyzed design`), then call "
+                          "designer_status again."})
+        live = _designer()
+        tools = live.tools()
+        out: Dict[str, Any] = {"open": True, "project": live.project or None,
+                               "tools": [{"name": t["name"], "description": t.get("description", ""),
+                                          "arguments": (t.get("inputSchema") or {}).get("properties", {}),
+                                          "changes": not (t.get("annotations") or {}).get("readOnlyHint", False)}
+                                         for t in tools]}
+        try:
+            out["document"] = _designer_text(live.call("get_project"))[:4000]
+        except RuntimeError:
+            pass
+        out["instructions"] = live.instructions()
+        return _json(out)
+
+    @gated(structured_output=False)  # its screenshots are images
+    def designer(tool: str, arguments: Optional[Dict[str, Any]] = None) -> Any:
+        """Calls a tool of the open Pyzed Design (designer_status lists them): it works on what the user sees,
+        live, as the designer's own agent would. Changes to forms and code are one undo step each and the user
+        can reject them; writing files and running code ask the user in the designer first.
+
+        tool: e.g. "get_document", "add_controls", "update_control", "set_handler", "run_command", "screenshot_form".
+        arguments: the tool's arguments, e.g. {"controls": [{"type": "button", "props": {"text": "Send"}}]}.
+        """
+        result = _designer().call(tool, arguments or {})
+        parts: List[Any] = []
+        for block in result.get("content") or []:
+            if block.get("type") == "image":
+                import base64
+
+                parts.append(Image(data=base64.b64decode(block.get("data") or ""), format="png"))
+            elif block.get("type") == "text":
+                parts.append(str(block.get("text") or ""))
+        if result.get("isError"):
+            raise ToolError(" ".join(p for p in parts if isinstance(p, str)) or f"{tool} failed")
+        return parts if len(parts) != 1 else parts[0]
 
     # -- resources -------------------------------------------------------------------------------------
     @server.resource("pyzed://guide", mime_type="text/markdown")

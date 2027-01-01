@@ -432,6 +432,7 @@ def test_the_profile_is_off_until_it_is_asked_for():
 def collector():
     """Leaves Python's garbage collector as it was."""
     enabled, threshold = gc.isenabled(), gc.get_threshold()
+    gc.unfreeze()  # another test on this worker may have left objects frozen
     gc.enable()
     gc.set_threshold(700, 10, 10)
     yield
