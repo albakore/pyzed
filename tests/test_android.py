@@ -117,3 +117,17 @@ def test_export_dialog_android_section(shop, monkeypatch):  # noqa: F811
     saved = android.AndroidOptions.from_table(shop.config["build"]["android"])
     assert saved.abis == ["arm64-v8a", "x86_64"] and saved.format == "aab" and saved.package == "com.acme.shop"
     d.logs.uninstall()
+
+
+def test_build_apk_loads_without_the_core():
+    # The release builds the Android engine with `android/build_apk.py` before any wheel exists, so the
+    # script loads `pyzed.android` from the checkout without `pyzed/__init__.py` (it needs the core).
+    import subprocess
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parent.parent / "android" / "build_apk.py"
+    if not script.exists():
+        pytest.skip("no checkout")
+    out = subprocess.run([sys.executable, "-I", str(script), "--help"], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert "--engine-only" in out.stdout

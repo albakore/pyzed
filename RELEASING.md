@@ -49,6 +49,31 @@ The **Release** workflow (`.github/workflows/release.yml`) then:
 - redeploys the documentation site (`docs.yml`), which marks the latest
   stable version.
 
+## Avoiding failed releases
+
+Some jobs only run when a version is released, so a release can fail on things the pull requests never
+showed. Check these before creating the tag; each one stopped a release before.
+
+- **The tag must match `Cargo.toml` exactly.** The first job stops the release otherwise (1.17.0 was
+  tagged `v1.27.0` once). Create the release from the prefilled link
+  `https://github.com/albakore/pyzed/releases/new?tag=vX.Y.Z&target=main&title=vX.Y.Z`, with the
+  version of the release pull request, instead of typing the tag.
+- **`main` is green on every job**, including macOS and Linux ARM, which may only run on `main` or be
+  cancelled when GitHub has no free runner. Re-run them before tagging.
+- **Tests pass with only `pytest` and `pytest-xdist`.** The wheels are tested without Pillow, `mcp` or
+  `anthropic` (1.13.0): a test that needs them uses `pytest.importorskip`.
+- **Tests leave nothing behind.** The wheel tests run with `-n auto`, and macOS runners have 3 cores, so
+  the tests are grouped in other ways than in the pull request. A fake (`monkeypatch`, the `ui_tree`
+  stand-in for `_core`) must not stay in a cache that a later test reads (1.17.0). Run
+  `pytest -n 3 tests` once before a release to see another grouping.
+- **`android/build_apk.py` runs without the core built.** The Android engine is built from the
+  checkout before any wheel exists, so `pyzed.android` and what it imports must load without
+  `pyzed/__init__.py` (1.17.0; `tests/test_android.py` checks it).
+
+If a release fails, nothing reaches PyPI unless the *Publish on PyPI* job ran. Delete the GitHub release
+and its tag, fix the cause on `main` with a pull request, and release the next patch version with a note
+at the top of its section that the previous one was never published.
+
 ## Optional secrets
 
 The workflow also builds the standalone Pyzed Design app (`scripts/build_designer.py --installer`)

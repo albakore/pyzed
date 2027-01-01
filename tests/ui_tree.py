@@ -7,6 +7,7 @@ the components pick, and call the callbacks they wire up.
 
 from __future__ import annotations
 
+import functools
 import sys
 from typing import Any, Callable, Iterator, List, Optional
 
@@ -91,4 +92,11 @@ def install(monkeypatch) -> FakeCore:
             monkeypatch.setattr(module, "_core", fake)
     # Widgets shared between calls were built with the real core: start an empty cache.
     monkeypatch.setattr(sys.modules["pyzed.ui.base"], "_SHARED", {})
+    # Functions that cache what they build (``lru_cache``) get a cache of their own while the fake is in
+    # place, so a Node never stays cached for the tests that run after this one with the real core.
+    for name, module in list(sys.modules.items()):
+        if name == "pyzed.icons" or name.startswith("pyzed.ui."):
+            for attr, value in list(vars(module).items()):
+                if callable(value) and hasattr(value, "cache_clear") and hasattr(value, "__wrapped__"):
+                    monkeypatch.setattr(module, attr, functools.lru_cache(maxsize=None)(value.__wrapped__))
     return fake
