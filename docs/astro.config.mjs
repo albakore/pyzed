@@ -348,6 +348,9 @@ export default defineConfig({
 			routeMiddleware: './src/routeData.ts',
 			head: [
 				...verification,
+				// Lets the styles know scripts run before the first paint, so motion (src/components/Motion.astro)
+				// can start from its first frame; without scripts every page stays still and complete.
+				{ tag: 'script', content: "document.documentElement.classList.add('pz-js')" },
 				{ tag: 'meta', attrs: { name: 'author', content: 'albakore and the Pyzed contributors' } },
 				{ tag: 'meta', attrs: { name: 'robots', content: 'index, follow, max-image-preview:large, max-snippet:-1' } },
 				{ tag: 'meta', attrs: { name: 'theme-color', content: '#0d0e11', media: '(prefers-color-scheme: dark)' } },

@@ -24,12 +24,12 @@ const { items, min = '15rem' } = Astro.props;
 const soon = Astro.currentLocale === 'es' ? 'Próximamente' : 'Coming soon';
 ---
 
-<div class="pz-nav-cards not-content" style={`--min: ${min}`}>
+<div class="pz-nav-cards not-content" style={`--min: ${min}`} data-reveal-group>
 	{
 		items.map((item) => {
 			const Tag = item.href ? 'a' : 'div';
 			return (
-				<Tag class:list={['pz-nav-card', { soon: !item.href }]} href={item.href}>
+				<Tag class:list={['pz-nav-card', { soon: !item.href }]} href={item.href} data-reveal>
 					<span class="head">
 						{item.icon && (
 							<span class="icon">

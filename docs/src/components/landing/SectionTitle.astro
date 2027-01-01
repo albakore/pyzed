@@ -12,7 +12,7 @@ const { id, eyebrow, n, title } = Astro.props;
 const number = n === undefined ? '' : `${String(n).padStart(2, '0')} / `;
 ---
 
-<header id={id} class="pz-section-title not-content">
+<header id={id} class="pz-section-title not-content" data-reveal>
 	<div class="heading">
 		{eyebrow && <p class="eyebrow">{number}{eyebrow}</p>}
 		<h2>{title}</h2>

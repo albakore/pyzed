@@ -7,6 +7,8 @@ import { Icon } from '@astrojs/starlight/components';
 type IconName = Parameters<typeof Icon>[0]['name'];
 const { title, description, section } = Astro.locals.starlightRoute.entry.data;
 const lead = section?.lead ?? description;
+// Every other page names its section above the title, linking to the section's first page.
+const topic = Astro.locals.starlightSidebarTopics?.topics.find((t) => t.isCurrent);
 ---
 
 {
@@ -18,9 +20,29 @@ const lead = section?.lead ?? description;
 			</p>
 			<h1 id="_top">{title}</h1>
 			{lead && <p class="lead">{lead}</p>}
+			<div class="floor" aria-hidden="true" />
+			{
+				section.icon && (
+					<div class="keycap" aria-hidden="true">
+						<span class="cap">
+							<Icon name={section.icon as IconName} size="2.25rem" />
+						</span>
+					</div>
+				)
+			}
 		</header>
 	) : (
-		<Default />
+		<div class="pz-page-title">
+			{
+				topic && (
+					<a class="pz-topic" href={topic.link}>
+						{topic.icon && <Icon name={topic.icon as IconName} size="0.95rem" />}
+						{topic.label}
+					</a>
+				)
+			}
+			<Default />
+		</div>
 	)
 }
 
@@ -43,8 +65,116 @@ const lead = section?.lead ?? description;
 		background-color: var(--pz-canvas);
 		background-image: radial-gradient(var(--pz-grid) 1px, transparent 1.3px);
 		background-size: 16px 16px;
-		mask-image: linear-gradient(100deg, transparent 35%, #000 85%);
+		mask-image: linear-gradient(100deg, transparent 35%, #000 85%), linear-gradient(to bottom, #000 25%, transparent 45%);
+		mask-composite: intersect;
 	}
+	/* A floor of the designer's dotted grid, in perspective, drifting slowly toward the reader. */
+	.floor {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		perspective: 380px;
+		perspective-origin: 72% 0%;
+		pointer-events: none;
+		mask-image: linear-gradient(100deg, transparent 30%, #000 75%);
+	}
+	.floor::before {
+		content: '';
+		position: absolute;
+		left: -60%;
+		right: -60%;
+		top: 38%;
+		height: 180%;
+		background-image: radial-gradient(color-mix(in srgb, var(--pz-muted) 55%, transparent) 1.4px, transparent 1.8px);
+		background-size: 24px 24px;
+		transform: rotateX(70deg);
+		transform-origin: 50% 0;
+		mask-image: linear-gradient(to bottom, transparent, #000 25%);
+		animation: pz-floor 5s linear infinite;
+	}
+	@keyframes pz-floor {
+		to {
+			background-position: 0 24px;
+		}
+	}
+	/* The section's icon on a key cap floating over the floor, with a solid side for its thickness. */
+	.keycap {
+		display: none;
+	}
+	@media (min-width: 72rem) {
+		.pz-page-hero {
+			padding-inline-end: 11rem;
+		}
+		.keycap {
+			display: block;
+			position: absolute;
+			top: 50%;
+			inset-inline-end: 3rem;
+			width: 6rem;
+			height: 6rem;
+			margin-top: -3.5rem;
+			perspective: 600px;
+		}
+		.cap {
+			display: grid;
+			place-items: center;
+			width: 100%;
+			height: 100%;
+			border-radius: 1.1rem;
+			color: var(--pz-brand);
+			background: var(--pz-panel);
+			border: 1px solid var(--pz-brand-line);
+			box-shadow:
+				0 1px 0 var(--pz-raised),
+				0 2px 0 var(--pz-raised),
+				0 3px 0 var(--pz-raised),
+				0 4px 0 var(--pz-raised),
+				0 5px 0 var(--pz-raised),
+				0 6px 0 var(--pz-border),
+				0 28px 40px -12px rgb(0 0 0 / 0.5);
+			transform: rotateX(28deg) rotateZ(-10deg);
+			animation: pz-keycap 7s ease-in-out infinite;
+		}
+	}
+	:global(:root[data-theme='light']) .cap {
+		box-shadow:
+			0 1px 0 var(--pz-raised),
+			0 2px 0 var(--pz-raised),
+			0 3px 0 var(--pz-raised),
+			0 4px 0 var(--pz-raised),
+			0 5px 0 var(--pz-raised),
+			0 6px 0 var(--pz-border),
+			0 28px 40px -14px rgb(15 23 42 / 0.25);
+	}
+	@keyframes pz-keycap {
+		50% {
+			transform: translateY(-8px) rotateX(18deg) rotateY(14deg) rotateZ(-4deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.floor::before,
+		.cap {
+			animation: none;
+		}
+	}
+
+	/* The section above the title of an ordinary page. */
+	.pz-topic {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		margin-bottom: 0.35rem;
+		font: 500 0.75rem var(--sl-font-mono);
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--pz-brand);
+		text-decoration: none;
+	}
+	.pz-topic:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.25em;
+	}
+
 	.eyebrow {
 		display: inline-flex;
 		align-items: center;

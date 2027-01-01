@@ -10,7 +10,7 @@ interface Props {
 const { shot, alt, caption } = Astro.props;
 ---
 
-<div class="pz-code-showcase">
+<div class="pz-code-showcase" data-reveal>
 	<div class="code"><slot /></div>
 	<div class="result not-content">
 		<Shot name={shot} alt={alt} sizes="(min-width: 50rem) 22rem, 90vw" />

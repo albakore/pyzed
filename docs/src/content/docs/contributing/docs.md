@@ -218,6 +218,29 @@ for readers who ask for reduced motion:
 `public/library/manifest.json`). What each library preview does is in `docs/scripts/library_anim.py`;
 `library_shots.py --probe <slug>` prints the texts and fields a script can aim at.
 
+## Motion and 3D
+
+The site moves the way the designer does: pieces slide into place, nothing glows. All of it lives in
+`src/components/Motion.astro` (rendered once by the header) and is turned on with attributes, so a
+component only marks what should move:
+
+| Attribute | What it does |
+| --- | --- |
+| `data-reveal` | Rises into place, tilting back in 3D, the first time it scrolls into view. `data-reveal="left"` or `"right"` swings in from that side. |
+| `data-reveal-group` | On a parent: its `data-reveal` children come in one after another. |
+| `data-tilt="6"` | Leans toward the pointer, up to that many degrees. Children with `transform: translateZ()` float in front (keep the parent free of `overflow: hidden`, `opacity` or `isolation`, which flatten 3D). |
+| `data-count` | A number that counts up from zero when it shows (`90+`, `~2000`). |
+| `data-explode` | The exploded view of the home page (`landing/HeroShot.astro`): `--p` goes from 0 (apart) to 1 (assembled) while it scrolls. |
+
+Pages also crossfade into each other with cross-document view transitions (the header and the menu stay
+put), the reading progress shows as a line under the header, and screenshots in a page open large when
+clicked. The home page's exploded view cuts `editor/form-view.png` and its light twin into pieces with
+`clip-path`; if you retake them, check that the regions in `HeroShot.astro` still match.
+
+Two rules keep it kind: with **reduce motion** nothing moves and every piece starts in place, and without
+scripts the pages are still and complete (the hidden starting states only apply under `html.pz-motion`,
+which the script sets).
+
 ## What's new and versions
 
 ```mermaid
